@@ -144,8 +144,8 @@ const TransportAuditPanelPage: React.FC = () => {
       {/* Hero Metric Banner Card */}
       <div className="mb-6">
         <HeroMetricCard
-          headline="Auditoría de Liquidaciones Post-Viaje"
-          author="Validación Financiera de Viáticos, Combustibles y Haberes de Chofer"
+          headline="Viáticos por revisar"
+          author="Revise y apruebe las liquidaciones de comisiones y los pagos de choferes"
           tag={{
             icon: <FileCheck size={13} />,
             label: `${liquidations.length} Liquidaciones Esperando Dictamen`,

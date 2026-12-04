@@ -32,7 +32,7 @@ const KNOWN_SEGMENT_LABELS: Record<string, string> = {
   'asignar': 'Asignar recursos',
   'agenda': 'Agenda semanal',
   'documentos': 'Documentos',
-  'reportes': 'Reportes',
+  'reportes': 'Informes',
   'mapa': 'Mapa institucional',
   'taller': 'Taller mecánico',
   'ordenes': 'Órdenes de taller',
@@ -53,7 +53,7 @@ const KNOWN_SEGMENT_LABELS: Record<string, string> = {
   'seguimiento': 'Seguimiento',
   'historial': 'Historial',
   'pendientes': 'Aprobaciones pendientes',
-  'economico': 'Auditoría financiera',
+  'economico': 'Viáticos',
 };
 
 function getBreadcrumbTrail(

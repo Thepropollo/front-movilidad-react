@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Eye, FileUp, FileText, PenLine, FileCheck, Layers, ShieldCheck, Wrench, FolderArchive } from 'lucide-react';
+import { Download, Eye, FileUp, FileText, PenLine } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { downloadApiFile, fetchApiBlob } from '@/services/download';
@@ -33,6 +33,17 @@ type DocRow = {
   author?: { first_name: string; last_name: string };
   request?: { destination?: string };
   signature_slots?: SignatureSlot[];
+};
+
+const DOCUMENT_HELP: Record<string, string> = {
+  orden_movilizacion: 'Autoriza el viaje del conductor y del vehículo.',
+  hoja_ruta: 'Registra el recorrido, kilometraje y paradas del viaje.',
+  acta_entrega: 'Entrega y recepción del vehículo entre patio y chofer.',
+  orden_taller: 'Orden de revisión mecánica del vehículo.',
+  libro_novedades: 'Averías y novedades reportadas en el vehículo.',
+  provision_lubricantes: 'Lubricantes y filtros descontados en una orden de taller.',
+  informe_mensual: 'Resumen mensual de viajes para la Dirección.',
+  control_aceite: 'Vehículos con cambio de aceite vencido o próximo.',
 };
 
 export default function InstitutionalDocumentsPage() {
@@ -272,10 +283,10 @@ export default function InstitutionalDocumentsPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6" aria-labelledby="docs-title">
       <HeroMetricCard
-        badge="Formatos Institucionales"
+        badge="Documentos"
         badgeVariant="indigo"
-        title="Documentación Oficial y Firmas Digitales"
-        description="Gestión, visualización y firma digital de salvoconductos, órdenes de movilización, hojas de ruta y comprobantes institucionales."
+        title="Documentos oficiales y firmas"
+        description="Elija un formato, genérelo con los datos de la solicitud y fírmelo. Los documentos firmados quedan registrados para verificación."
         metricValue={String(docs.length)}
         metricLabel="DOCUMENTOS ARCHIVADOS"
       />
@@ -291,53 +302,19 @@ export default function InstitutionalDocumentsPage() {
         </div>
       )}
 
-      {/* Quick Resource Cards Grid (Image 1 reference) */}
+      {/* Formatos disponibles para su rol: una tarjeta por formato del catálogo */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 my-2">
-        <ResourceCard
-          title="SOPs / Movilización"
-          subtitle="Procedimientos operativos estándar y salvoconductos institucionales"
-          icon={<FileCheck size={18} />}
-          badge="Oficial"
-          onClick={() => setType('orden_movilizacion')}
-        />
-        <ResourceCard
-          title="Contracts / Hojas de Ruta"
-          subtitle="Control de recorrido, kilometraje y confirmación del conductor"
-          icon={<FileText size={18} />}
-          badge="Ruta"
-          onClick={() => setType('hoja_ruta')}
-        />
-        <ResourceCard
-          title="Templates / Actas"
-          subtitle="Formatos de entrega de unidades y descargo de responsabilidades"
-          icon={<Layers size={18} />}
-          badge="Plantilla"
-          onClick={() => setType('acta_entrega')}
-        />
-        <ResourceCard
-          title="Policies / Reglamentos"
-          subtitle="Políticas institucionales de uso de vehículos oficiales ULEAM"
-          icon={<ShieldCheck size={18} />}
-          badge="Norma"
-          onClick={() => setType('libro_novedades')}
-        />
-        <ResourceCard
-          title="Knowledge Base / Taller"
-          subtitle="Órdenes de trabajo preventivo y provisión de lubricantes"
-          icon={<Wrench size={18} />}
-          badge="Taller"
-          onClick={() => setType('orden_taller')}
-        />
-        <ResourceCard
-          title="Archive / Histórico"
-          subtitle="Expedientes de movilización archivados y firmados digitalmente"
-          icon={<FolderArchive size={18} />}
-          badge="Archivo"
-          onClick={() => {
-            const table = document.querySelector('.ops-table');
-            table?.scrollIntoView({ behavior: 'smooth' });
-          }}
-        />
+        {allowedTypes.map((key) => (
+          <ResourceCard
+            key={key}
+            title={catalog[key]?.label || key}
+            subtitle={DOCUMENT_HELP[key] || 'Formato institucional'}
+            icon={<FileText size={18} />}
+            badge={catalog[key]?.code}
+            className={type === key ? 'border-primary bg-slate-50/70 ring-1 ring-primary' : ''}
+            onClick={() => setType(key)}
+          />
+        ))}
       </div>
 
       <div className="module-panel report-filters">

@@ -283,13 +283,13 @@ export default function RateConfigurationPage() {
   return (
     <section className="module-page rates-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
-        badge="Parámetros Financieros"
+        badge="Tarifas"
         badgeVariant="amber"
-        title="Configuración de Tarifas y Costos Operativos"
-        description="Actualice los valores base utilizados por el motor de cálculo del sistema para proyectar viáticos diarios de choferes, horas suplementarias/extraordinarias y precios referenciales de combustibles institucionales."
+        title="Tarifas y costos"
+        description="Valores que el sistema usa para calcular viáticos, horas extra y combustible. Cámbielos solo cuando la normativa institucional lo indique."
         metricValue={`$${dailyTotal.toFixed(2)}`}
         metricLabel="COSTO DIARIO FUERA DE SEDE"
-        actionLabel="Actualizar Tarifas"
+        actionLabel="Actualizar tarifas"
         onAction={() => void load()}
         actionLoading={loading}
       />
@@ -327,20 +327,20 @@ export default function RateConfigurationPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <ResourceCard
-          title="Bandeja de Solicitudes"
-          description="Consulte solicitudes autorizadas listas para asignar."
+          title="Solicitudes autorizadas"
+          description="Viajes listos para asignar conductor y vehículo."
           icon={<Calculator size={20} />}
           href="/app/secretaria/solicitudes"
         />
         <ResourceCard
-          title="Compensaciones"
-          description="Revise los montos calculados y las aprobaciones pendientes."
+          title="Viáticos por revisar"
+          description="Liquidaciones de comisiones pendientes de aprobación."
           icon={<FileCheck2 size={20} />}
           href="/app/secretaria/economico"
         />
         <ResourceCard
-          title="Reportes de Transporte"
-          description="Consulte y exporte reportes operativos y financieros."
+          title="Informes"
+          description="Descargue informes operativos y financieros."
           icon={<ShieldCheck size={20} />}
           href="/app/secretaria/reportes"
         />
