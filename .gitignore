@@ -26,3 +26,4 @@ public/uleam-local-rootCA.pem
 *.sw?
 AGENTS.md
 public/__dev_auth.html
+.wrangler
