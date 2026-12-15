@@ -1,0 +1,7 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "movilidaduleam",
+	"compatibility_date": "2026-12-15",
+	// Static files only (free): no Worker code runs. The API lives on Render (.env.production).
+	"assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}
