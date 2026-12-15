@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   LocateFixed,
   MapPin,
@@ -10,6 +11,10 @@ import {
   Crosshair,
   CheckCircle2,
   ListChecks,
+  Maximize2,
+  Volume2,
+  VolumeX,
+  X,
 } from 'lucide-react';
 import RouteMapView, { type MapMarker } from '@/components/RouteMapView';
 import {
@@ -18,13 +23,16 @@ import {
   isLikelyEcuadorCoordinate,
   watchPosition,
   clearWatch,
+  distanceMeters,
   type LatLng,
   type RoutePlan,
 } from '@/lib/geo';
 import { TRIP_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { distinctFilterOptions } from '@/lib/selectFilters';
 import api from '@/services/api';
 import { modulesApi } from '../api';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
+import SearchableSelect from '@/components/SearchableSelect';
 
 type Trip = {
   id: number;
@@ -122,7 +130,8 @@ async function buildMarkers(data: TripDetail): Promise<MapMarker[]> {
   return next;
 }
 
-export default function ConductorRouteMapPage() {
+export default function ConductorRouteMapPage({ fullscreen = false }: { fullscreen?: boolean }) {
+  const navigate = useNavigate();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [selectedId, setSelectedId] = useState<number | ''>('');
   const [detail, setDetail] = useState<TripDetail | null>(null);
@@ -139,6 +148,8 @@ export default function ConductorRouteMapPage() {
   const [building, setBuilding] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [routeError, setRouteError] = useState<string | null>(null);
+  const [routeRetry, setRouteRetry] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
 
   const [stopName, setStopName] = useState('');
@@ -149,6 +160,19 @@ export default function ConductorRouteMapPage() {
   const accepted = useMemo(
     () => trips.filter((t) => t.driver_response === 'aceptado'),
     [trips]
+  );
+  const [statusFilter, setStatusFilter] = useState('');
+  const [destinationFilter, setDestinationFilter] = useState('');
+  const statusOptions = useMemo(
+    () =>
+      distinctFilterOptions(accepted, (t) => t.trip_status, (v) =>
+        labelOf(TRIP_STATUS_LABEL, v)
+      ),
+    [accepted]
+  );
+  const destinationOptions = useMemo(
+    () => distinctFilterOptions(accepted, (t) => t.request?.destination),
+    [accepted]
   );
 
   const stops = useMemo(
@@ -200,14 +224,16 @@ export default function ConductorRouteMapPage() {
         if (cancelled) return;
         setDetail(data);
         const next = await buildMarkers(data);
-        if (!cancelled) {
-          setMarkers(next);
-          setNavigationStart(null);
-          setRoutePlan(await fetchRouteDetails(next));
-        }
+        if (cancelled) return;
+        setMarkers(next);
+        setNavigationStart(null);
+        const plan = await fetchRouteDetails(next);
+        if (cancelled) return;
+        setRoutePlan(plan);
+        if (!plan) setRouteError('No se pudo calcular la ruta entre las paradas.');
       })
       .catch(() => {
-        if (!cancelled) setError('No se pudo armar el mapa de la ruta.');
+        if (!cancelled) setRouteError('No se pudo conectar con el servicio de mapas.');
       })
       .finally(() => {
         if (!cancelled) setBuilding(false);
@@ -216,7 +242,7 @@ export default function ConductorRouteMapPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedId]);
+  }, [selectedId, routeRetry]);
 
   // Enfocar el mapa apenas llega el GPS, sin esperar la respuesta del enrutador.
   useEffect(() => {
@@ -258,6 +284,7 @@ export default function ConductorRouteMapPage() {
 
   const selectTrip = (value: string) => {
     const id = value ? Number(value) : '';
+    setRouteError(null);
     setSelectedId(id);
     setError(null);
     setMsg(null);
@@ -334,25 +361,130 @@ export default function ConductorRouteMapPage() {
   const nextInstruction = routePlan?.steps[0];
   const nextPointLabel = nextStop?.location || detail?.destination_address || detail?.destination;
 
+  // Voz: solo se activa con gesto del usuario; cada maniobra se anuncia una vez.
+  const speechOk = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const [voiceOn, setVoiceOn] = useState(false);
+  const spokenRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (!voiceOn || !speechOk || !live || !routePlan?.steps.length) return;
+    const step = routePlan.steps[0];
+    const key = `${step.location.lat},${step.location.lng}`;
+    if (spokenRef.current.has(key) || distanceMeters(live, step.location) > 300) return;
+    spokenRef.current.add(key);
+    const voices = window.speechSynthesis.getVoices();
+    const voice =
+      voices.find((v) => v.lang === 'es-EC') ?? voices.find((v) => v.lang === 'es-ES') ?? null;
+    const utterance = new SpeechSynthesisUtterance(step.instruction);
+    utterance.lang = voice?.lang ?? 'es-ES';
+    utterance.voice = voice;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  }, [voiceOn, speechOk, live, routePlan]);
+  useEffect(
+    () => () => {
+      if (speechOk) window.speechSynthesis.cancel();
+    },
+    [speechOk]
+  );
+  const toggleVoice = () => {
+    if (voiceOn) {
+      window.speechSynthesis.cancel();
+    } else {
+      // Desbloquea el audio dentro del gesto del usuario.
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+    }
+    setVoiceOn((v) => !v);
+  };
+
+  if (fullscreen) {
+    const noRoute = accepted.length === 0 && !loading;
+    return (
+      <section className="driver-fs" aria-label="Modo conducción">
+        <RouteMapView
+          markers={markers}
+          routeMarkers={navigationStart ? remainingRouteMarkers : markers}
+          height="100%"
+          livePosition={live}
+          routeStartPosition={navigationStart}
+          follow={follow}
+          maneuvers={routePlan?.steps}
+        />
+        <div className="driver-fs-top" role="status">
+          <span>{noRoute ? 'Sin viaje aceptado' : nextStop ? 'Siguiente parada' : 'Destino final'}</span>
+          <strong>{noRoute ? 'Acepte una asignación en «Mis viajes»' : nextPointLabel || (loading ? 'Cargando…' : 'Sin ruta')}</strong>
+          {nextInstruction && <small>Próximo giro en {formatDistance(nextInstruction.distanceMeters)}</small>}
+        </div>
+        <div className="driver-fs-panel">
+          {error && <p className="driver-fs-msg" role="alert">{error}</p>}
+          {routeError && (
+            <p className="driver-fs-msg" role="alert">
+              {routeError}{' '}
+              <button type="button" className="driver-fs-btn" onClick={() => { setRouteError(null); setBuilding(true); setRouteRetry((n) => n + 1); }}>
+                Reintentar
+              </button>
+            </p>
+          )}
+          {msg && <p className="driver-fs-msg" role="status">{msg}</p>}
+          {!noRoute && (
+            <button
+              type="button"
+              className="driver-fs-btn driver-fs-primary"
+              onClick={() => void registerStop()}
+              disabled={registering || !selectedId}
+            >
+              {registering ? <Loader2 size={26} className="spin" /> : <MapPin size={26} />}
+              Marcar llegada
+            </button>
+          )}
+          <div className="driver-fs-actions">
+            {speechOk && (
+              <button
+                type="button"
+                className={`driver-fs-btn ${voiceOn ? 'is-active' : ''}`}
+                aria-pressed={voiceOn}
+                onClick={toggleVoice}
+              >
+                {voiceOn ? <Volume2 size={22} /> : <VolumeX size={22} />}
+                {voiceOn ? 'Voz: on' : 'Voz: off'}
+              </button>
+            )}
+            <button type="button" className="driver-fs-btn" onClick={() => setFollow((v) => !v)}>
+              <Crosshair size={22} />
+              {follow ? 'Siguiendo' : 'Centrar en mí'}
+            </button>
+            <button
+              type="button"
+              className="driver-fs-btn driver-fs-exit"
+              onClick={() => navigate('/app/conductor/hoja-ruta')}
+            >
+              <X size={22} />
+              Salir
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="module-page driver-route-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
+      <button
+        type="button"
+        className="driver-fs-entry"
+        onClick={() => navigate('/app/conductor/en-ruta')}
+      >
+        <Maximize2 size={22} />
+        Modo conducción
+      </button>
+
       <HeroMetricCard
-        badge="Guía y Telemetría"
-        badgeVariant="indigo"
         title="Navegación en Ruta y Registro de Paradas GPS"
-        description="Guía interactiva paso a paso para el conductor. Visualice su posición satelital en vivo, calcule distancias y tiempo estimado (ETA) y asiente paradas intermedias con odómetro digital."
+        description="Siga la ruta paso a paso y registre las paradas con odómetro."
         metricValue={selectedTrip ? `${progressPercent}%` : (live ? 'GPS ON' : 'SIN GPS')}
         metricLabel={selectedTrip ? 'PROGRESO DE RUTA' : 'ESTADO GPS'}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Estado GPS"
-          value={live ? 'CONECTADO' : 'ESPERANDO'}
-          tone={live ? 'ok' : 'warn'}
-          icon={<LocateFixed size={18} />}
-          hint={live ? 'Señal satelital en vivo' : 'Permita acceso a ubicación'}
-        />
         <StatCard
           label="Viajes Aceptados"
           value={accepted.length}
@@ -376,30 +508,18 @@ export default function ConductorRouteMapPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <ResourceCard
-          title="Mis Asignaciones"
-          description="Aceptar o rechazar comisiones de viaje emitidas por Secretaría."
-          icon={<Route size={20} />}
-          href="/app/conductor/viajes"
-        />
-        <ResourceCard
-          title="Mi vehículo"
-          description="Consulte la unidad asignada y sus datos operativos."
-          icon={<ListChecks size={20} />}
-          href="/app/conductor/vehiculo"
-        />
-        <ResourceCard
-          title="Vales de Combustible"
-          description="Código alfanumérico del vale para repostar en gasolineras aliadas."
-          icon={<Flag size={20} />}
-          href="/app/conductor/combustible"
-        />
-      </div>
 
       {error && (
         <div className="alert alert-danger" role="alert">
           {error}
+        </div>
+      )}
+      {routeError && (
+        <div className="alert alert-danger" role="alert">
+          {routeError}{' '}
+          <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => { setRouteError(null); setBuilding(true); setRouteRetry((n) => n + 1); }}>
+            Reintentar
+          </button>
         </div>
       )}
       {msg && (
@@ -433,20 +553,26 @@ export default function ConductorRouteMapPage() {
         <label className="form-label" htmlFor="guide-trip">
           Viaje activo
         </label>
-        <select
+        <SearchableSelect
           id="guide-trip"
-          className="form-select"
           value={selectedId}
+          placeholder="Seleccione un viaje…"
           disabled={loading}
-          onChange={(e) => selectTrip(e.target.value)}
-        >
-          <option value="">Seleccione un viaje…</option>
-          {accepted.map((t) => (
-            <option key={t.id} value={t.id}>
-              #{t.id} · {t.request?.origin} → {t.request?.destination}
-            </option>
-          ))}
-        </select>
+          clearable
+          onChange={(next) => selectTrip(String(next))}
+          filters={[
+            { key: 'estado', label: 'Estado', options: statusOptions, value: statusFilter, onChange: setStatusFilter },
+            { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
+          ]}
+          options={accepted.map((t) => ({
+            value: t.id,
+            label: `#${t.id} · ${t.request?.origin ?? ''} → ${t.request?.destination ?? ''}`,
+            filterValues: {
+              estado: t.trip_status,
+              destino: t.request?.destination,
+            },
+          }))}
+        />
       </div>
 
       <div className="route-guide-layout">

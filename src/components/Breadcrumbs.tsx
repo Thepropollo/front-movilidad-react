@@ -54,6 +54,8 @@ const KNOWN_SEGMENT_LABELS: Record<string, string> = {
   'historial': 'Historial',
   'pendientes': 'Aprobaciones pendientes',
   'economico': 'Viáticos',
+  'administrador': 'Administración',
+  'usuarios': 'Usuarios y roles',
 };
 
 function getBreadcrumbTrail(
@@ -66,10 +68,7 @@ function getBreadcrumbTrail(
     pathname === '/app/';
 
   if (isHome) {
-    return [
-      { label: 'Inicio', path: homePath },
-      { label: 'Dashboard', isCurrent: true },
-    ];
+    return [{ label: 'Inicio', path: homePath, isCurrent: true }];
   }
 
   const trail: BreadcrumbCrumb[] = [{ label: 'Inicio', path: homePath }];
@@ -105,8 +104,7 @@ function getBreadcrumbTrail(
   const segments = subPath.split('/').filter(Boolean);
 
   if (segments.length === 0) {
-    trail.push({ label: 'Dashboard', isCurrent: true });
-    return trail;
+    return [{ label: 'Inicio', path: homePath, isCurrent: true }];
   }
 
   const roleSegment = segments[0] as RoleId;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   MapPin,
   CalendarDays,
@@ -40,10 +40,26 @@ import {
   type WorkOrderRecord,
 } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
+import SearchableSelect from '@/components/SearchableSelect';
+import { distinctFilterOptions } from '@/lib/selectFilters';
+import { isActiveRequestStatus } from '@/lib/requestStatus';
 
 export function ConductorStopsPage() {
   const [trips, setTrips] = useState<DriverTripRecord[]>([]);
   const [selected, setSelected] = useState<number | ''>('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [destinationFilter, setDestinationFilter] = useState('');
+  const statusOptions = useMemo(
+    () =>
+      distinctFilterOptions(trips, (t) => t.trip_status, (v) =>
+        labelOf(TRIP_STATUS_LABEL, v)
+      ),
+    [trips]
+  );
+  const destinationOptions = useMemo(
+    () => distinctFilterOptions(trips, (t) => t.request?.destination),
+    [trips]
+  );
   const [stops, setStops] = useState<RouteStopRecord[]>([]);
   const [form, setForm] = useState({
     location: '',
@@ -118,28 +134,34 @@ export function ConductorStopsPage() {
         badgeVariant="indigo"
         title="Registrar Paradas de Hoja de Ruta"
         description="Registro de hitos y coordenadas GPS del dispositivo durante el trayecto. Esas coordenadas alimentan la trazabilidad y el mapa cartográfico oficial."
-        metricValue={selected ? String(stops.length) : `${trips.length} Viajes`}
+        metricValue={selected ? String(stops.length) : String(trips.length)}
         metricLabel={selected ? 'PARADAS REGISTRADAS' : 'VIAJES ASIGNADOS'}
       />
       {msg && <div className="alert alert-info" role="status">{msg}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       <div className="module-panel" style={{ marginBottom: 16 }}>
-        <select
-          className="form-select"
+        <SearchableSelect
+          label="Viaje"
           value={selected}
-          onChange={(e) => {
-            const id = Number(e.target.value);
-            setSelected(id);
-            if (id) void loadStops(id);
+          placeholder="Seleccione viaje…"
+          clearable
+          onChange={(next) => {
+            setSelected(next);
+            if (next) void loadStops(next);
           }}
-        >
-          <option value="">Seleccione viaje…</option>
-          {trips.map((t) => (
-            <option key={t.id} value={t.id}>
-              #{t.id} · {t.request?.destination}
-            </option>
-          ))}
-        </select>
+          filters={[
+            { key: 'estado', label: 'Estado', options: statusOptions, value: statusFilter, onChange: setStatusFilter },
+            { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
+          ]}
+          options={trips.map((t) => ({
+            value: t.id,
+            label: `#${t.id} · ${t.request?.destination ?? ''}`,
+            filterValues: {
+              estado: t.trip_status,
+              destino: t.request?.destination,
+            },
+          }))}
+        />
       </div>
       {selected && (
         <form
@@ -570,10 +592,6 @@ export function ConductorNoveltyPage() {
               </p>
               <div className="vehicle-summary-stats">
                 <div>
-                  <span>Km actual</span>
-                  <strong>{v.current_mileage}</strong>
-                </div>
-                <div>
                   <span>Próx. mantenimiento</span>
                   <strong>{v.next_oil_change_mileage}</strong>
                 </div>
@@ -711,7 +729,7 @@ export function MechanicHistoryPage() {
   const [rows, setRows] = useState<WorkOrderRecord[]>([]);
   const [q, setQ] = useState('');
   const [type, setType] = useState('todos');
-  const [status, setStatus] = useState('todos');
+  const [status, setStatus] = useState('abierta');
 
   useEffect(() => {
     void modulesApi.workOrders().then((r) => setRows(r.data || []));
@@ -752,14 +770,13 @@ export function MechanicHistoryPage() {
         <StatCard
           label="Preventivos"
           value={rows.filter((r) => r.maintenance_type === 'preventivo').length}
-          hint="Revisiones programadas"
           icon={<CheckCircle2 size={16} />}
           tone="neutral"
         />
         <StatCard
           label="Finalizadas"
           value={rows.filter((r) => Boolean(r.exit_date)).length}
-          hint="Vehículos dados de alta"
+          hint="Con egreso registrado"
           icon={<CheckCircle2 size={16} />}
           tone="ok"
         />
@@ -1033,11 +1050,16 @@ export function LubricantsPage() {
 export function DocumentsHistoryPage() {
   const [rows, setRows] = useState<MobilizationRequestSummary[]>([]);
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState('todos');
+  const [status, setStatus] = useState('activas');
   const [type, setType] = useState('todos');
+  const [destination, setDestination] = useState('todos');
+  const destinationOptions = useMemo(
+    () => distinctFilterOptions(rows, (r) => r.destination),
+    [rows]
+  );
 
   useEffect(() => {
-    void modulesApi.listSolicitudes().then((r) => setRows(r.data || []));
+    void modulesApi.listSolicitudes().then((r) => setRows(r.data.data || []));
   }, []);
 
   const filtered = rows.filter((r) => {
@@ -1045,9 +1067,12 @@ export function DocumentsHistoryPage() {
     const origin = (r.origin || '').toLowerCase();
     const matchQ =
       !q || dest.includes(q.toLowerCase()) || origin.includes(q.toLowerCase());
-    const matchStatus = status === 'todos' || r.status === status;
+    const matchStatus =
+      status === 'todos' ||
+      (status === 'activas' ? isActiveRequestStatus(r.status) : r.status === status);
     const matchType = type === 'todos' || r.mobilization_type === type;
-    return matchQ && matchStatus && matchType;
+    const matchDestination = destination === 'todos' || r.destination === destination;
+    return matchQ && matchStatus && matchType && matchDestination;
   });
 
   return (
@@ -1058,7 +1083,7 @@ export function DocumentsHistoryPage() {
         title="Historial de Documentos y Viajes"
         description="Trazabilidad documental, estados de solicitudes y verificación de soportes en el flujo institucional."
         metricValue={String(filtered.length)}
-        metricLabel="DOCUMENTOS TOTALES"
+        metricLabel="Resultados del filtro"
       />
       <div className="module-panel">
         <div className="filters-row">
@@ -1079,6 +1104,7 @@ export function DocumentsHistoryPage() {
               onChange={(e) => setStatus(e.target.value)}
             >
               <option value="todos">Todos</option>
+              <option value="activas">Activas (sin finalizadas)</option>
               {Object.entries(REQUEST_STATUS_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -1097,6 +1123,21 @@ export function DocumentsHistoryPage() {
               {Object.entries(MOBILIZATION_TYPE_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Destino
+            <select
+              className="form-select"
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+            >
+              <option value="todos">Todos</option>
+              {destinationOptions.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
                 </option>
               ))}
             </select>
@@ -1181,6 +1222,19 @@ const toMapPoint = (value: number | string | null | undefined) => {
 export function TripDetailPage() {
   const [trips, setTrips] = useState<TrackingTrip[]>([]);
   const [selectedId, setSelectedId] = useState<number | ''>('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [destinationFilter, setDestinationFilter] = useState('');
+  const statusOptions = useMemo(
+    () =>
+      distinctFilterOptions(trips, (t) => t.trip_status, (v) =>
+        labelOf(TRIP_STATUS_LABEL, v)
+      ),
+    [trips]
+  );
+  const destinationOptions = useMemo(
+    () => distinctFilterOptions(trips, (t) => t.destination),
+    [trips]
+  );
   const [detail, setDetail] = useState<TrackingDetail | null>(null);
   const [markers, setMarkers] = useState<MapMarker[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1298,7 +1352,7 @@ export function TripDetailPage() {
         badgeVariant="indigo"
         title="Seguimiento del Viaje y Hoja de Ruta"
         description="Consulte el estado, la ruta, las paradas registradas y los recursos asignados a cada comisión institucional."
-        metricValue={selectedId ? `#${selectedId}` : `${trips.length} Viajes`}
+        metricValue={selectedId ? `#${selectedId}` : String(trips.length)}
         metricLabel={selectedId ? 'VIAJE EN CONSULTA' : 'VIAJES ASIGNADOS'}
       />
 
@@ -1325,18 +1379,24 @@ export function TripDetailPage() {
               <label className="form-label" htmlFor="tracking-trip">
                 Seleccione un viaje
               </label>
-              <select
+              <SearchableSelect
                 id="tracking-trip"
-                className="form-select"
                 value={selectedId}
-                onChange={(event) => setSelectedId(Number(event.target.value))}
-              >
-                {trips.map((trip) => (
-                  <option key={trip.id} value={trip.id}>
-                    #{trip.id} · {trip.origin} → {trip.destination}
-                  </option>
-                ))}
-              </select>
+                placeholder="Seleccione un viaje…"
+                onChange={setSelectedId}
+                filters={[
+                  { key: 'estado', label: 'Estado', options: statusOptions, value: statusFilter, onChange: setStatusFilter },
+                  { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
+                ]}
+                options={trips.map((trip) => ({
+                  value: trip.id,
+                  label: `#${trip.id} · ${trip.origin} → ${trip.destination}`,
+                  filterValues: {
+                    estado: trip.trip_status,
+                    destino: trip.destination,
+                  },
+                }))}
+              />
             </div>
             <button
               type="button"

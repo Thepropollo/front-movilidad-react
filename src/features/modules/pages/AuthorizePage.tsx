@@ -1,22 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  CalendarDays,
   Car,
   CheckCircle2,
-  FileCheck2,
-  FileText,
-  Navigation,
   Plane,
   AlertCircle,
 } from 'lucide-react';
 import { formatDateTimeReadable } from '@/lib/datetime';
 import { MOBILIZATION_TYPE_LABEL, labelOf } from '@/lib/labels';
+import { distinctFilterOptions } from '@/lib/selectFilters';
 import { modulesApi } from '../api';
 import { useAlerts } from '@/context/AlertsContext';
 import ProcessPhaseLine, {
   type ProcessPhase,
 } from '@/features/shared/ProcessPhaseLine';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
 
 type Solicitud = {
   id: number;
@@ -43,6 +40,7 @@ export default function AuthorizePage() {
   const [observation, setObservation] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<number | null>(null);
+  const [destinationFilter, setDestinationFilter] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -51,7 +49,7 @@ export default function AuthorizePage() {
       const { data } = await modulesApi.listSolicitudes({
         status: 'pendiente_secretaria',
       });
-      setRows(data);
+      setRows(data.data);
     } catch {
       setError('No se pudo cargar la bandeja. Intente actualizar nuevamente.');
     } finally {
@@ -64,7 +62,7 @@ export default function AuthorizePage() {
     modulesApi
       .listSolicitudes({ status: 'pendiente_secretaria' })
       .then(({ data }) => {
-        if (!ignore) setRows(data);
+        if (!ignore) setRows(data.data);
       })
       .catch(() => {
         if (!ignore) setError('No se pudo cargar la bandeja. Intente actualizar nuevamente.');
@@ -103,31 +101,35 @@ export default function AuthorizePage() {
     }
   };
 
+  // Filtro de destino solo en cliente; los conteos de arriba siguen sobre `rows`
+  const destinationOptions = useMemo(
+    () => distinctFilterOptions(rows, (r) => r.destination),
+    [rows]
+  );
+  // Si el destino elegido ya no está en la bandeja (p. ej. tras autorizar), vuelve a "Todos"
+  const activeDestination = destinationOptions.some((o) => o.value === destinationFilter)
+    ? destinationFilter
+    : '';
+  const visibleRows = activeDestination
+    ? rows.filter((r) => r.destination === activeDestination)
+    : rows;
+
   const internasCount = rows.filter((r) => r.mobilization_type === 'interna').length;
   const externasCount = rows.filter((r) => r.mobilization_type === 'externa').length;
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
-        badge="Secretaría General"
-        badgeVariant="indigo"
         title="Bandeja de Autorización de Solicitudes"
         description="Revisión y validación oficial de comisiones institucionales. Las solicitudes internas quedan listas para asignación vehicular; las externas pasan a Vicerrectorado/Rectorado."
         metricValue={String(rows.length)}
         metricLabel="SOLICITUDES PENDIENTES"
-        actionLabel="Actualizar Bandeja"
+        actionLabel="Actualizar"
         onAction={() => void load()}
         actionLoading={loading}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total por Revisar"
-          value={rows.length}
-          tone={rows.length > 0 ? 'warn' : 'ok'}
-          icon={<FileCheck2 size={18} />}
-          hint={rows.length > 0 ? 'En espera de dictamen oficial' : 'Bandeja al día'}
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <StatCard
           label="Movilización Interna"
           value={internasCount}
@@ -141,34 +143,6 @@ export default function AuthorizePage() {
           tone={externasCount > 0 ? 'warn' : 'neutral'}
           icon={<Plane size={18} />}
           hint="Requieren aval de Vicerrectorado"
-        />
-        <StatCard
-          label="Estado Bandeja"
-          value={rows.length === 0 ? 'AL DÍA' : 'ACTIVA'}
-          tone={rows.length === 0 ? 'ok' : 'neutral'}
-          icon={<CalendarDays size={18} />}
-          hint={rows.length === 0 ? 'Sin trámites rezagados' : 'Trámites en cola'}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <ResourceCard
-          title="Asignación y Despacho"
-          description="Asigne conductor y vehículo a solicitudes previamente aprobadas."
-          icon={<Navigation size={20} />}
-          href="/app/secretaria/asignar"
-        />
-        <ResourceCard
-          title="Agenda Institucional"
-          description="Consulte el cronograma de viajes programados y disponibilidad."
-          icon={<CalendarDays size={20} />}
-          href="/app/secretaria/agenda"
-        />
-        <ResourceCard
-          title="Trazabilidad de solicitudes"
-          description="Consulte las etapas y responsables de cada trámite."
-          icon={<FileText size={20} />}
-          href="/app/secretaria/flujo"
         />
       </div>
 
@@ -186,6 +160,25 @@ export default function AuthorizePage() {
       )}
 
       <div className="module-panel shadow-sm border border-slate-200 rounded-xl p-5">
+        {rows.length > 0 && (
+          <div className="filters-row">
+            <label className="form-label">
+              Destino
+              <select
+                className="form-select"
+                value={activeDestination}
+                onChange={(e) => setDestinationFilter(e.target.value)}
+              >
+                <option value="">Todos</option>
+                {destinationOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
         {loading ? (
           <div className="module-state flex flex-col items-center justify-center py-12" role="status">
             <span className="spinner w-8 h-8 mb-3" aria-hidden />
@@ -194,7 +187,7 @@ export default function AuthorizePage() {
         ) : error && rows.length === 0 ? (
           <div className="module-state text-center py-12" role="alert">
             <strong className="text-slate-900 block mb-1">No se pudo cargar la bandeja</strong>
-            <p className="ops-muted text-xs ">Use «Actualizar Bandeja» para intentarlo nuevamente.</p>
+            <p className="ops-muted text-xs ">Use «Actualizar» para intentarlo nuevamente.</p>
           </div>
         ) : rows.length === 0 ? (
           <div className="module-state text-center py-12" role="status">
@@ -202,9 +195,14 @@ export default function AuthorizePage() {
             <strong className="text-slate-900 text-base block">No hay solicitudes pendientes</strong>
             <p className="ops-muted text-xs mt-1">La bandeja de Secretaría General está completamente al día.</p>
           </div>
+        ) : visibleRows.length === 0 ? (
+          <div className="module-state text-center py-12" role="status">
+            <strong className="text-slate-900 text-base block">Sin solicitudes para ese destino</strong>
+            <p className="ops-muted text-xs mt-1">Seleccione «Todos» para ver la bandeja completa.</p>
+          </div>
         ) : (
           <ul className="ops-list divide-y divide-slate-100">
-            {rows.map((r) => (
+            {visibleRows.map((r) => (
               <li key={r.id} className="ops-item py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="flex-1 space-y-2">
                   <div className="flex items-center gap-2">

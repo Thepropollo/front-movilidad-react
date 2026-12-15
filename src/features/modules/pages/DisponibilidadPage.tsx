@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Car, User, ShieldCheck, Wrench, UserCheck } from 'lucide-react';
+import { Car, User, Wrench, UserCheck } from 'lucide-react';
 import { modulesApi } from '../api';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
 
 interface DisponibilidadDriver {
   id: number;
@@ -224,27 +224,6 @@ export default function DisponibilidadPage() {
         />
       </div>
 
-      {/* Quick Resource Access Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-        <ResourceCard
-          title="Panel de Asignación"
-          subtitle="Emitir hojas de ruta a vehículos y conductores disponibles"
-          icon={<Car size={18} />}
-          href="/app/secretaria/asignar"
-        />
-        <ResourceCard
-          title="Catálogo de Vehículos"
-          subtitle="Revisión documental, matrículas y SOAT"
-          icon={<ShieldCheck size={18} />}
-          href="/app/secretaria/flota/vehiculos"
-        />
-        <ResourceCard
-          title="Taller de Mantenimiento"
-          subtitle="Revisar novedades técnicas y reparaciones"
-          icon={<Wrench size={18} />}
-          href="/app/secretaria/taller"
-        />
-      </div>
 
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 

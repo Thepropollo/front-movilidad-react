@@ -7,6 +7,7 @@ import { REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
 import HeroMetricCard from '@/components/HeroMetricCard';
 import ResourceCard from '@/components/ResourceCard';
 import Modal from '@/components/Modal';
+import { formatDateReadable, formatDateTimeReadable } from '@/lib/datetime';
 
 type ReportKind = 'solicitudes' | 'viajes' | 'flota' | 'mensual' | 'aceite' | 'novedades';
 
@@ -23,6 +24,18 @@ type ReportResponse = {
   };
   headers?: Array<{ key: string; label: string }>;
 };
+
+const ISO_DATE_CELL = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+// Celdas de fecha de las filas del informe: se muestran en formato legible.
+function formatCellValue(value: unknown): string {
+  if (typeof value === 'string' && ISO_DATE_CELL.test(value)) {
+    return value.length > 10
+      ? formatDateTimeReadable(value.replace(' ', 'T'))
+      : formatDateReadable(value);
+  }
+  return String(value ?? '—');
+}
 
 const KIND_META: Record<ReportKind, { code: string; title: string; help: string }> = {
   solicitudes: {
@@ -66,7 +79,7 @@ async function downloadReport(kind: ReportKind, format: 'csv' | 'pdf', params: U
 }
 
 export default function ReportsPage() {
-  const { roleIds } = useAuth();
+  const { user } = useAuth();
   const [kind, setKind] = useState<ReportKind | null>(null);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -77,26 +90,30 @@ export default function ReportsPage() {
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const available = useMemo(() => {
-    const items: Array<{ id: ReportKind; label: string }> = [
-      { id: 'solicitudes', label: KIND_META.solicitudes.title },
-    ];
-    if (roleIds.some((r) => ['secretaria', 'vicerrector'].includes(r))) {
+    // Reglas espejo de los permisos que exige el backend
+    const permissions = user?.permissions ?? [];
+    const has = (p: string) => permissions.includes(p);
+    const items: Array<{ id: ReportKind; label: string }> = [];
+    if (has('informes.ver')) {
+      items.push({ id: 'solicitudes', label: KIND_META.solicitudes.title });
       items.push({ id: 'viajes', label: KIND_META.viajes.title });
+    }
+    if (has('informes.mensual') && has('informes.mensual_oficial')) {
       items.push({ id: 'mensual', label: KIND_META.mensual.title });
     }
-    if (roleIds.some((r) => ['secretaria', 'mecanico'].includes(r))) {
+    if (has('talleres.gestionar')) {
       items.push({ id: 'aceite', label: KIND_META.aceite.title });
-      items.push({ id: 'novedades', label: KIND_META.novedades.title });
     }
-    if (roleIds.includes('secretaria')) {
+    if (has('talleres.gestionar') || has('conductor.operar')) {
+      const label = has('talleres.gestionar') ? KIND_META.novedades.title : 'Mis novedades';
+      items.push({ id: 'novedades', label });
+    }
+    if (has('informes.flota')) {
       items.push({ id: 'flota', label: KIND_META.flota.title });
     }
-    if (roleIds.includes('conductor') && !roleIds.includes('secretaria')) {
-      items.push({ id: 'novedades', label: 'Mis novedades' });
-    }
-    // Sin duplicados (un mismo informe puede aparecer por dos roles)
+    // Sin duplicados por seguridad (cada informe aparece una sola vez)
     return items.filter((item, i, arr) => arr.findIndex((x) => x.id === item.id) === i);
-  }, [roleIds]);
+  }, [user?.permissions]);
 
   const current = kind ? KIND_META[kind] : null;
 
@@ -323,7 +340,7 @@ export default function ReportsPage() {
                   {rows.map((r, i) => (
                     <tr key={i}>
                       {columns.map((k) => (
-                        <td key={k}>{String(r[k] ?? '—')}</td>
+                        <td key={k}>{formatCellValue(r[k])}</td>
                       ))}
                     </tr>
                   ))}
@@ -365,14 +382,14 @@ export default function ReportsPage() {
                 <div className="ops-muted">Código {current?.code}</div>
               </div>
               <div className="ops-muted">
-                {from || to ? `Período: ${from || '—'} a ${to || '—'}` : 'Todo el período'}
+                {from || to ? `Período: ${formatDateReadable(from)} a ${formatDateReadable(to)}` : 'Todo el período'}
                 {status ? ` · Estado: ${labelOf(REQUEST_STATUS_LABEL, status)}` : ''}
               </div>
             </header>
 
             <p className="ops-muted" style={{ margin: '8px 0' }}>
               Registros: <strong>{data.total ?? rows.length}</strong>
-              {data.generated_at ? ` · Generado: ${String(data.generated_at).replace('T', ' ').slice(0, 16)}` : ''}
+              {data.generated_at ? ` · Generado: ${formatDateTimeReadable(data.generated_at)}` : ''}
             </p>
 
             {rows.length === 0 ? (
@@ -391,7 +408,7 @@ export default function ReportsPage() {
                     {rows.map((r, i) => (
                       <tr key={i}>
                         {columns.map((k) => (
-                          <td key={k}>{String(r[k] ?? '—')}</td>
+                          <td key={k}>{formatCellValue(r[k])}</td>
                         ))}
                       </tr>
                     ))}

@@ -19,7 +19,7 @@ import {
   dispatchFuelOrder,
   type FuelOrder,
 } from '../api/fuel';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
 import { modulesApi } from '@/features/modules/api';
 
 type ApiError = {
@@ -159,59 +159,34 @@ const GasStationDispatcherPage: React.FC = () => {
       style={{ textAlign: 'left' }}
     >
       <HeroMetricCard
-        badge="Estaciones Aliadas"
-        badgeVariant="indigo"
         title="Terminal de Despacho y Liquidación en Gasolinera"
-        description="Terminal interactivo de validación en tiempo real para estaciones de servicio en convenio. Ingrese el código alfanumérico del vale institucional para verificar cupo autorizado, tipo de combustible y asentar el despacho."
-        metricValue={order ? `${order.authorized_gallons} Gal` : 'ACTIVO'}
-        metricLabel={order ? 'CUPO EN CONSULTA' : 'ESTADO TERMINAL'}
+        description="Ingrese el código del vale para ver el cupo autorizado y el tipo de combustible, y registre el despacho."
+        metricValue={order ? `${order.authorized_gallons} Gal` : '—'}
+        metricLabel="CUPO EN CONSULTA"
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Estado Terminal"
-          value="EN LÍNEA"
-          tone="ok"
-          icon={<Fuel size={18} />}
-          hint="Conexión en tiempo real ULEAM"
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
           label="Vale en Consulta"
           value={order ? `#${order.order_code}` : 'NINGUNO'}
           tone={order ? 'info' : 'neutral'}
           icon={<Award size={18} />}
-          hint={order ? `${order.authorized_gallons} Galones autorizados` : 'Ingrese código para validar'}
         />
         <StatCard
           label="Tipo Combustible"
           value={order ? labelOf(FUEL_TYPE_LABEL, order.dispatched_fuel_type) : '—'}
           tone="neutral"
           icon={<Car size={18} />}
-          hint={order?.route_sheet?.vehicle?.plate ? `Placa: ${order.route_sheet.vehicle.plate}` : 'Consulte un vale emitido'}
+          hint={order?.route_sheet?.vehicle?.plate ? `Placa: ${order.route_sheet.vehicle.plate}` : undefined}
         />
         <StatCard
           label="Estaciones Aliadas"
-          value={stationCount !== null ? `${stationCount} Convenios` : 'Convenio'}
+          value={stationCount !== null ? `${stationCount} Convenios` : '—'}
           tone="ok"
           icon={<Landmark size={18} />}
-          hint="Red institucional ULEAM"
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <ResourceCard
-          title="Estaciones Aliadas"
-          description="Catálogo de gasolineras con convenio vigente y cupos mensuales."
-          icon={<Landmark size={20} />}
-          href="/app/secretaria/gasolineras"
-        />
-        <ResourceCard
-          title="Auditoría de Transporte"
-          description="Supervisión de consumos reales de combustible y facturas liquidadas."
-          icon={<ShieldAlert size={20} />}
-          href="/app/secretaria/economico"
-        />
-      </div>
 
       {errorMsg && (
         <div className="error-banner flex items-start gap-3">

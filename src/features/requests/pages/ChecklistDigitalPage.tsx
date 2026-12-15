@@ -1,18 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   ClipboardList,
   Car,
   Gauge,
   Fuel,
   AlertTriangle,
-  ShieldCheck,
   CheckCircle2,
 } from 'lucide-react';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
+import SearchableSelect from '@/components/SearchableSelect';
 import { useAuth } from '@/context/AuthContext';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
-import { CONTRACT_TYPE_LABEL, labelOf } from '@/lib/labels';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
+import { CONTRACT_TYPE_LABEL, TRIP_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { distinctFilterOptions } from '@/lib/selectFilters';
 import {
   fetchPendingRouteSheets,
   fetchChecklistComponents,
@@ -25,6 +26,21 @@ const ChecklistDigitalPage: React.FC = () => {
   const { roleIds } = useAuth();
   const [routeSheets, setRouteSheets] = useState<PendingRouteSheet[]>([]);
   const [components, setComponents] = useState<ChecklistComponent[]>([]);
+  const [sheetStatusFilter, setSheetStatusFilter] = useState('');
+  const [sheetDestinationFilter, setSheetDestinationFilter] = useState('');
+  const sheetStatusOptions = useMemo(
+    () =>
+      distinctFilterOptions(
+        routeSheets,
+        (sheet) => sheet.trip_status,
+        (v) => labelOf(TRIP_STATUS_LABEL, v)
+      ),
+    [routeSheets]
+  );
+  const sheetDestinationOptions = useMemo(
+    () => distinctFilterOptions(routeSheets, (sheet) => sheet.request.destination),
+    [routeSheets]
+  );
 
   // Selection states
   const [selectedSheetId, setSelectedSheetId] = useState<number | ''>('');
@@ -106,8 +122,7 @@ const ChecklistDigitalPage: React.FC = () => {
   }, []);
 
   // Update selected route sheet data
-  const handleSheetChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const id = e.target.value ? Number(e.target.value) : '';
+  const handleSheetChange = (id: number | '') => {
     setSelectedSheetId(id);
     setSuccessMsg(null);
     setErrorMsg(null);
@@ -224,20 +239,6 @@ const ChecklistDigitalPage: React.FC = () => {
       className="glass-panel wide-container mx-auto"
       style={{ textAlign: 'left' }}
     >
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
-        <div>
-          <h1 className="title-primary flex items-center gap-3">
-            <ClipboardList className="text-secondary-brand" size={28} />
-            Inspección en Patio y Checklist Digital
-          </h1>
-          <p className="text-muted mt-1">
-            Control técnico de vehículos al despacho (salida) e ingreso
-            (llegada) de comisiones.
-          </p>
-        </div>
-      </div>
-
       {successMsg && (
         <div className="success-banner mb-6 flex items-start gap-3">
           <CheckCircle2
@@ -266,27 +267,17 @@ const ChecklistDigitalPage: React.FC = () => {
       {/* Hero Metric Banner Card */}
       <div className="mb-6">
         <HeroMetricCard
-          headline="Inspección en Patio y Checklist Digital"
-          author="Evaluación Técnica de Seguridad y Estado Pre/Post Movilización"
-          tag={{
-            icon: <ClipboardList size={13} />,
-            label: `${routeSheets.length} Hojas de Ruta Pendientes de Control`,
-          }}
+          as="h1"
+          headline="Inspección en Patio y Lista de Verificación"
+          author="Control técnico de vehículos al despacho (salida) e ingreso (llegada) de comisiones."
           metricValue={routeSheets.length}
           metricLabel="Por Inspeccionar"
           gradientClass="from-slate-900 via-slate-900 to-slate-800"
         />
       </div>
 
-      {/* Modern Statistics Cards */}
+      {/* Statistics Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard
-          label="Por Inspeccionar"
-          value={routeSheets.length}
-          hint="Patio de maniobras"
-          icon={<ClipboardList size={16} />}
-          tone={routeSheets.length > 0 ? 'warn' : 'neutral'}
-        />
         <StatCard
           label="Puntos de Chequeo"
           value={components.length}
@@ -294,65 +285,14 @@ const ChecklistDigitalPage: React.FC = () => {
           icon={<Gauge size={16} />}
           tone="info"
         />
-        <StatCard
-          label="Nivel de Alerta"
-          value={routeSheets.length > 3 ? 'Alta' : 'Normal'}
-          hint="Flujo vehicular"
-          icon={<AlertTriangle size={16} />}
-          tone={routeSheets.length > 3 ? 'warn' : 'ok'}
-        />
-        <StatCard
-          label="Estado Protocolo"
-          value={routeSheets.length > 0 ? `${routeSheets.length} En Cola` : 'Al Día'}
-          hint={routeSheets.length > 0 ? 'Inspecciones pendientes' : 'Todas inspeccionadas'}
-          icon={<ShieldCheck size={16} />}
-          tone={routeSheets.length > 0 ? 'warn' : 'ok'}
-        />
       </div>
 
-      {/* Quick Resource Access Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
         {roleIds.includes('secretaria') ? (
           <>
-            <ResourceCard
-              title="Asignación de Transporte"
-              subtitle="Revise solicitudes listas para asignar conductor y vehículo."
-              icon={<Car size={18} />}
-              href="/app/secretaria/asignar"
-            />
-            <ResourceCard
-              title="Taller Mecánico"
-              subtitle="Consulte novedades y órdenes de mantenimiento."
-              icon={<ClipboardList size={18} />}
-              href="/app/secretaria/taller"
-            />
-            <ResourceCard
-              title="Despacho de Combustible"
-              subtitle="Consulte y despache órdenes de combustible."
-              icon={<Fuel size={18} />}
-              href="/app/secretaria/combustible/despacho"
-            />
           </>
         ) : (
           <>
-            <ResourceCard
-              title="Órdenes de taller"
-              subtitle="Consulte las órdenes de mantenimiento asignadas."
-              icon={<Car size={18} />}
-              href="/app/mecanico/ordenes"
-            />
-            <ResourceCard
-              title="Insumos y lubricantes"
-              subtitle="Consulte los insumos registrados para mantenimiento."
-              icon={<ClipboardList size={18} />}
-              href="/app/mecanico/lubricantes"
-            />
-            <ResourceCard
-              title="Historial de taller"
-              subtitle="Revise el historial de novedades y trabajos."
-              icon={<Fuel size={18} />}
-              href="/app/mecanico/historial"
-            />
           </>
         )}
       </div>
@@ -364,7 +304,7 @@ const ChecklistDigitalPage: React.FC = () => {
             style={{ width: '40px', height: '40px' }}
           ></div>
           <p className="text-muted">
-            Cargando hojas de ruta e ítems del checklist...
+            Cargando hojas de ruta e ítems de la lista de verificación...
           </p>
         </div>
       ) : (
@@ -381,24 +321,25 @@ const ChecklistDigitalPage: React.FC = () => {
                 <label className="form-label" htmlFor="route-sheet-select">
                   Hoja de Ruta Activa
                 </label>
-                <select
+                <SearchableSelect
                   id="route-sheet-select"
-                  className="form-select"
                   value={selectedSheetId}
+                  placeholder="-- Seleccionar Hoja de Ruta --"
+                  clearable
                   onChange={handleSheetChange}
-                >
-                  <option value="">-- Seleccionar Hoja de Ruta --</option>
-                  {routeSheets.map((sheet) => (
-                    <option key={sheet.id} value={sheet.id}>
-                      [{sheet.vehicle.plate}] {sheet.vehicle.brand}{' '}
-                      {sheet.vehicle.model} - {sheet.request.destination} (
-                      {sheet.trip_status === 'programado'
-                        ? 'Salida'
-                        : 'Llegada'}
-                      )
-                    </option>
-                  ))}
-                </select>
+                  filters={[
+                    { key: 'estado', label: 'Estado', options: sheetStatusOptions, value: sheetStatusFilter, onChange: setSheetStatusFilter },
+                    { key: 'destino', label: 'Destino', options: sheetDestinationOptions, value: sheetDestinationFilter, onChange: setSheetDestinationFilter },
+                  ]}
+                  options={routeSheets.map((sheet) => ({
+                    value: sheet.id,
+                    label: `[${sheet.vehicle.plate}] ${sheet.vehicle.brand} ${sheet.vehicle.model} - ${sheet.request.destination} (${sheet.trip_status === 'programado' ? 'Salida' : 'Llegada'})`,
+                    filterValues: {
+                      estado: sheet.trip_status,
+                      destino: sheet.request.destination,
+                    },
+                  }))}
+                />
                 {routeSheets.length === 0 && (
                   <p className="text-slate-500 text-xs mt-2">
                     No hay vehículos pendientes de salida o llegada en este momento.
@@ -521,7 +462,7 @@ const ChecklistDigitalPage: React.FC = () => {
                 </p>
                 <p className="text-muted text-sm max-w-sm mt-1">
                   Selecciona una hoja de ruta en el panel izquierdo para cargar
-                  el checklist correspondiente de este vehículo.
+                  la lista de verificación de este vehículo.
                 </p>
               </div>
             ) : (
@@ -656,8 +597,8 @@ const ChecklistDigitalPage: React.FC = () => {
                             </p>
                             <p className="text-xs text-emerald-400/90 mt-1">
                               {isArrivalInspection
-                                ? 'El checklist está limpio. Se registrará la llegada y se cerrará la hoja de ruta.'
-                                : 'El checklist está limpio. El vehículo será autorizado para salir a ruta e iniciar la comisión asignada.'}
+                                ? 'Ningún ítem está en mal estado. Se registrará la llegada y se cerrará la hoja de ruta.'
+                                : 'Ningún ítem está en mal estado. El vehículo será autorizado para salir a ruta e iniciar la comisión asignada.'}
                             </p>
                           </div>
                         </>

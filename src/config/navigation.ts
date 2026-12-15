@@ -1,4 +1,4 @@
-﻿import type { RoleId } from './roles';
+import type { RoleId } from './roles';
 
 export type NavItem = {
   id: string;
@@ -14,6 +14,30 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: NavItem[] = [
+  // Administración — gestión centralizada de usuarios y roles
+  {
+    id: 'adm-usuarios',
+    label: 'Usuarios y roles',
+    shortLabel: 'Usuarios',
+    path: '/app/administrador/usuarios',
+    module: 'Administración',
+    roles: ['administrador'],
+    status: 'ready',
+    description: 'Crear usuarios, asignar roles y bloquear acceso',
+    priority: 'primary',
+  },
+  {
+    id: 'adm-auditoria',
+    label: 'Auditoría de peticiones',
+    shortLabel: 'Auditoría',
+    path: '/app/administrador/auditoria',
+    module: 'Administración',
+    roles: ['administrador', 'secretaria'],
+    status: 'ready',
+    description: 'Peticiones que crean, editan o eliminan datos',
+    priority: 'secondary',
+  },
+
   // Secretaría — flujo diario primero
   {
     id: 'sec-autorizar',
@@ -161,6 +185,17 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ['secretaria'],
     status: 'ready',
     description: 'Validar y registrar vales emitidos',
+    priority: 'secondary',
+  },
+  {
+    id: 'sec-combustible-emision',
+    label: 'Emitir vales de combustible',
+    shortLabel: 'Emitir vales',
+    path: '/app/secretaria/combustible/emision',
+    module: 'Flota y taller',
+    roles: ['secretaria'],
+    status: 'ready',
+    description: 'Emitir vales a hojas de ruta',
     priority: 'secondary',
   },
   {

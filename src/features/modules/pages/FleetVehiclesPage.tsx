@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Search, Car, ShieldCheck, Wrench, AlertTriangle } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Search, Car, Wrench, AlertTriangle } from 'lucide-react';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
+import Modal from '@/components/Modal';
 import { modulesApi } from '../api';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
 import {
   DOCUMENT_STATUS_META,
   EMPTY_VEHICLE_DOCUMENTS,
@@ -14,6 +15,7 @@ import {
   type VehicleDocumentType,
   type VehicleDocument,
 } from '../vehicleDocuments';
+import { formatDateReadable } from '@/lib/datetime';
 
 interface VehicleRecord {
   id: number;
@@ -23,6 +25,7 @@ interface VehicleRecord {
   year: number;
   color?: string;
   fuel_type?: string;
+  seats?: number | null;
   current_mileage?: number;
   next_oil_change_mileage?: number;
   operational_status: string;
@@ -41,6 +44,7 @@ const empty = {
   next_oil_change_mileage: 5000,
   operational_status: 'disponible',
   registration_number: '',
+  seats: null as number | null,
 };
 
 export default function FleetVehiclesPage() {
@@ -51,6 +55,7 @@ export default function FleetVehiclesPage() {
   const [error, setError] = useState<string | null>(null);
   const [documents, setDocuments] = useState(EMPTY_VEHICLE_DOCUMENTS);
   const [vehicleSearch, setVehicleSearch] = useState('');
+  const [isFormOpen, setIsFormOpen] = useState(false);
 
   const load = async () => {
     const { data } = await modulesApi.vehicles();
@@ -82,8 +87,21 @@ export default function FleetVehiclesPage() {
     setEditingId(null);
   };
 
+  const closeForm = useCallback(() => {
+    setForm(empty);
+    setDocuments(EMPTY_VEHICLE_DOCUMENTS);
+    setEditingId(null);
+    setIsFormOpen(false);
+  }, []);
+
+  const openCreate = () => {
+    reset();
+    setIsFormOpen(true);
+  };
+
   const startEdit = (v: VehicleRecord) => {
     setEditingId(v.id);
+    setIsFormOpen(true);
     setMsg(null);
     setError(null);
     setForm({
@@ -97,6 +115,7 @@ export default function FleetVehiclesPage() {
       next_oil_change_mileage: Number(v.next_oil_change_mileage ?? 5000),
       operational_status: v.operational_status ?? 'disponible',
       registration_number: v.registration_number ?? '',
+      seats: v.seats ?? null,
     });
     setDocuments(
       Object.fromEntries(
@@ -142,6 +161,7 @@ export default function FleetVehiclesPage() {
           next_oil_change_mileage: form.next_oil_change_mileage,
           operational_status: form.operational_status,
           registration_number: form.registration_number,
+          seats: form.seats,
         });
         setMsg(data.message);
       } else {
@@ -156,6 +176,7 @@ export default function FleetVehiclesPage() {
           next_oil_change_mileage: form.next_oil_change_mileage,
           operational_status: form.operational_status,
           registration_number: form.registration_number,
+          seats: form.seats,
         });
         setMsg(data.message);
         vehicleId = data.vehicle?.id ?? null;
@@ -167,6 +188,7 @@ export default function FleetVehiclesPage() {
         setMsg(data.message);
       }
       reset();
+      setIsFormOpen(false);
       await load();
     } catch (err: unknown) {
       const er = err as { response?: { data?: { message?: string } } };
@@ -208,14 +230,12 @@ export default function FleetVehiclesPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
-        badge="Flota Institucional"
-        badgeVariant="indigo"
-        title="Inventario y Control de Flota Vehicular"
-        description="Parque automotor institucional, control de kilometraje, estado de operatividad y permisos de circulación técnica."
-        metricValue={`${vehicles.length ? Math.round((availableCount / vehicles.length) * 100) : 100}%`}
+        title="Vehículos"
+        description="Unidades de la flota, kilometraje y estado operativo."
+        metricValue={vehicles.length ? `${Math.round((availableCount / vehicles.length) * 100)}%` : '—'}
         metricLabel="OPERATIVIDAD"
         actionLabel="Registrar Unidad"
-        onAction={() => reset()}
+        onAction={openCreate}
       />
 
       {/* Modern Statistics Cards */}
@@ -223,16 +243,8 @@ export default function FleetVehiclesPage() {
         <StatCard
           label="Total Unidades"
           value={vehicles.length}
-          hint="Parque automotor"
           icon={<Car size={16} />}
           tone="neutral"
-        />
-        <StatCard
-          label="Operativos"
-          value={availableCount}
-          hint="Listos para ruta"
-          icon={<ShieldCheck size={16} />}
-          tone="ok"
         />
         <StatCard
           label="En Taller / Aceite"
@@ -250,43 +262,42 @@ export default function FleetVehiclesPage() {
         />
       </div>
 
-      {/* Quick Resource Access Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-        <ResourceCard
-          title="Auditoría Documental"
-          subtitle="Monitoreo de SOAT, matrículas y vigencias"
-          icon={<ShieldCheck size={18} />}
-          href="/app/secretaria/flota/estado"
-        />
-        <ResourceCard
-          title="Matriz de Disponibilidad"
-          subtitle="Ver qué choferes y autos están libres hoy"
-          icon={<Car size={18} />}
-          href="/app/secretaria/disponibilidad"
-        />
-        <ResourceCard
-          title="Taller de Mantenimiento"
-          subtitle="Libro de novedades y órdenes mecánicas"
-          icon={<Wrench size={18} />}
-          href="/app/secretaria/taller"
-        />
-      </div>
-
-      {msg && <div className="alert alert-success">{msg}</div>}
+      {msg &&<div className="alert alert-success">{msg}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
+      <Modal
+        isOpen={isFormOpen}
+        onClose={closeForm}
+        title={editingId ? 'Editar vehículo' : 'Registrar nuevo vehículo'}
+        size="xl"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              type="button"
+              fullWidth={false}
+              onClick={closeForm}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              form="vehicle-form"
+              fullWidth={false}
+            >
+              {editingId ? 'Guardar cambios' : 'Registrar vehículo'}
+            </Button>
+          </>
+        }
+      >
       <form
-        className="sgv-dark-form-card mb-6"
+        id="vehicle-form"
         onSubmit={(e) => void submit(e)}
       >
-        <div className="sgv-dark-form-header">
-          <h2 className="sgv-dark-form-title">
-            {editingId ? 'Editar vehículo' : 'Registrar nuevo vehículo'}
-          </h2>
-          <p className="sgv-dark-form-subtitle">
-            Ingresa las especificaciones mecánicas y vigencia de permisos de la unidad
-          </p>
-        </div>
+        <p className="sgv-dark-form-subtitle mb-4">
+          Ingresa las especificaciones mecánicas y vigencia de permisos de la unidad
+        </p>
         <div
           style={{
             display: 'grid',
@@ -309,6 +320,7 @@ export default function FleetVehiclesPage() {
             onChange={(e) =>
               setForm({ ...form, registration_number: e.target.value })
             }
+            required
           />
           <Input
             id="vehicle-brand"
@@ -330,6 +342,21 @@ export default function FleetVehiclesPage() {
             type="number"
             value={form.year}
             onChange={(e) => setForm({ ...form, year: Number(e.target.value) })}
+            required
+          />
+          <Input
+            id="vehicle-seats"
+            label="Asientos (pasajeros)"
+            type="number"
+            min={1}
+            max={99}
+            value={form.seats ?? ''}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                seats: e.target.value === '' ? null : Number(e.target.value),
+              })
+            }
             required
           />
           <Input
@@ -442,26 +469,8 @@ export default function FleetVehiclesPage() {
             ))}
           </div>
         </div>
-        <div className="sgv-dark-divider">
-          {editingId && (
-            <Button
-              variant="dark-cancel"
-              type="button"
-              onClick={reset}
-              fullWidth={false}
-            >
-              Cancelar
-            </Button>
-          )}
-          <Button
-            variant="dark-submit"
-            type="submit"
-            fullWidth={false}
-          >
-            {editingId ? 'Guardar cambios' : 'Registrar vehículo'}
-          </Button>
-        </div>
       </form>
+      </Modal>
 
       <div className="sgv-dark-table-card p-6">
         <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-200">
@@ -539,7 +548,7 @@ export default function FleetVehiclesPage() {
                           </span>
                           {document?.expiration_date && (
                             <small className="block text-[11px] text-slate-500 mt-1">
-                              Vence: {document.expiration_date}
+                              Vence: {formatDateReadable(document.expiration_date)}
                             </small>
                           )}
                         </td>

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Search, Fuel, CheckCircle2, DollarSign } from 'lucide-react';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
+import Modal from '@/components/Modal';
 import { modulesApi } from '../api';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
 
 interface StationRecord {
   id: number;
@@ -41,6 +42,7 @@ export default function GasStationsPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stationSearch, setStationSearch] = useState('');
+  const [isFormOpen, setIsFormOpen] = useState(false);
 
   const load = async () => {
     const { data } = await modulesApi.stations();
@@ -71,8 +73,20 @@ export default function GasStationsPage() {
     setEditingId(null);
   };
 
+  const closeForm = useCallback(() => {
+    setForm(empty);
+    setEditingId(null);
+    setIsFormOpen(false);
+  }, []);
+
+  const openCreate = () => {
+    reset();
+    setIsFormOpen(true);
+  };
+
   const startEdit = (s: StationRecord) => {
     setEditingId(s.id);
+    setIsFormOpen(true);
     setMsg(null);
     setError(null);
     setForm({
@@ -119,6 +133,7 @@ export default function GasStationsPage() {
         setMsg(data.message);
       }
       reset();
+      setIsFormOpen(false);
       await load();
     } catch (err: unknown) {
       const er = err as { response?: { data?: { message?: string } } };
@@ -155,12 +170,14 @@ export default function GasStationsPage() {
     (acc, s) => acc + (Number(s.monthly_quota_liters) || 0),
     0
   );
-  const avgPrice = stations.length
+  const quotaStations = stations.filter((s) => Number(s.monthly_quota_liters) > 0).length;
+  const pricedStations = stations.filter((s) => Number(s.price_per_liter) > 0);
+  const avgPrice = pricedStations.length
     ? (
-        stations.reduce((acc, s) => acc + (Number(s.price_per_liter) || 0), 0) /
-        stations.length
+        pricedStations.reduce((acc, s) => acc + Number(s.price_per_liter), 0) /
+        pricedStations.length
       ).toFixed(2)
-    : '0.00';
+    : null;
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
@@ -169,10 +186,10 @@ export default function GasStationsPage() {
         badgeVariant="indigo"
         title="Convenios y Contratos de Combustible"
         description="Red de estaciones de servicio autorizadas, cupos mensuales asignados y vigencia contractual para la flota ULEAM."
-        metricValue={`${stations.length ? Math.round((activeStations / stations.length) * 100) : 100}%`}
+        metricValue={stations.length ? `${Math.round((activeStations / stations.length) * 100)}%` : '—'}
         metricLabel="VIGENCIA"
         actionLabel="Nueva Estación"
-        onAction={() => reset()}
+        onAction={openCreate}
       />
 
       {/* Modern Statistics Cards */}
@@ -193,57 +210,57 @@ export default function GasStationsPage() {
         />
         <StatCard
           label="Cupo Mensual"
-          value={`${totalQuota.toLocaleString()} L`}
+          value={quotaStations ? `${totalQuota.toLocaleString()} L` : '—'}
           hint="Capacidad global"
           icon={<DollarSign size={16} />}
           tone="info"
         />
         <StatCard
           label="Precio Promedio"
-          value={`$${avgPrice}`}
+          value={avgPrice !== null ? `$${avgPrice}` : '—'}
           hint="Por litro contratado"
           icon={<Fuel size={16} />}
           tone="neutral"
         />
       </div>
 
-      {/* Quick Resource Access Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-        <ResourceCard
-          title="Emisión de Vales"
-          subtitle="Generar órdenes de carga de combustible por comisión"
-          icon={<Fuel size={18} />}
-          href="/app/secretaria/combustible/despacho"
-        />
-        <ResourceCard
-          title="Auditoría de Liquidaciones"
-          subtitle="Verificar tickets y facturas post-viaje"
-          icon={<CheckCircle2 size={18} />}
-          href="/app/secretaria/economico"
-        />
-        <ResourceCard
-          title="Panel de Transporte"
-          subtitle="Despacho institucional y hojas de ruta"
-          icon={<DollarSign size={18} />}
-          href="/app/secretaria/asignar"
-        />
-      </div>
 
       {msg && <div className="alert alert-success">{msg}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
+      <Modal
+        isOpen={isFormOpen}
+        onClose={closeForm}
+        title={editingId ? 'Editar contrato' : 'Registrar nuevo contrato'}
+        size="lg"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              type="button"
+              fullWidth={false}
+              onClick={closeForm}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              form="station-form"
+              fullWidth={false}
+            >
+              {editingId ? 'Guardar cambios' : 'Registrar contrato'}
+            </Button>
+          </>
+        }
+      >
       <form
-        className="sgv-dark-form-card mb-6"
+        id="station-form"
         onSubmit={(e) => void submit(e)}
       >
-        <div className="sgv-dark-form-header">
-          <h2 className="sgv-dark-form-title">
-            {editingId ? 'Editar contrato' : 'Registrar nuevo contrato'}
-          </h2>
-          <p className="sgv-dark-form-subtitle">
-            Cupo mensual, tarifas por litro y vigencia del convenio institucional
-          </p>
-        </div>
+        <p className="sgv-dark-form-subtitle mb-4">
+          Cupo mensual, tarifas por litro y vigencia del convenio institucional
+        </p>
         <div
           style={{
             display: 'grid',
@@ -336,26 +353,8 @@ export default function GasStationsPage() {
             </label>
           </div>
         </div>
-        <div className="sgv-dark-divider">
-          {editingId && (
-            <Button
-              variant="dark-cancel"
-              type="button"
-              onClick={reset}
-              fullWidth={false}
-            >
-              Cancelar
-            </Button>
-          )}
-          <Button
-            variant="dark-submit"
-            type="submit"
-            fullWidth={false}
-          >
-            {editingId ? 'Guardar cambios' : 'Registrar contrato'}
-          </Button>
-        </div>
       </form>
+      </Modal>
 
       <div className="sgv-dark-table-card p-6">
         <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-200">

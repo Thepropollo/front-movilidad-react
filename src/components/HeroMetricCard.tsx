@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 export interface HeroMetricCardProps {
   headline?: string;
@@ -118,7 +118,7 @@ export default function HeroMetricCard({
             disabled={actionLoading}
             aria-busy={actionLoading || undefined}
           >
-            <RefreshCw
+            <Plus
               size={15}
               className={actionLoading ? 'ops-spin' : ''}
               aria-hidden="true"

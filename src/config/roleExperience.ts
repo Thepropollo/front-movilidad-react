@@ -12,11 +12,11 @@ export type RoleExperience = {
   guide: string[];
 };
 
-/** Primera vista: lo que la tesis promete, en el lenguaje de cada rol. */
+/** Primera vista: una línea con lo que hace cada rol en la plataforma. */
 export const ROLE_EXPERIENCE: Record<RoleId, RoleExperience> = {
   secretaria: {
     promise:
-      'Un repositorio único para autorizar, asignar y controlar la flota: sin oficios sueltos ni asignaciones cruzadas.',
+      'Autoriza solicitudes, asigna vehículo y conductor, y controla la flota y el taller.',
     pillars: [
       {
         title: 'Autorizar',
@@ -47,7 +47,7 @@ export const ROLE_EXPERIENCE: Record<RoleId, RoleExperience> = {
   },
   responsable_facultad: {
     promise:
-      'La facultad solicita el vehículo en línea, sigue el trámite y conserva el respaldo digital.',
+      'Registra las solicitudes de vehículo de su facultad y sigue cada trámite hasta el PDF.',
     pillars: [
       {
         title: 'Solicitar',
@@ -78,7 +78,7 @@ export const ROLE_EXPERIENCE: Record<RoleId, RoleExperience> = {
   },
   docente: {
     promise:
-      'Pida el vehículo, invite participantes y siga la autorización hasta el respaldo PDF.',
+      'Solicita el vehículo para prácticas, visitas o gestiones, invita participantes y descarga la orden en PDF.',
     pillars: [
       {
         title: 'Solicitar',
@@ -109,7 +109,7 @@ export const ROLE_EXPERIENCE: Record<RoleId, RoleExperience> = {
   },
   vicerrector: {
     promise:
-      'Visto bueno digital de viajes externos, con constancia de lo autorizado y lo rechazado.',
+      'Autoriza o rechaza los viajes externos y deja constancia de cada decisión.',
     pillars: [
       {
         title: 'Pendientes',
@@ -140,7 +140,7 @@ export const ROLE_EXPERIENCE: Record<RoleId, RoleExperience> = {
   },
   conductor: {
     promise:
-      'Acepte el viaje, recorra la hoja de ruta y reporte kilometraje o novedades de la unidad.',
+      'Acepta o rechaza sus viajes, sigue la hoja de ruta y registra combustible y novedades de la unidad.',
     pillars: [
       {
         title: 'Viajes',
@@ -171,7 +171,7 @@ export const ROLE_EXPERIENCE: Record<RoleId, RoleExperience> = {
   },
   mecanico: {
     promise:
-      'Pase del mantenimiento reactivo al preventivo: aceite, inspecciones y órdenes de taller.',
+      'Atiende las órdenes de taller, registra inspecciones y lubricantes, y consulta el historial de cada unidad.',
     pillars: [
       {
         title: 'Órdenes',
@@ -202,7 +202,7 @@ export const ROLE_EXPERIENCE: Record<RoleId, RoleExperience> = {
   },
   estudiante: {
     promise:
-      'Confirme si viaja, consulte horarios y conserve el documento del servicio.',
+      'Confirma o rechaza su participación en los viajes, sigue su estado y evalúa el servicio al terminar.',
     pillars: [
       {
         title: 'Invitaciones',
@@ -229,6 +229,22 @@ export const ROLE_EXPERIENCE: Record<RoleId, RoleExperience> = {
       'Responda la invitación: el docente necesita saber quién sube.',
       'El detalle del viaje sustituye preguntar por WhatsApp u oficio.',
       'Al volver, evalúe: esa nota mejora el servicio de la flota.',
+    ],
+  },
+  administrador: {
+    promise:
+      'Crea cuentas, asigna o quita roles y bloquea el acceso de los usuarios de la plataforma.',
+    pillars: [
+      {
+        title: 'Usuarios y roles',
+        text: 'Crear cuentas, asignar o quitar roles y bloquear acceso.',
+        href: '/app/administrador/usuarios',
+      },
+    ],
+    guide: [
+      'Asigne solo los roles que la persona necesita para su función.',
+      'Bloquee una cuenta antes de quitarle roles si debe perder acceso de inmediato.',
+      'Su propia cuenta no puede bloquearse ni perder el rol de administrador.',
     ],
   },
 };

@@ -1,12 +1,8 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  CalendarDays,
   Clock,
-  Compass,
   CheckCircle2,
-  Car,
-  Navigation,
   Activity,
   AlertTriangle,
 } from 'lucide-react';
@@ -18,7 +14,7 @@ import CalendarAgenda, {
 import type { PaginationMeta } from '@/components/Pagination';
 import { DRIVER_RESPONSE_LABEL } from '@/lib/labels';
 import { modulesApi } from '../api';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
 
 type Event = {
   id: number;
@@ -225,8 +221,6 @@ export default function AgendaPage() {
   return (
     <section className="module-page flex flex-col gap-6 p-4 md:p-6 max-w-7xl mx-auto">
       <HeroMetricCard
-        badge="Operación y Planificación"
-        badgeVariant="indigo"
         title="Agenda Institucional y Programación de Flota"
         description="Monitoreo interactivo del calendario de salidas institucionales. Visualice la programación mensual, semanal o diaria de unidades vehiculares, choferes designados y el avance de ruta."
         metricValue={String(events.length)}
@@ -235,14 +229,7 @@ export default function AgendaPage() {
         onAction={() => navigate('/app/secretaria/asignar')}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Salidas"
-          value={events.length}
-          tone="info"
-          icon={<CalendarDays size={18} />}
-          hint="En el rango de fechas visible"
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
           label="En Circulación"
           value={enRutaCount}
@@ -266,26 +253,6 @@ export default function AgendaPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <ResourceCard
-          title="Mapa de Rutas en Vivo"
-          description="Visualice paradas GPS en tiempo real y trayectorias vehiculares."
-          icon={<Compass size={20} />}
-          href="/app/secretaria/mapa"
-        />
-        <ResourceCard
-          title="Disponibilidad de Flota"
-          description="Consulte unidades vehiculares y choferes con estatus libre."
-          icon={<Car size={20} />}
-          href="/app/secretaria/disponibilidad"
-        />
-        <ResourceCard
-          title="Asignación y Despacho"
-          description="Asigne chofer y vehículo a las solicitudes autorizadas."
-          icon={<Navigation size={20} />}
-          href="/app/secretaria/asignar"
-        />
-      </div>
 
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs flex items-center gap-2">

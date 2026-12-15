@@ -111,12 +111,11 @@ const PendingFeedbackBanner: React.FC = () => {
           </div>
           <div>
                <h3 id="feedback-title" className="text-lg font-black text-primary">
-              Co-Evaluación Obligatoria
+              Evaluación pendiente
             </h3>
             <p className="text-xs text-muted">
                <span id="feedback-description">
-                 Tu opinión nos ayuda a regular la seguridad y calidad del
-                 transporte institucional.
+                 Califique al conductor y al vehículo del viaje finalizado indicado a continuación.
                </span>
             </p>
           </div>
@@ -124,12 +123,12 @@ const PendingFeedbackBanner: React.FC = () => {
 
         {success ? (
           <div className="flex flex-col items-center justify-center py-12 text-center gap-4">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center text-success animate-bounce">
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center text-success">
               <CheckCircle size={36} />
             </div>
             <div>
               <h4 className="text-xl font-bold text-green-800">
-                Feedback Registrado
+                Evaluación registrada
               </h4>
               <p className="text-muted text-sm mt-1">
                 ¡Muchas gracias por completar la encuesta!
@@ -261,7 +260,7 @@ const PendingFeedbackBanner: React.FC = () => {
               disabled={driverRating === 0 || vehicleRating === 0}
               icon={<Send size={16} />}
             >
-              Enviar Co-Evaluación Obligatoria
+              Enviar evaluación
             </Button>
           </form>
         )}
