@@ -42,7 +42,7 @@ async function downloadReport(kind: ReportKind, format: 'csv' | 'pdf', params: U
 
 export default function ReportsPage() {
   const { roleIds } = useAuth();
-  const [kind, setKind] = useState<ReportKind>('solicitudes');
+  const [picked, setKind] = useState<ReportKind>('solicitudes');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [status, setStatus] = useState('');
@@ -51,9 +51,11 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(false);
 
   const available = useMemo(() => {
-    const items: Array<{ id: ReportKind; label: string }> = [
-      { id: 'solicitudes', label: 'Solicitudes / movilizaciones' },
-    ];
+    const items: Array<{ id: ReportKind; label: string }> = [];
+    // Same roles as the API's /reportes/solicitudes group; others got a 403 on their first click.
+    if (roleIds.some((r) => ['secretaria', 'vicerrector', 'responsable_facultad', 'docente'].includes(r))) {
+      items.push({ id: 'solicitudes', label: 'Solicitudes / movilizaciones' });
+    }
     if (roleIds.some((r) => ['secretaria', 'vicerrector'].includes(r))) {
       items.push({ id: 'viajes', label: 'Viajes / hojas de ruta' });
       items.push({ id: 'mensual', label: 'Informe mensual de viajes (PAM-04-F-007)' });
@@ -65,11 +67,12 @@ export default function ReportsPage() {
     if (roleIds.includes('secretaria')) {
       items.push({ id: 'flota', label: 'Estado de flota' });
     }
-    if (roleIds.includes('conductor') && !roleIds.includes('secretaria')) {
+    if (roleIds.includes('conductor') && !items.some((i) => i.id === 'novedades')) {
       items.push({ id: 'novedades', label: 'Mis novedades' });
     }
     return items;
   }, [roleIds]);
+  const kind = available.some((a) => a.id === picked) ? picked : (available[0]?.id ?? picked);
 
   const filterParams = () => {
     const params = new URLSearchParams();
@@ -123,7 +126,7 @@ export default function ReportsPage() {
           icon: <FileBarChart2 size={13} />,
           label: `${KIND_META[kind].code} · ${KIND_META[kind].title}`,
         }}
-        metricValue={data?.total ?? 'RPT'}
+        metricValue={String(data?.total ?? 0)}
         metricLabel="Total Registros"
         gradientClass="from-slate-900 via-slate-900 to-slate-800"
       />

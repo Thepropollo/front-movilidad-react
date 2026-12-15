@@ -254,7 +254,7 @@ const Register: React.FC = () => {
                 value={formData.password}
                 onChange={handleChange}
                 required
-                minLength={10}
+                minLength={12}
                 autoComplete="new-password"
               />
             </div>

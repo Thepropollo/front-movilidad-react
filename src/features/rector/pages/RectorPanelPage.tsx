@@ -8,6 +8,7 @@ import ProcessPhaseLine, {
   type ProcessPhase,
 } from '@/features/shared/ProcessPhaseLine';
 import { useAlerts } from '@/context/AlertsContext';
+import { formatTripMoment } from '@/lib/datetime';
 
 interface RequestData {
   id: number;
@@ -16,6 +17,8 @@ interface RequestData {
   destination: string;
   travel_reason: string;
   departure_date: string;
+  departure_time?: string | null;
+  return_time?: string | null;
   return_date: string;
   estimated_days: number;
   projected_cost: number;
@@ -302,7 +305,7 @@ const RectorPanel: React.FC = () => {
                             Fecha Salida:
                           </span>
                           <span className="font-semibold text-gray-900">
-                            {req.departure_date}
+                            {formatTripMoment(req.departure_date, req.departure_time)}
                           </span>
                         </div>
                         <div>
@@ -310,7 +313,7 @@ const RectorPanel: React.FC = () => {
                             Fecha Retorno:
                           </span>
                           <span className="font-semibold text-gray-900">
-                            {req.return_date} ({req.estimated_days} días)
+                            {formatTripMoment(req.return_date, req.return_time)} ({req.estimated_days} días)
                           </span>
                         </div>
                       </div>
@@ -423,7 +426,7 @@ const RectorPanel: React.FC = () => {
                             {req.origin} &rarr; {req.destination}
                           </div>
                           <div className="text-xs text-slate-500">
-                            {req.departure_date} al {req.return_date}
+                            {formatTripMoment(req.departure_date, req.departure_time)} al {formatTripMoment(req.return_date, req.return_time)}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right font-bold text-primary ">

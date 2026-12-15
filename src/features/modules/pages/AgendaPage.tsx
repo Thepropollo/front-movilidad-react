@@ -148,7 +148,7 @@ export default function AgendaPage() {
       if (e.driver) set.add(e.driver);
     });
     return [
-      { label: 'All Categories', value: '' },
+      { label: 'Todos los conductores', value: '' },
       ...Array.from(set).sort().map((d) => ({ label: d, value: d })),
     ];
   }, [events]);
@@ -188,7 +188,7 @@ export default function AgendaPage() {
     },
     {
       id: 'categories',
-      label: 'Categories',
+      label: 'Conductor',
       options: driverOptions,
       selectedValue: selectedDriver,
       onSelect: (val) => setSelectedDriver(val),
@@ -305,10 +305,10 @@ export default function AgendaPage() {
         newEventLabel="Solicitudes por asignar"
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Buscar por destino, chofer o vehículo..."
+        searchPlaceholder="Buscar por destino, conductor o vehículo..."
         filterGroups={filterGroups}
         isLoading={loading}
-        locale="en"
+        locale="es"
         firstDayOfWeek={0}
         paginationMeta={meta}
         onPageChange={handlePageChange}

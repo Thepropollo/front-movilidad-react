@@ -25,6 +25,7 @@ import {
   type WorkOrder,
   type SupplyItem,
 } from '../api/workshop';
+import { revealOnMount } from '@/lib/reveal';
 
 const WorkshopPanelPage: React.FC = () => {
   const { roleIds } = useAuth();
@@ -271,7 +272,7 @@ const WorkshopPanelPage: React.FC = () => {
       )}
 
       {errorMsg && (
-        <div className="error-banner mb-6 flex items-start gap-3">
+        <div key={errorMsg} ref={revealOnMount} role="alert" className="error-banner mb-6 flex items-start gap-3">
           <AlertTriangle
             className="text-danger flex-shrink-0 mt-0.5"
             size={18}
@@ -452,17 +453,20 @@ const WorkshopPanelPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="mt-2 flex justify-end">
-                      <Button
-                        type="button"
-                        variant="gold"
-                        fullWidth={false}
-                        onClick={() => handleOpenOrderModal(issue)}
-                        className="py-1.5 px-3 text-xs"
-                      >
-                        Generar Orden de Trabajo
-                      </Button>
-                    </div>
+                    {/* An issue already in review has its order open; the API refuses a second one. */}
+                    {issue.status === 'pendiente' && (
+                      <div className="mt-2 flex justify-end">
+                        <Button
+                          type="button"
+                          variant="gold"
+                          fullWidth={false}
+                          onClick={() => handleOpenOrderModal(issue)}
+                          className="py-1.5 px-3 text-xs"
+                        >
+                          Generar Orden de Trabajo
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

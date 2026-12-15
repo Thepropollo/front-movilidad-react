@@ -13,7 +13,7 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { formatDateTimeReadable } from '@/lib/datetime';
+import { formatTripMoment } from '@/lib/datetime';
 import { DRIVER_RESPONSE_LABEL, TRIP_STATUS_LABEL, labelOf } from '@/lib/labels';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
@@ -26,6 +26,8 @@ type Trip = {
   request?: {
     destination: string;
     departure_date: string;
+    departure_time?: string | null;
+    return_time?: string | null;
     return_date?: string;
     origin: string;
     travel_reason?: string;
@@ -236,7 +238,7 @@ export default function ConductorTripsPage() {
                       </p>
                       <p className="m-0 flex items-center gap-1.5">
                         <CalendarDays size={14} className="text-secondary shrink-0" />
-                        <span>Salida: <strong className="text-slate-800">{formatDateTimeReadable(t.request?.departure_date)}</strong></span>
+                        <span>Salida: <strong className="text-slate-800">{formatTripMoment(t.request?.departure_date, t.request?.departure_time)}</strong></span>
                       </p>
                       <p className="m-0 flex items-center gap-1.5">
                         <Car size={14} className="text-secondary shrink-0" />

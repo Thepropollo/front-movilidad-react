@@ -2476,7 +2476,8 @@ body,
   font-size: 13px;
 }
 
-.map-legend span {
+/* Only the colour dot: the label is the second span. */
+.map-legend span:first-child {
   width: 12px;
   height: 12px;
   border-radius: 50%;

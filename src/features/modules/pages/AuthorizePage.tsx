@@ -9,7 +9,7 @@ import {
   Plane,
   AlertCircle,
 } from 'lucide-react';
-import { formatDateTimeReadable } from '@/lib/datetime';
+import { formatTripMoment } from '@/lib/datetime';
 import { MOBILIZATION_TYPE_LABEL, labelOf } from '@/lib/labels';
 import { modulesApi } from '../api';
 import { useAlerts } from '@/context/AlertsContext';
@@ -24,6 +24,8 @@ type Solicitud = {
   mobilization_type: string;
   status: string;
   departure_date: string;
+  departure_time?: string | null;
+  return_time?: string | null;
   return_date?: string;
   occupant_count?: number;
   travel_reason: string;
@@ -222,8 +224,8 @@ export default function AuthorizePage() {
                   <p className="text-xs text-slate-600">
                     Solicitante: <span className="font-semibold text-slate-800">{r.requester?.first_name} {r.requester?.last_name}</span>
                     {r.requester?.faculty_institution ? ` (${r.requester.faculty_institution})` : ''} ·{' '}
-                    Salida: <span className="font-semibold text-slate-800">{formatDateTimeReadable(r.departure_date)}</span>
-                    {r.return_date ? ` → Retorno: ${formatDateTimeReadable(r.return_date)}` : ''}
+                    Salida: <span className="font-semibold text-slate-800">{formatTripMoment(r.departure_date, r.departure_time)}</span>
+                    {r.return_date ? ` → Retorno: ${formatTripMoment(r.return_date, r.return_time)}` : ''}
                     {r.occupant_count ? ` · ${r.occupant_count} ocupante(s)` : ''}
                   </p>
                   <p className="ops-muted text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100">

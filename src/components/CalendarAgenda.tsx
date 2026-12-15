@@ -337,7 +337,7 @@ export default function CalendarAgenda({
               }`}
             >
               <Calendar size={13} />
-              <span>Month</span>
+              <span>{locale === 'es' ? 'Mes' : 'Month'}</span>
             </button>
 
             <button
@@ -350,7 +350,7 @@ export default function CalendarAgenda({
               }`}
             >
               <LayoutGrid size={13} />
-              <span>Week</span>
+              <span>{locale === 'es' ? 'Semana' : 'Week'}</span>
             </button>
 
             <button
@@ -363,7 +363,7 @@ export default function CalendarAgenda({
               }`}
             >
               <Clock size={13} />
-              <span>Day</span>
+              <span>{locale === 'es' ? 'Día' : 'Day'}</span>
             </button>
 
             <button
@@ -376,7 +376,7 @@ export default function CalendarAgenda({
               }`}
             >
               <ListIcon size={13} />
-              <span>List</span>
+              <span>{locale === 'es' ? 'Lista' : 'List'}</span>
             </button>
           </div>
 

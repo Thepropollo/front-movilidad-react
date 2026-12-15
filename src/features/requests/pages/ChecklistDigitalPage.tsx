@@ -20,6 +20,7 @@ import {
   type PendingRouteSheet,
   type ChecklistComponent,
 } from '../api/inspection';
+import { revealOnMount } from '@/lib/reveal';
 
 const ChecklistDigitalPage: React.FC = () => {
   const { roleIds } = useAuth();
@@ -254,7 +255,7 @@ const ChecklistDigitalPage: React.FC = () => {
       )}
 
       {errorMsg && (
-        <div className="error-banner mb-6 flex items-start gap-3">
+        <div key={errorMsg} ref={revealOnMount} role="alert" className="error-banner mb-6 flex items-start gap-3">
           <AlertTriangle
             className="text-danger flex-shrink-0 mt-0.5"
             size={18}

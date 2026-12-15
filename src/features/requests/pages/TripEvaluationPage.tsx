@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import Button from '@/components/Button';
 import { useAuth } from '@/context/AuthContext';
-import { formatDateTimeReadable } from '@/lib/datetime';
+import { formatTripMoment } from '@/lib/datetime';
 import { fetchPendingEvaluations, submitEvaluation, type RouteSheetSummary } from '../api/postTrip';
 import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
 
@@ -284,7 +284,7 @@ export default function TripEvaluationPage() {
                   <p className="sgv-dark-form-subtitle">{selected.request.travel_reason}</p>
                 </div>
                 <div className="evaluation-trip-meta text-xs text-slate-500 mt-3 flex flex-wrap gap-4">
-                  <span className="flex items-center gap-1.5"><CalendarDays size={14} className="text-secondary" aria-hidden />{formatDateTimeReadable(selected.request.departure_date)}</span>
+                  <span className="flex items-center gap-1.5"><CalendarDays size={14} className="text-secondary" aria-hidden />{formatTripMoment(selected.request.departure_date, selected.request.departure_time)}</span>
                   <span className="flex items-center gap-1.5"><UserRound size={14} className="text-secondary" aria-hidden />{selected.driver.user.first_name} {selected.driver.user.last_name}</span>
                   <span className="flex items-center gap-1.5"><CarFront size={14} className="text-secondary" aria-hidden />{selected.vehicle.brand} {selected.vehicle.model} · {selected.vehicle.plate}</span>
                 </div>

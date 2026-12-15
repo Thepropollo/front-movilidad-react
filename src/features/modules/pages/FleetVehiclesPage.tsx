@@ -129,6 +129,11 @@ export default function FleetVehiclesPage() {
     e.preventDefault();
     setMsg(null);
     setError(null);
+    // Checked here too: the vehicle is saved before its documents, so a late 422 would leave it half-saved.
+    if (Object.values(documents).some((d) => d.issue_date && d.expiration_date && d.expiration_date < d.issue_date)) {
+      setError('El vencimiento de un documento no puede ser anterior a su fecha de emisión.');
+      return;
+    }
     try {
       let vehicleId = editingId;
       if (editingId) {
