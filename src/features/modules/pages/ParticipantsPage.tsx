@@ -235,7 +235,7 @@ export default function ParticipantsPage() {
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') void search(1);
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) void search(1);
                     }}
                   />
                 </label>
