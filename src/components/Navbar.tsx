@@ -19,7 +19,7 @@ const Navbar: React.FC<NavbarProps> = ({ user, filteredLinks, onLogout }) => {
           {/* Logo and Brand Name */}
           <Link to="/" className="navbar-brand" title="Ir al inicio">
             <img
-              src="/brand/logo-uleam-horizontal.png"
+              src="/brand/logo-uleam-horizontal-clear.png"
               alt="Universidad Laica Eloy Alfaro de Manabí"
               className="navbar-brand-logo"
             />

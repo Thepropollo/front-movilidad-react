@@ -92,7 +92,7 @@ export default function Login() {
       <header className="login-top">
         <div className="login-brandmark">
           <img
-            src="/brand/logo-uleam-horizontal.png"
+            src="/brand/logo-uleam-horizontal-clear.png"
             alt="Universidad Laica Eloy Alfaro de Manabí"
             className="login-brandmark-logo"
           />
