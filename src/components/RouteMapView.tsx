@@ -162,9 +162,13 @@ export default function RouteMapView({
           icon: icon(COLORS[m.kind || 'stop'] || COLORS.stop),
         }).addTo(routeLayer);
         const title = m.label || m.kind || 'Punto';
-        marker.bindPopup(
-          `<strong>${title}</strong>${m.sequence ? `<br/>Parada #${m.sequence}` : ''}`
-        );
+        // Labels are user-typed stop names: build the popup with text nodes, never as HTML.
+        const popup = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = String(title);
+        popup.append(strong);
+        if (m.sequence) popup.append(document.createElement('br'), `Parada #${m.sequence}`);
+        marker.bindPopup(popup);
       }
     });
 

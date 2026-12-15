@@ -32,7 +32,13 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error?.response?.status;
-    if (status === 401 && typeof window !== 'undefined') {
+    // A 401 only means "session expired" for a request that carried a session;
+    // on /login or /register it means wrong credentials, and the form shows that.
+    const url = String(error?.config?.url ?? '');
+    const hadSession =
+      Boolean(error?.config?.headers?.Authorization) &&
+      !['/login', '/register'].includes(url);
+    if (status === 401 && hadSession && typeof window !== 'undefined') {
       localStorage.removeItem('access_token');
       localStorage.removeItem('user_data');
       if (!window.location.pathname.startsWith('/login')) {
