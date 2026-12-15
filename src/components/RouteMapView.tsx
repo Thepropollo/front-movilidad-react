@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ULEAM_CENTER, fetchRoute, type LatLng } from '../lib/geo';
+import { ULEAM_CENTER, fetchRoute, type LatLng, type RouteInstruction } from '../lib/geo';
 
 export type MapMarker = LatLng & {
   kind?: 'origin' | 'destination' | 'stop' | 'live';
@@ -11,11 +11,13 @@ export type MapMarker = LatLng & {
 type Props = {
   markers: MapMarker[];
   routeMarkers?: MapMarker[];
-  height?: number;
+  height?: number | string;
   drawLine?: boolean;
   livePosition?: LatLng | null;
   routeStartPosition?: LatLng | null;
   follow?: boolean;
+  /** Maneuvers del plan de ruta; la primera se resalta como la próxima. */
+  maneuvers?: RouteInstruction[];
 };
 
 const icon = (color: string) =>
@@ -34,6 +36,31 @@ const liveIcon = () =>
     iconAnchor: [9, 9],
   });
 
+const TURN_ROTATION: Record<string, number> = {
+  left: -90,
+  right: 90,
+  'slight left': -45,
+  'slight right': 45,
+  'sharp left': -135,
+  'sharp right': 135,
+  uturn: 180,
+};
+
+const maneuverIcon = (step: RouteInstruction, next: boolean) => {
+  const size = next ? 46 : 28;
+  const arrive = step.type === 'arrive';
+  const rotation = TURN_ROTATION[step.modifier ?? ''] ?? 0;
+  const shape = arrive
+    ? '<rect x="5" y="5" width="14" height="14"/>'
+    : '<path d="M12 3 L20 14 H4 Z"/>';
+  return L.divIcon({
+    className: 'map-pin',
+    html: `<span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:50%;background:${next ? '#ffd166' : '#fff'};border:${next ? 3 : 2}px solid #0b1f33;box-shadow:0 1px 4px rgba(0,0,0,.4)"><svg width="${Math.round(size * 0.6)}" height="${Math.round(size * 0.6)}" viewBox="0 0 24 24" style="transform:rotate(${rotation}deg)"><g fill="#0b1f33">${shape}</g></svg></span>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+};
+
 const COLORS: Record<string, string> = {
   origin: '#0b5fff',
   destination: '#c5a059',
@@ -49,14 +76,17 @@ export default function RouteMapView({
   livePosition = null,
   routeStartPosition = null,
   follow = false,
+  maneuvers,
 }: Props) {
   const id = useId().replace(/:/g, '');
   const mapRef = useRef<L.Map | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
+  const maneuverLayerRef = useRef<L.LayerGroup | null>(null);
   const liveMarkerRef = useRef<L.Marker | null>(null);
   const hasLivePositionRef = useRef(false);
   const [routing, setRouting] = useState(false);
   const [routeFallback, setRouteFallback] = useState(false);
+  const [tilesFailed, setTilesFailed] = useState(false);
 
   // Crear el mapa una sola vez.
   useEffect(() => {
@@ -69,22 +99,45 @@ export default function RouteMapView({
     }).setView([ULEAM_CENTER.lat, ULEAM_CENTER.lng], 11);
     mapRef.current = map;
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap',
-    }).addTo(map);
+    });
+    tiles.on('tileerror', () => setTilesFailed(true));
+    tiles.on('tileload', () => setTilesFailed(false));
+    tiles.addTo(map);
 
     routeLayerRef.current = L.layerGroup().addTo(map);
+    maneuverLayerRef.current = L.layerGroup().addTo(map);
 
     setTimeout(() => map.invalidateSize(), 80);
+    const recalc = () => map.invalidateSize();
+    window.addEventListener('resize', recalc);
 
     return () => {
+      window.removeEventListener('resize', recalc);
       map.remove();
       mapRef.current = null;
       routeLayerRef.current = null;
+      maneuverLayerRef.current = null;
       liveMarkerRef.current = null;
     };
   }, [id]);
+
+  // Flechas de maniobra sobre la ruta; la primera es la próxima.
+  useEffect(() => {
+    const layer = maneuverLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    maneuvers?.forEach((step, index) => {
+      if (!Number.isFinite(step.location.lat) || !Number.isFinite(step.location.lng)) return;
+      L.marker([step.location.lat, step.location.lng], {
+        icon: maneuverIcon(step, index === 0),
+        interactive: false,
+        zIndexOffset: index === 0 ? 1000 : 0,
+      }).addTo(layer);
+    });
+  }, [maneuvers]);
 
   // Marcadores de la ruta (origen, paradas, destino) + línea de carretera.
   useEffect(() => {
@@ -218,6 +271,11 @@ export default function RouteMapView({
         <div className="map-loading" role="status">
           <span className="spinner" style={{ width: 28, height: 28 }} />
           <span>Calculando ruta…</span>
+        </div>
+      )}
+      {tilesFailed && (
+        <div className="map-loading map-loading-note" role="status">
+          Mapa base no disponible: revise su conexión. Se muestran las paradas y la ruta.
         </div>
       )}
       {!routing && routeFallback && (

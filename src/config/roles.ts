@@ -1,4 +1,5 @@
 export type RoleId =
+  | 'administrador'
   | 'secretaria'
   | 'conductor'
   | 'mecanico'
@@ -16,6 +17,7 @@ export const ROLE_ALIASES: Record<string, RoleId> = {
 };
 
 export const ROLE_LABELS: Record<RoleId, string> = {
+  administrador: 'Administrador',
   secretaria: 'Secretaría / Administrativo',
   conductor: 'Conductor',
   mecanico: 'Mecánico',
@@ -26,6 +28,7 @@ export const ROLE_LABELS: Record<RoleId, string> = {
 };
 
 export const ROLE_HOMES: Record<RoleId, string> = {
+  administrador: '/app/administrador',
   secretaria: '/app/secretaria',
   conductor: '/app/conductor',
   mecanico: '/app/mecanico',
@@ -63,6 +66,7 @@ export function hasAnyRole(owned: RoleId[], allowed: RoleId[]): boolean {
 
 export function homeForRoles(roles: RoleId[]): string {
   const priority: RoleId[] = [
+    'administrador',
     'secretaria',
     'vicerrector',
     'responsable_facultad',

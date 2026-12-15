@@ -1,5 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Navigate,
+  Outlet,
+  Route,
+  RouterProvider,
+} from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AppShell from './components/AppShell';
 import RoleRoute from './components/RoleRoute';
@@ -24,6 +31,12 @@ const AgendaPage = lazy(() => import('@features/modules/pages/AgendaPage'));
 const AuthorizePage = lazy(() => import('@features/modules/pages/AuthorizePage'));
 const ConductorTripsPage = lazy(() => import('@features/modules/pages/ConductorTripsPage'));
 const ConductorRouteMapPage = lazy(() => import('@features/modules/pages/ConductorRouteMapPage'));
+const UsersRolesPage = lazy(() =>
+  import('@features/admin/pages/UsersRolesPage')
+);
+const AuditRequestsPage = lazy(() =>
+  import('@features/admin/pages/AuditRequestsPage')
+);
 const DisponibilidadPage = lazy(() => import('@features/modules/pages/DisponibilidadPage'));
 const FleetDriversPage = lazy(() => import('@features/modules/pages/FleetDriversPage'));
 const FleetStatusPage = lazy(() => import('@features/modules/pages/FleetStatusPage'));
@@ -100,7 +113,12 @@ function NewRequestRedirect() {
   );
 }
 
-function AppContent() {
+function HomeOrLogin() {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? <AppHome /> : <LoginPage />;
+}
+
+function AppLayout() {
   const { isAuthenticated } = useAuth();
   const [forbidden, setForbidden] = useState(false);
 
@@ -127,14 +145,21 @@ function AppContent() {
           </button>
         </div>
       )}
-      <Routes>
+      <Outlet />
+    </Suspense>
+  );
+}
+
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route element={<AppLayout />}>
         <Route
           path="/"
-          element={isAuthenticated ? <AppHome /> : <LoginPage />}
+          element={<HomeOrLogin />}
         />
         <Route
           path="/login"
-          element={isAuthenticated ? <AppHome /> : <LoginPage />}
+          element={<HomeOrLogin />}
         />
         <Route
           path="/register"
@@ -144,10 +169,20 @@ function AppContent() {
         />
 
         <Route
+          path="/app/conductor/en-ruta"
+          element={
+            <RoleRoute roles={['conductor']}>
+              <ConductorRouteMapPage fullscreen />
+            </RoleRoute>
+          }
+        />
+
+        <Route
           path="/app"
           element={
             <RoleRoute
               roles={[
+                'administrador',
                 'secretaria',
                 'conductor',
                 'mecanico',
@@ -260,7 +295,6 @@ function AppContent() {
                 <RoleHomePage
                   focusRoles={['secretaria']}
                   title="Panel de Secretaría"
-                  subtitle="Planifique, asigne y controle la flota institucional."
                 />
               }
             />
@@ -286,9 +320,25 @@ function AppContent() {
               path="combustible/despacho"
               element={<GasStationDispatcherPage />}
             />
+            <Route path="combustible/emision" element={<DriverFuelTicketsPage />} />
             <Route path="mapa" element={<MapPage />} />
             <Route path="reportes" element={<ReportsPage />} />
             <Route path="inspeccion" element={<ChecklistDigitalPage />} />
+          </Route>
+
+          <Route
+            path="administrador"
+            element={<RoleRoute roles={['administrador']} />}
+          >
+            <Route index element={<Navigate to="usuarios" replace />} />
+            <Route path="usuarios" element={<UsersRolesPage />} />
+          </Route>
+
+          <Route
+            path="administrador/auditoria"
+            element={<RoleRoute roles={['administrador', 'secretaria']} />}
+          >
+            <Route index element={<AuditRequestsPage />} />
           </Route>
 
           <Route path="conductor" element={<RoleRoute roles={['conductor']} />}>
@@ -298,7 +348,6 @@ function AppContent() {
                 <RoleHomePage
                   focusRoles={['conductor']}
                   title="Panel del Conductor"
-                  subtitle="Acepte el viaje, recorra la ruta y reporte la unidad."
                 />
               }
             />
@@ -319,7 +368,6 @@ function AppContent() {
                 <RoleHomePage
                   focusRoles={['mecanico']}
                   title="Panel de Mantenimiento"
-                  subtitle="Mantenimiento preventivo y correctivo de la flota."
                 />
               }
             />
@@ -338,7 +386,6 @@ function AppContent() {
                 <RoleHomePage
                   focusRoles={['docente']}
                   title="Panel Docente"
-                  subtitle="Solicite el vehículo, siga el trámite y conserve el PDF."
                 />
               }
             />
@@ -364,7 +411,6 @@ function AppContent() {
                 <RoleHomePage
                   focusRoles={['responsable_facultad']}
                   title="Panel de Facultad"
-                  subtitle="Solicite en línea y siga el trámite de su facultad."
                 />
               }
             />
@@ -387,7 +433,6 @@ function AppContent() {
                 <RoleHomePage
                   focusRoles={['vicerrector']}
                   title="Panel Vicerrector"
-                  subtitle="Autorice viajes externos y deje constancia digital."
                 />
               }
             />
@@ -408,7 +453,6 @@ function AppContent() {
                 <RoleHomePage
                   focusRoles={['estudiante']}
                   title="Panel Estudiante"
-                  subtitle="Confirme si viaja y consulte el servicio asignado."
                 />
               }
             />
@@ -505,17 +549,14 @@ function AppContent() {
           element={<Navigate to="/app/mecanico/inspeccion" replace />}
         />
         <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </Suspense>
-  );
-}
+    </Route>
+  )
+);
 
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <AppContent />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </AuthProvider>
   );
 }

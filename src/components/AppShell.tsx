@@ -158,13 +158,6 @@ export default function AppShell() {
 
           <div className="shell-topbar-right">
             <NotificationBell placement="down" />
-            <span className="shell-topbar-role">{roles}</span>
-            <div className="shell-topbar-user" title={fullName || 'Usuario'}>
-              <span className="shell-topbar-avatar" aria-hidden="true">
-                {initials}
-              </span>
-              <span>{fullName || user?.first_name || 'Usuario'}</span>
-            </div>
           </div>
         </header>
 

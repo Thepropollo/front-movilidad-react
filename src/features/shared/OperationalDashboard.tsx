@@ -277,10 +277,7 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
   const kpis = data.kpis.slice(0, 4);
   const [mainChart, ...extraCharts] = data.charts;
   const recent = data.recent.slice(0, 5);
-  const [docExports, pdfExports] = [
-    data.exports.filter((e) => e.kind === 'documentos'),
-    data.exports.filter((e) => e.kind !== 'documentos'),
-  ];
+  const pdfExports = data.exports.filter((e) => e.kind !== 'documentos');
   const pendingAlerts = alerts.filter((a) => !a.read).slice(0, 4);
 
   return (
@@ -294,7 +291,6 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
             className="btn btn-outline btn-sm"
             onClick={() => void load()}
             disabled={loading}
-            aria-label="Actualizar tablero"
           >
             <RefreshCw size={14} className={loading ? 'ops-spin' : ''} aria-hidden />
             Actualizar
@@ -312,7 +308,6 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
                 {unreadCount === 1 ? '' : 's'}
               </strong>
             </div>
-            <small>Al resolver el trámite, el aviso se retira solo.</small>
           </header>
           <ul>
             {pendingAlerts.map((alert) => (
@@ -383,7 +378,6 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
           <section className="ops-widget" aria-labelledby="ops-chart-main">
             <h3 className="ops-widget-head" id="ops-chart-main">
               {mainChart.title}
-              <small>{data.period}</small>
             </h3>
             <div className="ops-widget-body">
               <DonutChart chart={mainChart} />
@@ -396,7 +390,6 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
         <section className="ops-widget" aria-labelledby="ops-recent-title">
           <h3 className="ops-widget-head" id="ops-recent-title">
             Trazabilidad reciente
-            <small>Fases de cada trámite</small>
           </h3>
           <div className="ops-widget-body">
             {recent.length === 0 ? (
@@ -431,29 +424,17 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
             </section>
           ))}
 
-          {(docExports.length > 0 || pdfExports.length > 0) && (
+          {pdfExports.length > 0 && (
             <section className="ops-widget" aria-labelledby="ops-exports-title">
               <h3 className="ops-widget-head" id="ops-exports-title">
                 Documentos y reportes
-                <small>PDF institucional</small>
               </h3>
               <div className="ops-widget-body ops-export-list">
-                {docExports.map((item) => (
-                  <ResourceCard
-                    key={item.label}
-                    title={item.label}
-                    subtitle="Órdenes y hojas de ruta emitidas"
-                    icon={<FileText size={18} />}
-                    href={item.href}
-                  />
-                ))}
                 {pdfExports.map((item) => (
                   <ResourceCard
                     key={item.label}
                     title={item.label}
-                    subtitle="Descargar informe del periodo"
                     icon={<Download size={18} />}
-                    badge="PDF"
                     onClick={() => {
                       setPdfError(null);
                       void downloadReportPdf(item.kind).catch(() =>

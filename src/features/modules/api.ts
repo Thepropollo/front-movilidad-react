@@ -10,6 +10,26 @@ export interface MobilizationRequestSummary {
   departure_time?: string | null;
   return_time?: string | null;
   travel_reason: string;
+  occupant_count?: number;
+}
+
+/** Capacidad de pasajeros; seats null = no registrada (no bloquea asignaciones). */
+export interface VehicleSummary {
+  id: number;
+  plate: string;
+  brand: string;
+  model: string;
+  seats: number | null;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  from: number | null;
+  to: number | null;
 }
 
 export interface DriverTripRecord {
@@ -82,8 +102,11 @@ export interface SupplyInventoryRecord {
 }
 
 export const modulesApi = {
+  // shortcut: pide el tope del backend (100) porque los consumidores aún leen lista completa; upgrade: paginar con Pagination
   listSolicitudes: (params?: Record<string, string>) =>
-    api.get<MobilizationRequestSummary[]>('/solicitudes', { params }),
+    api.get<PaginatedResponse<MobilizationRequestSummary>>('/solicitudes', {
+      params: { per_page: 100, ...params },
+    }),
   authorize: (
     id: number,
     body: { action: 'approve' | 'reject'; observation?: string }

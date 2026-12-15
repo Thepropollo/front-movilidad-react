@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
+import { formatDateTimeReadable } from '@/lib/datetime';
 import { useAuth } from '@/context/AuthContext';
 import {
   fetchTeacherPendingLiquidations,
@@ -136,13 +137,8 @@ const TeacherLiquidationPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
-          <h1 className="title-primary flex items-center gap-3">
-            <Landmark className="text-secondary-brand" size={28} />
-            Liquidación Financiera de Comisión
-          </h1>
           <p className="text-muted mt-1">
-            Consulta las comisiones pendientes. El cálculo está habilitado para
-            Secretaría; el API no ofrece carga de comprobantes desde esta pantalla.
+            Consulte las comisiones pendientes de cierre. Los comprobantes no se cargan desde esta pantalla.
           </p>
         </div>
         <button
@@ -175,27 +171,17 @@ const TeacherLiquidationPage: React.FC = () => {
       {/* Hero Metric Banner Card */}
       <div className="mb-6">
         <HeroMetricCard
+          as="h1"
           headline="Liquidación Financiera de Comisión"
           author="Rendición de Cuentas, Viáticos, Facturas y Cierre de Hoja de Ruta"
-          tag={{
-            icon: <Landmark size={13} />,
-            label: `${sheets.length} Comisiones de Viaje Pendientes de Cierre`,
-          }}
           metricValue={sheets.length}
-          metricLabel="Por Liquidar"
+          metricLabel="Pendientes de cierre"
           gradientClass="from-slate-900 via-slate-900 to-slate-800"
         />
       </div>
 
-      {/* Modern Statistics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard
-          label="Comisiones Pendientes"
-          value={sheets.length}
-          hint="Pendientes según el API"
-          icon={<ClipboardList size={16} />}
-          tone={sheets.length > 0 ? 'warn' : 'neutral'}
-        />
+      {/* Statistics Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
         <StatCard
           label="Comisión Seleccionada"
           value={selectedSheet ? `#${selectedSheet.id}` : 'Ninguna'}
@@ -205,8 +191,7 @@ const TeacherLiquidationPage: React.FC = () => {
         />
         <StatCard
           label="Haberes Chofer"
-          value={calc ? `$${calc.total_payout.toFixed(2)}` : '$0.00'}
-          hint="Cálculo automático"
+          value={calc ? `$${calc.total_payout.toFixed(2)}` : '—'}
           icon={<DollarSign size={16} />}
           tone={calc ? 'ok' : 'neutral'}
         />
@@ -217,30 +202,6 @@ const TeacherLiquidationPage: React.FC = () => {
           icon={<FileCheck size={16} />}
           tone={selectedSheet ? 'info' : 'ok'}
         />
-      </div>
-
-      {/* Quick Resource Access Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-        <ResourceCard
-          title="Historial de solicitudes"
-          subtitle="Consultar estado y autorizaciones de viaje"
-          icon={<FileText size={18} />}
-          href="/app/docente/historial"
-        />
-        <ResourceCard
-          title="Nueva solicitud"
-          subtitle="Registrar una movilización institucional"
-          icon={<Calendar size={18} />}
-          href="/app/docente/solicitar"
-        />
-        {canCalculate && (
-          <ResourceCard
-            title="Auditoría de Transporte"
-            subtitle="Bandeja de revisión económica"
-            icon={<Landmark size={18} />}
-            href="/app/secretaria/economico"
-          />
-        )}
       </div>
 
       {loading ? (
@@ -323,12 +284,12 @@ const TeacherLiquidationPage: React.FC = () => {
               <div className="h-full flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center bg-slate-50/50">
                 <Calculator className="text-slate-500 mb-4" size={48} />
                 <p className="font-semibold text-slate-700">
-                  Cálculo de Haberes Automático
+                  Cálculo de haberes
                 </p>
                 <p className="text-slate-500 text-xs max-w-sm mt-1">
                   {canCalculate
                     ? 'Selecciona una comisión del listado para calcular viáticos y horas extras del conductor.'
-                    : 'El cálculo de compensaciones está restringido a Secretaría según el API.'}
+                    : 'El cálculo de compensaciones está restringido a Secretaría.'}
                 </p>
               </div>
             ) : (
@@ -368,7 +329,7 @@ const TeacherLiquidationPage: React.FC = () => {
                             Salida Registrada
                           </p>
                           <p className="font-bold text-slate-900 text-sm">
-                            {calc.departure_real}
+                            {formatDateTimeReadable(calc.departure_real?.replace(' ', 'T'))}
                           </p>
                         </div>
                         <div>
@@ -377,7 +338,7 @@ const TeacherLiquidationPage: React.FC = () => {
                             Llegada Registrada
                           </p>
                           <p className="font-bold text-slate-900 text-sm">
-                            {calc.arrival_real}
+                            {formatDateTimeReadable(calc.arrival_real?.replace(' ', 'T'))}
                           </p>
                         </div>
                       </div>
@@ -480,7 +441,7 @@ const TeacherLiquidationPage: React.FC = () => {
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs flex items-center gap-2 mt-4">
                     <Landmark size={16} className="text-secondary shrink-0" />
                     <span>
-                      La liquidación de haberes y viáticos se consolida automáticamente en el expediente de la comisión para trámite ante la Dirección Financiera institucional.
+                      La liquidación de haberes y viáticos se consolida en el expediente de la comisión para trámite ante la Dirección Financiera institucional.
                     </span>
                   </div>
                 )}

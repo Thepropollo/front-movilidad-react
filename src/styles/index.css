@@ -966,33 +966,7 @@ body,
   min-width: 0;
 }
 
-.shell-topbar-role {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  background: #f4f4f5;
-  color: #52525b;
-  border: 1px solid #e4e4e7;
-  white-space: nowrap;
-}
 
-.shell-topbar-user {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-  font-size: 13px;
-  font-weight: 500;
-  color: #09090b;
-  white-space: nowrap;
-}
 
 .shell-mobilebar {
   display: none;
@@ -1348,10 +1322,7 @@ body,
     font-size: 12.5px;
   }
 
-  .shell-topbar-role {
-    display: none;
-  }
-
+  
   .shell-sidebar {
     grid-column: auto;
     grid-row: auto;
@@ -1915,6 +1886,7 @@ body,
 }
 
 .participants-table-wrap {
+  position: relative;
   max-height: 380px;
   overflow: auto;
 }
@@ -2389,6 +2361,7 @@ body,
 
 .map-sidebar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-content: start;
 }
@@ -2476,8 +2449,7 @@ body,
   font-size: 13px;
 }
 
-/* Only the colour dot: the label is the second span. */
-.map-legend span:first-child {
+.map-legend li > span:first-child {
   width: 12px;
   height: 12px;
   border-radius: 50%;
@@ -6520,32 +6492,8 @@ button:disabled {
   line-height: 1.5;
 }
 
-.login-ops {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 
-.login-ops li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
-  background: rgba(0, 28, 60, 0.65);
-  backdrop-filter: blur(8px);
-  color: #fff;
-}
 
-.login-ops li svg {
-  color: var(--color-secondary);
-  flex-shrink: 0;
-  margin-top: 2px;
-}
 
 .login-op-text strong {
   display: block;
@@ -7384,17 +7332,8 @@ button:disabled {
     gap: 10px;
   }
 
-  .shell-topbar-role {
-    display: none;
-  }
-
-  .shell-topbar-user {
-    max-width: 180px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
+  
+  
   .ops-board,
   .ops-side-grid {
     grid-template-columns: 1fr !important;
@@ -7494,11 +7433,7 @@ button:disabled {
     font-size: 13.5px;
   }
 
-  .shell-topbar-user {
-    max-width: 95px;
-    font-size: 11.5px;
   }
-}
 
 /* ==========================================================================
    SISTEMA DE DISEÑO CANÓNICO SIGMOV · ULEAM (.sgv-*)
@@ -8219,3 +8154,145 @@ form.module-panel textarea:focus {
 }
 
 
+
+/* Modo conducción: pantalla completa para el conductor en móvil */
+.driver-fs-entry {
+  width: 100%;
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.driver-fs {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: 100%;
+  height: 100dvh;
+  z-index: 2000;
+  background: #0b1f33;
+  overflow: hidden;
+}
+
+.driver-fs .route-map-wrap {
+  position: absolute;
+  inset: 0;
+  height: 100% !important;
+}
+
+.driver-fs-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  background: #fff;
+  color: #0b1f33;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.driver-fs-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  background: #0b1f33;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.driver-fs-top span {
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #9fd8ef;
+}
+
+.driver-fs-top strong {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.driver-fs-top small {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffd166;
+}
+
+.driver-fs .leaflet-top {
+  top: 110px;
+}
+
+.driver-fs-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.driver-fs-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 2px solid #0b1f33;
+  border-radius: 12px;
+  background: #fff;
+  color: #0b1f33;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.driver-fs-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.driver-fs-exit {
+  grid-column: 1 / -1;
+}
+
+.driver-fs-btn.is-active {
+  background: #0b1f33;
+  color: #ffd166;
+}
+
+.driver-fs-primary {
+  width: 100%;
+  min-height: 64px;
+  background: #0a6b2e;
+  border-color: #0a6b2e;
+  color: #fff;
+  font-size: 20px;
+}
+
+.driver-fs-msg {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #7a1010;
+}

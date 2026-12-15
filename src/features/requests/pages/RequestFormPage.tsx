@@ -17,15 +17,16 @@ import Button from '@/components/Button';
 import Input from '@/components/Input';
 import LocationPicker, { type SelectedLocation } from '@/components/LocationPicker';
 import Modal from '@/components/Modal';
+import ShowFinishedToggle from '@/components/ShowFinishedToggle';
 import { formatDateReadable } from '@/lib/datetime';
 import { geocodePlace } from '@/lib/geo';
+import { isActiveRequestStatus } from '@/lib/requestStatus';
 import { MOBILIZATION_TYPE_LABEL, REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
 import ProcessPhaseLine, {
   type ProcessPhase,
 } from '@/features/shared/ProcessPhaseLine';
 import { useAlerts } from '@/context/AlertsContext';
-import { useAuth } from '@/context/AuthContext';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
 
 interface RequestData {
   id: number;
@@ -61,8 +62,6 @@ interface RequestData {
 
 const RequestForm: React.FC = () => {
   const { refresh: refreshAlerts } = useAlerts();
-  const { roleIds } = useAuth();
-  const isFacultyRequest = roleIds.includes('responsable_facultad') && !roleIds.includes('docente');
   // Form fields
   const [mobilizationType, setMobilizationType] = useState<string>('interna');
   const [origin, setOrigin] = useState<string>('MANTA');
@@ -110,12 +109,13 @@ const RequestForm: React.FC = () => {
 
   // Past requests
   const [pastRequests, setPastRequests] = useState<RequestData[]>([]);
+  const [showFinished, setShowFinished] = useState(false);
 
   // Fetch past requests
   const fetchRequests = async () => {
     try {
-      const response = await api.get('/solicitudes');
-      setPastRequests(response.data);
+      const response = await api.get('/solicitudes', { params: { per_page: 100 } });
+      setPastRequests(response.data.data);
     } catch (err) {
       console.error('Error al obtener solicitudes:', err);
     }
@@ -124,9 +124,9 @@ const RequestForm: React.FC = () => {
   useEffect(() => {
     let ignore = false;
     api
-      .get('/solicitudes')
+      .get('/solicitudes', { params: { per_page: 100 } })
       .then((response) => {
-        if (!ignore) setPastRequests(response.data);
+        if (!ignore) setPastRequests(response.data.data);
       })
       .catch((err) => {
         console.error('Error al obtener solicitudes:', err);
@@ -293,6 +293,10 @@ const RequestForm: React.FC = () => {
   const pendingCount = pastRequests.filter((r) =>
     ['pendiente_secretaria', 'pendiente_rector'].includes(r.status)
   ).length;
+  // Solicitudes cerradas (rechazadas/finalizadas/canceladas) quedan ocultas por defecto.
+  const visibleRequests = showFinished
+    ? pastRequests
+    : pastRequests.filter((r) => isActiveRequestStatus(r.status));
   const projectedCostSum = pastRequests.reduce((sum, r) => sum + (Number(r.projected_cost) || 0), 0);
 
   return (
@@ -301,22 +305,13 @@ const RequestForm: React.FC = () => {
       style={{ textAlign: 'left' }}
     >
       <HeroMetricCard
-        badge="Solicitudes y Viáticos"
-        badgeVariant="indigo"
         title="Solicitud Oficial de Movilización y Simulación"
         description="Registre su requerimiento de movilización académica o administrativa. El sistema proyecta automáticamente los costos de comisión, viáticos fuera de sede y valida la disponibilidad institucional."
         metricValue={String(pastRequests.length)}
         metricLabel="MIS SOLICITUDES"
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Solicitudes"
-          value={pastRequests.length}
-          tone="info"
-          icon={<FileText size={18} />}
-          hint="Historial acumulado de comisiones"
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
           label="En Revisión"
           value={pendingCount}
@@ -336,30 +331,7 @@ const RequestForm: React.FC = () => {
           value={`$${projectedCostSum.toFixed(2)}`}
           tone="neutral"
           icon={<Calendar size={18} />}
-          hint="Cálculo acumulado de comisiones"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <ResourceCard
-          title="Mis solicitudes"
-          description="Consulte el estado de las solicitudes de su unidad."
-          icon={<Calendar size={20} />}
-          href={isFacultyRequest ? '/app/facultad/solicitudes' : '/app/docente/historial'}
-        />
-        {!isFacultyRequest && (
-          <ResourceCard
-            title="Liquidación Docente"
-            description="Consulte el proceso disponible para comisiones finalizadas."
-            icon={<FileCheck2 size={20} />}
-            href="/app/docente/liquidar"
-          />
-        )}
-        <ResourceCard
-          title="Documentos y Normativa"
-          description="Descargue reglamentos, formularios PST-01 y resoluciones vigentes."
-          icon={<FileText size={20} />}
-          href={isFacultyRequest ? '/app/facultad/documentos' : '/app/docente/documentos'}
+          hint="Suma del costo proyectado de sus solicitudes"
         />
       </div>
 
@@ -719,11 +691,17 @@ const RequestForm: React.FC = () => {
             </button>
           </div>
 
-          {pastRequests.length === 0 ? (
+          <div className="flex justify-end mb-4">
+            <ShowFinishedToggle checked={showFinished} onChange={setShowFinished} />
+          </div>
+
+          {visibleRequests.length === 0 ? (
             <div className="text-center py-12">
               <FileText className="mx-auto text-slate-300 mb-4" size={48} />
               <p className="text-slate-600 font-medium">
-                Aún no has registrado solicitudes de movilización.
+                {pastRequests.length === 0
+                  ? 'Aún no has registrado solicitudes de movilización.'
+                  : 'No tienes solicitudes activas.'}
               </p>
               <p className="text-slate-500 text-xs mt-1">
                 Completa el formulario de la izquierda para ingresar tu primera solicitud.
@@ -731,7 +709,7 @@ const RequestForm: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-3">
-              {pastRequests.map((req, idx) => {
+              {visibleRequests.map((req, idx) => {
                 const squircleColors = ['is-mint', 'is-lavender', 'is-purple', 'is-amber', 'is-blue'];
                 const avatarVariant = squircleColors[idx % squircleColors.length];
                 return (
@@ -751,10 +729,10 @@ const RequestForm: React.FC = () => {
                           <p className="text-xs text-slate-500 mt-1">
                             <Calendar size={12} className="inline mr-1 text-slate-500" />
                             {formatDateReadable(req.departure_date)}
-                            {req.departure_time ? ` · ${req.departure_time}` : ''}
+                            {req.departure_time ? ` · ${req.departure_time.slice(0, 5)}` : ''}
                             <span className="mx-1 text-slate-300">→</span>
                             {formatDateReadable(req.return_date)}
-                            {req.return_time ? ` · ${req.return_time}` : ''}
+                            {req.return_time ? ` · ${req.return_time.slice(0, 5)}` : ''}
                             <span className="mx-1 text-slate-300">·</span>
                             {req.estimated_days} d
                           </p>

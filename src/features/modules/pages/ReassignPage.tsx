@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  CalendarCheck,
   CheckCircle2,
   Truck,
   UserCheck,
-  Users,
-  Car,
   Clock,
 } from 'lucide-react';
 import { DRIVER_RESPONSE_LABEL, labelOf } from '@/lib/labels';
 import { formatDateReadable } from '@/lib/datetime';
 import { modulesApi } from '../api';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
+import SearchableSelect from '@/components/SearchableSelect';
 
 interface TripRecord {
   id: number;
@@ -43,6 +41,7 @@ interface TripRecord {
     plate?: string;
     brand?: string;
     model?: string;
+    seats?: number | null;
   };
 }
 
@@ -60,6 +59,7 @@ interface VehicleRecord {
   plate: string;
   brand: string;
   model: string;
+  seats?: number | null;
   is_selectable?: boolean;
 }
 
@@ -147,31 +147,22 @@ export default function ReassignPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
-        badge="Centro de Reasignaciones"
-        badgeVariant="amber"
         title="Reasignación Operativa de Choferes y Flota"
         description="Gestión inmediata de comisiones con rechazo o pendientes de confirmación. Reasigne un chofer disponible o reemplace la unidad vehicular para asegurar el cumplimiento oportuno de la agenda."
         metricValue={String(trips.length)}
         metricLabel="COMISIONES POR REASIGNAR"
-        actionLabel="Actualizar Lista"
+        metricHint={trips.length > 0 ? `${pendientesCount} pendientes` : undefined}
+        actionLabel="Actualizar"
         onAction={() => void loadTrips()}
         actionLoading={loading}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total por Reasignar"
-          value={trips.length}
-          tone={trips.length > 0 ? 'danger' : 'neutral'}
-          icon={<AlertTriangle size={18} />}
-          hint={trips.length > 0 ? `${pendientesCount} pendientes / ${rechazadosCount} rechazos` : 'Sin comisiones pendientes'}
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
           label="Rechazos Confirmados"
           value={rechazadosCount}
           tone={rechazadosCount > 0 ? 'danger' : 'neutral'}
           icon={<Clock size={18} />}
-          hint="Chofer no disponible para el viaje"
         />
         <StatCard
           label="Choferes Habilitados"
@@ -189,26 +180,6 @@ export default function ReassignPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <ResourceCard
-          title="Directorio de Choferes"
-          description="Consulte puntuaciones, estado de licencias y disponibilidad en tiempo real."
-          icon={<Users size={20} />}
-          href="/app/secretaria/flota/conductores"
-        />
-        <ResourceCard
-          title="Flota Vehicular"
-          description="Inspeccione unidades operativas, kilometraje y mantenimientos programados."
-          icon={<Car size={20} />}
-          href="/app/secretaria/flota/vehiculos"
-        />
-        <ResourceCard
-          title="Agenda de Comisiones"
-          description="Visualice el calendario institucional y la programación completa de salidas."
-          icon={<CalendarCheck size={20} />}
-          href="/app/secretaria/agenda"
-        />
-      </div>
 
       {msg && (
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2">
@@ -243,6 +214,11 @@ export default function ReassignPage() {
           const current = form[t.id] || { driver_id: '', vehicle_id: '' };
           const canSubmit = Boolean(current.driver_id);
           const isRejected = t.driver_response === 'rechazado';
+          // Capacidad del vehículo que quedaría (reemplazo o el actual); seats null = no bloquea
+          const capVehicle = vehicles.find((v) => String(v.id) === current.vehicle_id) ?? t.vehicle;
+          const seats = capVehicle?.seats ?? null;
+          const people = t.request?.occupant_count ?? 0;
+          const overCapacity = seats !== null && people > seats;
           return (
             <div key={t.id} className="module-panel shadow-sm border border-slate-200 rounded-xl p-5 mb-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-slate-100 pb-3">
@@ -298,6 +274,19 @@ export default function ReassignPage() {
                 )}
               </div>
 
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 pt-3 mb-4 text-sm">
+                <span className="font-semibold text-slate-700">Personas: {people}</span>
+                <span className="text-slate-400">·</span>
+                <span className="font-semibold text-slate-700">
+                  Capacidad del vehículo: {seats === null ? 'no registrada' : seats}
+                </span>
+              </div>
+              {overCapacity && (
+                <div role="alert" className="p-3 mb-4 rounded-lg border border-rose-200 bg-rose-50 text-rose-800 text-sm font-semibold">
+                  El vehículo tiene {seats} asientos y la solicitud requiere {people} personas. Seleccione otro vehículo.
+                </div>
+              )}
+
               {t.driver_reject_reason && (
                 <div className="p-3 bg-rose-50/70 border border-rose-200/60 rounded-lg text-xs text-rose-800 mb-4">
                   <strong>Motivo del rechazo:</strong> {t.driver_reject_reason}
@@ -309,61 +298,50 @@ export default function ReassignPage() {
                   <span className="text-xs font-semibold text-slate-700 block mb-1">
                     Nuevo conductor *
                   </span>
-                  <select
-                    className="form-select w-full"
+                  <SearchableSelect
+                    className="w-full"
                     value={current.driver_id}
-                    onChange={(e) =>
+                    placeholder="Seleccione conductor…"
+                    clearable
+                    onChange={(next) =>
                       setForm((s) => ({
                         ...s,
-                        [t.id]: { ...current, driver_id: e.target.value },
+                        [t.id]: { ...current, driver_id: next },
                       }))
                     }
-                  >
-                    <option value="">Seleccione conductor…</option>
-                    {drivers.map((d) => (
-                      <option
-                        key={d.id}
-                        value={d.id}
-                        disabled={!d.is_selectable}
-                      >
-                        {d.name ||
-                          `${d.first_name ?? ''} ${d.last_name ?? ''}`.trim()}
-                        {!d.is_selectable ? ` — ${d.status_details}` : ''}
-                      </option>
-                    ))}
-                  </select>
+                    options={drivers.map((d) => ({
+                      value: String(d.id),
+                      label: `${d.name || `${d.first_name ?? ''} ${d.last_name ?? ''}`.trim()}${d.is_selectable ? '' : ` — ${d.status_details ?? ''}`}`,
+                      disabled: !d.is_selectable,
+                    }))}
+                  />
                 </label>
                 <label className="flex-1 min-w-[220px]">
                   <span className="text-xs font-semibold text-slate-700 block mb-1">
                     Nuevo vehículo (opcional)
                   </span>
-                  <select
-                    className="form-select w-full"
+                  <SearchableSelect
+                    className="w-full"
                     value={current.vehicle_id}
-                    onChange={(e) =>
+                    placeholder="Mantener actual"
+                    clearable
+                    onChange={(next) =>
                       setForm((s) => ({
                         ...s,
-                        [t.id]: { ...current, vehicle_id: e.target.value },
+                        [t.id]: { ...current, vehicle_id: next },
                       }))
                     }
-                  >
-                    <option value="">Mantener actual</option>
-                    {vehicles.map((v) => (
-                      <option
-                        key={v.id}
-                        value={v.id}
-                        disabled={!v.is_selectable}
-                      >
-                        {v.plate} — {v.brand} {v.model}
-                        {!v.is_selectable ? ' (no disponible)' : ''}
-                      </option>
-                    ))}
-                  </select>
+                    options={vehicles.map((v) => ({
+                      value: String(v.id),
+                      label: `${v.plate} — ${v.brand} ${v.model} · ${v.seats == null ? 'no registrada' : `${v.seats} asientos`}${v.is_selectable ? '' : ' (no disponible)'}`,
+                      disabled: !v.is_selectable,
+                    }))}
+                  />
                 </label>
                 <button
                   type="button"
                   className="btn btn-primary h-[42px] px-6 text-xs uppercase tracking-wider"
-                  disabled={!canSubmit || savingId === t.id}
+                  disabled={!canSubmit || overCapacity || savingId === t.id}
                   onClick={() => void submit(t.id)}
                 >
                   {savingId === t.id ? 'Reasignando…' : 'Reasignar'}

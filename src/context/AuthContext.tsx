@@ -24,6 +24,7 @@ export interface User {
   role_id: number | null;
   role?: RoleRef | null;
   roles?: RoleRef[];
+  permissions?: string[];
 }
 
 interface AuthContextType {

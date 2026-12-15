@@ -63,7 +63,6 @@ export default function NotificationBell({
   );
   const menuId = useId();
   const titleId = useId();
-  const hintId = useId();
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -205,14 +204,11 @@ export default function NotificationBell({
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            aria-describedby={hintId}
           >
             <div className="notif-head">
               <div>
                 <strong id={titleId}>Notificaciones</strong>
-                <p id={hintId}>
-                  Si ya resolvió el trámite, el aviso desaparece solo.
-                </p>
+                <p>Si ya resolvió el trámite, el aviso desaparece solo.</p>
               </div>
               <div className="notif-head-actions">
                 {unreadCount > 0 && (

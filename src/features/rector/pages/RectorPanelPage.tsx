@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { ShieldAlert, Check, X, RefreshCw, AlertTriangle, Clock, CheckCircle2, FileCheck } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Check, X, RefreshCw, AlertTriangle } from 'lucide-react';
 import api from '@/services/api';
 import HeroMetricCard from '@/components/HeroMetricCard';
 import Button from '@/components/Button';
@@ -9,6 +9,15 @@ import ProcessPhaseLine, {
 } from '@/features/shared/ProcessPhaseLine';
 import { useAlerts } from '@/context/AlertsContext';
 import { formatTripMoment } from '@/lib/datetime';
+import { labelOf } from '@/lib/labels';
+import { distinctFilterOptions } from '@/lib/selectFilters';
+import { matchesSearchTerms } from '@/lib/search';
+
+/** Etiquetas de la columna "Estado" del historial (igual que en la tabla). */
+const DECISION_LABEL: Record<string, string> = {
+  aprobado_rectorado: 'Aprobado',
+  rechazada: 'Rechazado',
+};
 
 interface RequestData {
   id: number;
@@ -49,8 +58,8 @@ const RectorPanel: React.FC = () => {
     setLoading(true);
     setErrors(null);
     try {
-      const response = await api.get('/solicitudes');
-      setRequests(response.data);
+      const response = await api.get('/solicitudes', { params: { per_page: 100 } });
+      setRequests(response.data.data);
       refresh();
     } catch (err: unknown) {
       const er = err as { response?: { data?: { message?: string } } };
@@ -65,10 +74,10 @@ const RectorPanel: React.FC = () => {
 
   useEffect(() => {
     let ignore = false;
-    api.get('/solicitudes')
+    api.get('/solicitudes', { params: { per_page: 100 } })
       .then((res) => {
         if (!ignore) {
-          setRequests(res.data);
+          setRequests(res.data.data);
           refresh();
         }
       })
@@ -137,8 +146,42 @@ const RectorPanel: React.FC = () => {
   const pendingRequests = requests.filter(
     (r: RequestData) => r.status === 'pendiente_rectorado'
   );
-  const processedRequests = requests.filter(
-    (r: RequestData) => r.status === 'aprobado_rectorado' || r.status === 'rechazada'
+  const processedRequests = useMemo(
+    () =>
+      requests.filter(
+        (r: RequestData) => r.status === 'aprobado_rectorado' || r.status === 'rechazada'
+      ),
+    [requests]
+  );
+  const [historyQuery, setHistoryQuery] = useState('');
+  const [historyStatus, setHistoryStatus] = useState('');
+  const [historyDestination, setHistoryDestination] = useState('');
+  const historyStatusOptions = useMemo(
+    () =>
+      distinctFilterOptions(processedRequests, (r) => r.status, (v) =>
+        labelOf(DECISION_LABEL, v)
+      ),
+    [processedRequests]
+  );
+  const historyDestinationOptions = useMemo(
+    () => distinctFilterOptions(processedRequests, (r) => r.destination),
+    [processedRequests]
+  );
+  const visibleHistory = useMemo(
+    () =>
+      processedRequests.filter(
+        (r) =>
+          (historyStatus === '' || r.status === historyStatus) &&
+          (historyDestination === '' || r.destination === historyDestination) &&
+          matchesSearchTerms(historyQuery, [
+            r.requester?.first_name,
+            r.requester?.last_name,
+            r.requester?.faculty_institution,
+            r.origin,
+            r.destination,
+          ])
+      ),
+    [processedRequests, historyStatus, historyDestination, historyQuery]
   );
 
   return (
@@ -148,62 +191,10 @@ const RectorPanel: React.FC = () => {
         <HeroMetricCard
           headline="Aprobaciones del Rectorado"
           author="Autorización Jerárquica de Movilización Externa y Viáticos Institucionales"
-          tag={{
-            icon: <ShieldAlert size={13} />,
-            label: `${pendingRequests.length} Solicitudes Pendientes de Firma`,
-          }}
-          metricValue={pendingRequests.length}
-          metricLabel="Por Autorizar"
+          metricValue={requests.length}
+          metricLabel="Solicitudes registradas"
           gradientClass="from-slate-900 via-slate-900 to-slate-800"
         />
-      </div>
-
-      {/* Modern Statistics Cards Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <div className="group p-4 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-amber-600 uppercase tracking-wider">
-              Pendientes
-            </span>
-            <Clock size={16} className="text-amber-500" />
-          </div>
-          <div className="flex items-baseline justify-between">
-            <strong className="font-bold text-2xl text-slate-900 leading-none">
-              {pendingRequests.length}
-            </strong>
-            <span className="text-[11px] text-amber-600 font-semibold">Requieren firma</span>
-          </div>
-        </div>
-
-        <div className="group p-4 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">
-              Procesadas
-            </span>
-            <CheckCircle2 size={16} className="text-emerald-500" />
-          </div>
-          <div className="flex items-baseline justify-between">
-            <strong className="font-bold text-2xl text-slate-900 leading-none">
-              {processedRequests.length}
-            </strong>
-            <span className="text-[11px] text-emerald-600 font-semibold">Aprobadas / Resueltas</span>
-          </div>
-        </div>
-
-        <div className="group p-4 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Total Solicitudes
-            </span>
-            <FileCheck size={16} className="text-slate-500" />
-          </div>
-          <div className="flex items-baseline justify-between">
-            <strong className="font-bold text-2xl text-slate-900 leading-none">
-              {requests.length}
-            </strong>
-            <span className="text-[11px] text-slate-500">Total registradas</span>
-          </div>
-        </div>
       </div>
 
       <div className="flex justify-end mb-4">
@@ -256,10 +247,7 @@ const RectorPanel: React.FC = () => {
                     {/* Header Card */}
                     <div className="flex justify-between items-start mb-4">
                       <div>
-                        <span className="px-2 py-0.5 text-xs font-semibold rounded bg-amber-50 text-amber-800 border border-amber-200 uppercase">
-                          Externa
-                        </span>
-                        <h3 className="text-lg font-bold text-primary mt-1.5">
+                        <h3 className="text-lg font-bold text-primary">
                           {req.origin} &rarr; {req.destination}
                         </h3>
                         {req.phases && req.phases.length > 0 && (
@@ -397,6 +385,52 @@ const RectorPanel: React.FC = () => {
               No se han procesado solicitudes anteriormente.
             </div>
           ) : (
+            <>
+            <div className="flex flex-wrap items-end gap-3 mb-4">
+              <label className="flex-1 min-w-[200px] text-sm text-slate-600">
+                Buscar (solicitante, facultad, ruta)
+                <input
+                  type="search"
+                  className="form-input"
+                  value={historyQuery}
+                  onChange={(e) => setHistoryQuery(e.target.value)}
+                  placeholder="Ej: Quito, Manta…"
+                />
+              </label>
+              <label className="text-sm text-slate-600">
+                Estado
+                <select
+                  className="form-select"
+                  value={historyStatus}
+                  onChange={(e) => setHistoryStatus(e.target.value)}
+                >
+                  <option value="">Todos</option>
+                  {historyStatusOptions.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm text-slate-600">
+                Destino
+                <select
+                  className="form-select"
+                  value={historyDestination}
+                  onChange={(e) => setHistoryDestination(e.target.value)}
+                >
+                  <option value="">Todos</option>
+                  {historyDestinationOptions.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span className="text-xs text-slate-500 pb-2">
+                {`${visibleHistory.length} de ${processedRequests.length}`}
+              </span>
+            </div>
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm text-gray-500">
@@ -410,7 +444,7 @@ const RectorPanel: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {processedRequests.map((req) => (
+                    {visibleHistory.map((req) => (
                       <tr key={req.id} className="hover:bg-slate-50/70 transition">
                         <td className="px-4 py-3.5">
                           <div className="font-semibold text-slate-900">
@@ -455,10 +489,18 @@ const RectorPanel: React.FC = () => {
                         </td>
                       </tr>
                     ))}
+                    {visibleHistory.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
+                          No hay resultados con estos filtros.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
             </div>
+            </>
           )}
         </div>
       </div>

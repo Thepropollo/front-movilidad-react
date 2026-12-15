@@ -1,14 +1,19 @@
-import { useEffect, useState } from 'react';
-import { Users, UserCheck, UserX, Clock } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { UserCheck, UserX, Clock } from 'lucide-react';
 import Button from '@/components/Button';
-import { formatDateTimeReadable } from '@/lib/datetime';
-import { INVITATION_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { formatDateReadable, formatDateTimeReadable } from '@/lib/datetime';
+import { INVITATION_STATUS_LABEL, REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { distinctFilterOptions } from '@/lib/selectFilters';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
+import SearchableSelect from '@/components/SearchableSelect';
 
 interface SolicitudOption {
   id: number;
+  status?: string;
   destination: string;
+  origin?: string;
+  departure_date?: string;
 }
 
 interface ParticipantSummary {
@@ -53,6 +58,19 @@ interface StudentPagination {
 export default function ParticipantsPage() {
   const [solicitudes, setSolicitudes] = useState<SolicitudOption[]>([]);
   const [selected, setSelected] = useState<number | ''>('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [destinationFilter, setDestinationFilter] = useState('');
+  const statusOptions = useMemo(
+    () =>
+      distinctFilterOptions(solicitudes, (s) => s.status, (v) =>
+        labelOf(REQUEST_STATUS_LABEL, v)
+      ),
+    [solicitudes]
+  );
+  const destinationOptions = useMemo(
+    () => distinctFilterOptions(solicitudes, (s) => s.destination),
+    [solicitudes]
+  );
   const [summary, setSummary] = useState<ParticipantSummary | null>(null);
   const [participants, setParticipants] = useState<ParticipantRow[]>([]);
   const [participantsPage, setParticipantsPage] = useState(1);
@@ -67,7 +85,7 @@ export default function ParticipantsPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void modulesApi.listSolicitudes().then((r) => setSolicitudes(r.data || []));
+    void modulesApi.listSolicitudes().then((r) => setSolicitudes(r.data.data || []));
   }, []);
 
   const load = async (id: number) => {
@@ -136,8 +154,6 @@ export default function ParticipantsPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
-        badge="Participantes"
-        badgeVariant="indigo"
         title="Gestión de Participantes del Viaje"
         description="Convoque estudiantes, valide cupos y revise confirmaciones de asistencia para comisiones académicas institucionales."
         metricValue={summary ? `${summary.total}` : `${solicitudes.length}`}
@@ -149,39 +165,39 @@ export default function ParticipantsPage() {
         <label className="form-label" htmlFor="sol">
           Solicitud
         </label>
-        <select
+        <SearchableSelect
           id="sol"
-          className="form-select"
           value={selected}
-          onChange={(e) => {
-            const id = Number(e.target.value);
-            setSelected(id);
+          placeholder="Seleccione…"
+          searchPlaceholder="Buscar por destino, origen o número…"
+          clearable
+          filters={[
+            { key: 'estado', label: 'Estado', options: statusOptions, value: statusFilter, onChange: setStatusFilter },
+            { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
+          ]}
+          options={solicitudes.map((s) => ({
+            value: s.id,
+            label: `#${s.id} · ${s.destination}`,
+            hint:
+              [s.origin, s.departure_date && formatDateReadable(s.departure_date)]
+                .filter(Boolean)
+                .join(' · ') || undefined,
+            filterValues: { estado: s.status, destino: s.destination },
+          }))}
+          onChange={(next) => {
+            setSelected(next);
             setStudents([]);
             setStudentsPagination(null);
             setQuery('');
             setSummary(null);
             setParticipants([]);
-            if (id) void load(id);
+            if (next) void load(next);
           }}
-        >
-          <option value="">Seleccione…</option>
-          {solicitudes.map((s) => (
-            <option key={s.id} value={s.id}>
-              #{s.id} · {s.destination}
-            </option>
-          ))}
-        </select>
+        />
       </div>
       {summary && (
         <div className="mb-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard
-              label="Convocados"
-              value={summary.total}
-              hint="Total registrados"
-              icon={<Users size={16} />}
-              tone="neutral"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <StatCard
               label="Aceptados"
               value={summary.aceptados}
