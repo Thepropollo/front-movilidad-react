@@ -145,6 +145,7 @@ export default function UsersRolesPage() {
     <section className="module-page">
       <HeroMetricCard
         as="h1"
+        badge="Administración"
         title="Usuarios y roles"
         description={
           view === 'users'
@@ -157,7 +158,7 @@ export default function UsersRolesPage() {
         onAction={view === 'users' ? () => setIsCreateOpen(true) : undefined}
       />
 
-      <div className="flex gap-2 flex-wrap mb-4" role="group" aria-label="Vistas de administración">
+      <div className="flex gap-2 flex-wrap" role="group" aria-label="Vistas de administración">
         <Button
           variant={view === 'users' ? 'primary' : 'outline'}
           type="button"
@@ -190,7 +191,6 @@ export default function UsersRolesPage() {
       {msg && <div className="alert alert-success" role="status">{msg}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
-      {loading && <p role="status">Cargando usuarios…</p>}
       {loadError && (
         <div className="alert alert-danger" role="alert">
           {loadError}{' '}
@@ -200,101 +200,124 @@ export default function UsersRolesPage() {
         </div>
       )}
 
-      {!loading && !loadError && (
-        <UserFiltersBar
-          filters={filters}
-          onChange={setFilters}
-          onClear={() => setFilters(EMPTY_USER_FILTERS)}
-          hasActiveFilters={filtersActive}
-          visibleCount={filteredUsers.length}
-          totalCount={users.length}
-        />
-      )}
-
-      {!loading && !loadError && (
+      {!loadError && (
         <div className="sgv-dark-table-card p-6">
-          <table className="sgv-dark-table">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Correo</th>
-                <th>Roles</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.length === 0 && (
+          <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-200">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900 tracking-tight">Usuarios registrados</h2>
+              <p className="text-xs text-slate-500 mt-0.5" role="status" aria-live="polite">
+                {loading
+                  ? 'Cuentas con acceso a la plataforma'
+                  : `Mostrando ${filteredUsers.length} de ${users.length} ${users.length === 1 ? 'usuario' : 'usuarios'}`}
+              </p>
+            </div>
+          </div>
+          <UserFiltersBar
+            filters={filters}
+            onChange={setFilters}
+            onClear={() => setFilters(EMPTY_USER_FILTERS)}
+            hasActiveFilters={filtersActive}
+          />
+          <div className="sgv-dark-table-wrapper relative">
+            <table className="sgv-dark-table">
+              <thead>
                 <tr>
-                  <td colSpan={5}>No hay usuarios registrados.</td>
+                  <th>Usuario</th>
+                  <th>Roles</th>
+                  <th>Estado</th>
+                  <th className="text-right">Acciones</th>
                 </tr>
-              )}
-              {users.length > 0 && filteredUsers.length === 0 && (
-                <tr>
-                  <td colSpan={5}>
-                    <div className="flex gap-2 items-center flex-wrap">
-                      <span>No hay usuarios que coincidan con los filtros.</span>
-                      <Button
-                        variant="outline"
-                        type="button"
-                        fullWidth={false}
-                        onClick={() => setFilters(EMPTY_USER_FILTERS)}
-                      >
-                        Limpiar filtros
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              )}
-              {filteredUsers.map((u) => {
-                const self = isSelf(u);
-                const blockReason = self ? 'No puede bloquear su propia cuenta.' : undefined;
-                const rolesReason =
-                  self && hasAdminRole(u) ? 'No puede quitarse su propio rol de administrador.' : undefined;
-                return (
-                  <tr key={u.id}>
-                    <td>
-                      {u.name}
-                      {self && <span className="text-sm"> (usted)</span>}
-                    </td>
-                    <td>{u.email}</td>
-                    <td>{u.roles.map((r) => roleLabel(r.name)).join(', ') || '—'}</td>
-                    <td>{u.is_active ? 'Activo' : 'Bloqueado'}</td>
-                    <td>
-                      <div className="flex gap-2 flex-wrap">
-                        <Button
-                          variant="outline"
-                          type="button"
-                          fullWidth={false}
-                          onClick={() => setRolesTarget(u)}
-                          disabled={busyId === u.id}
-                          title={rolesReason ?? 'Editar roles'}
-                        >
-                          Editar roles
-                        </Button>
-                        <Button
-                          variant={u.is_active ? 'danger' : 'success'}
-                          type="button"
-                          fullWidth={false}
-                          disabled={busyId === u.id || (self && u.is_active)}
-                          title={self && u.is_active ? blockReason : undefined}
-                          onClick={() => (u.is_active ? setBlockTarget(u) : void toggleBlock(u))}
-                        >
-                          {u.is_active ? 'Bloquear' : 'Desbloquear'}
-                        </Button>
-                      </div>
-                      {self && (
-                        <p className="text-sm mt-1">
-                          {blockReason}
-                          {rolesReason && <> {rolesReason}</>}
-                        </p>
-                      )}
+              </thead>
+              <tbody>
+                {filteredUsers.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="text-center py-8 text-slate-500 text-sm" role="status">
+                      {loading
+                        ? 'Cargando usuarios…'
+                        : users.length === 0
+                        ? 'No hay usuarios registrados.'
+                        : 'No hay usuarios que coincidan con los filtros.'}
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                )}
+                {filteredUsers.map((u, idx) => {
+                  const self = isSelf(u);
+                  const selfNote = self
+                    ? hasAdminRole(u)
+                      ? 'No puede bloquearse ni quitarse el rol de administrador.'
+                      : 'No puede bloquear su propia cuenta.'
+                    : null;
+                  return (
+                    <tr key={u.id}>
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`sgv-avatar-squircle ${
+                              idx % 3 === 0 ? 'is-purple' : idx % 3 === 1 ? 'is-mint' : 'is-amber'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <div>
+                            <span className="font-bold text-slate-900 block">
+                              {u.name}
+                              {self && <span className="font-normal text-slate-500"> (usted)</span>}
+                            </span>
+                            <span className="text-xs text-slate-500 block">{u.email}</span>
+                            {selfNote && <span className="text-xs text-slate-500 block">{selfNote}</span>}
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="flex flex-wrap gap-1">
+                          {u.roles.length > 0
+                            ? u.roles.map((r) => (
+                                <span key={r.name} className="sgv-pill-capsule is-info">
+                                  {roleLabel(r.name)}
+                                </span>
+                              ))
+                            : '—'}
+                        </div>
+                      </td>
+                      <td>
+                        <span className={`sgv-pill-capsule ${u.is_active ? 'is-active' : 'is-danger'}`}>
+                          {u.is_active ? 'Activo' : 'Bloqueado'}
+                        </span>
+                      </td>
+                      <td className="text-right">
+                        <div className="inline-flex gap-2 justify-end">
+                          <button
+                            type="button"
+                            className="btn-dark-cancel text-xs cursor-pointer whitespace-nowrap"
+                            style={{ padding: '6px 12px' }}
+                            disabled={busyId === u.id}
+                            onClick={() => setRolesTarget(u)}
+                          >
+                            Editar roles<span className="sr-only"> de {u.name}</span>
+                          </button>
+                          {!(self && u.is_active) && (
+                            <button
+                              type="button"
+                              className={
+                                u.is_active
+                                  ? 'btn-dark-cancel text-xs cursor-pointer whitespace-nowrap'
+                                  : 'btn-dark-submit text-xs cursor-pointer whitespace-nowrap'
+                              }
+                              style={{ padding: '6px 12px' }}
+                              disabled={busyId === u.id}
+                              onClick={() => (u.is_active ? setBlockTarget(u) : void toggleBlock(u))}
+                            >
+                              {u.is_active ? 'Bloquear' : 'Desbloquear'}
+                              <span className="sr-only"> a {u.name}</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -370,7 +393,7 @@ export default function UsersRolesPage() {
           </>
         }
       >
-        <p>Tienes cambios sin guardar. ¿Descartarlos?</p>
+        <p>Tiene cambios sin guardar. ¿Desea descartarlos?</p>
       </Modal>
     </section>
   );

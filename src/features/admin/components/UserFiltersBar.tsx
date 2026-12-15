@@ -7,8 +7,6 @@ interface UserFiltersBarProps {
   onChange: (next: UserFilters) => void;
   onClear: () => void;
   hasActiveFilters: boolean;
-  visibleCount: number;
-  totalCount: number;
 }
 
 const ROLE_OPTIONS = Object.keys(ROLE_LABELS) as RoleId[];
@@ -18,13 +16,9 @@ export default function UserFiltersBar({
   onChange,
   onClear,
   hasActiveFilters,
-  visibleCount,
-  totalCount,
 }: UserFiltersBarProps) {
   return (
-    <div className="module-panel">
-      {/* padding propio del panel; evita doble margen y que el botón haga wrap en 1280px */}
-      <div className="filters-row" style={{ padding: 0, marginBottom: 0 }}>
+    <div className="filters-row" style={{ padding: 0, marginBottom: 16 }}>
         <label style={{ flex: '1 1 220px' }}>
           Buscar
           <input
@@ -62,15 +56,11 @@ export default function UserFiltersBar({
             <option value="bloqueados">Bloqueados</option>
           </select>
         </label>
-        <p role="status" aria-live="polite" style={{ margin: 0, alignSelf: 'center', fontSize: 13 }}>
-          Mostrando {visibleCount} de {totalCount} {totalCount === 1 ? 'usuario' : 'usuarios'}
-        </p>
         {hasActiveFilters && (
           <Button variant="outline" type="button" fullWidth={false} onClick={onClear}>
             Limpiar filtros
           </Button>
         )}
-      </div>
     </div>
   );
 }
