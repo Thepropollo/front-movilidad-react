@@ -76,8 +76,8 @@ export const fetchWorkshopData = async (): Promise<{
 };
 
 export const fetchSupplies = async (query?: string): Promise<SupplyItem[]> => {
-  const response = await api.get('/insumos', { params: { q: query } });
-  return response.data;
+  const response = await api.get<{ data: SupplyItem[] }>('/insumos', { params: { q: query } });
+  return response.data.data; // the endpoint is paginated
 };
 
 export const createWorkOrder = async (data: {

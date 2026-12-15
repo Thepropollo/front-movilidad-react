@@ -157,15 +157,15 @@ export default function DisponibilidadPage() {
     list.filter((i) => i.status_label === key).length;
 
   const driverCounts: Record<string, number> = {
-    all: drivers.length,
     ...Object.fromEntries(DRIVER_FILTERS.map((f) => [f.key, countBy(drivers, f.key)])),
+    all: drivers.length, // after the spread: the filter list has an 'all' entry that counts 0
   };
 
   const vehicleCounts: Record<string, number> = {
-    all: vehicles.length,
     ...Object.fromEntries(
       VEHICLE_FILTERS.map((f) => [f.key, countBy(vehicles, f.key)])
     ),
+    all: vehicles.length,
   };
 
   const filteredDrivers =

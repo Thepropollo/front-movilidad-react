@@ -25,6 +25,8 @@ export interface RouteSheetSummary {
     destination: string;
     travel_reason: string;
     departure_date: string;
+    departure_time?: string | null;
+    return_time?: string | null;
     return_date: string;
     projected_cost: string;
     requester: {

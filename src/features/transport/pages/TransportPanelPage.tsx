@@ -17,6 +17,8 @@ import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
 import ProcessPhaseLine, {
   type ProcessPhase,
 } from '@/features/shared/ProcessPhaseLine';
+import { formatTripMoment } from '@/lib/datetime';
+import { revealOnMount } from '@/lib/reveal';
 
 interface RequestData {
   id: number;
@@ -25,6 +27,8 @@ interface RequestData {
   destination: string;
   travel_reason: string;
   departure_date: string;
+  departure_time?: string | null;
+  return_time?: string | null;
   return_date: string;
   estimated_days: number;
   projected_cost: number;
@@ -264,7 +268,7 @@ const TransportPanel: React.FC = () => {
 
       {/* Error Notification */}
       {apiError && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 flex items-start gap-3 shadow-sm animate-in fade-in duration-200">
+        <div key={apiError} ref={revealOnMount} role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 flex items-start gap-3 shadow-sm animate-in fade-in duration-200">
           <AlertTriangle className="shrink-0 text-red-600 mt-0.5" size={22} />
           <div>
             <p className="font-bold">
@@ -424,7 +428,7 @@ const TransportPanel: React.FC = () => {
                       <span className="font-semibold text-gray-700">
                         Fecha:
                       </span>{' '}
-                      {req.departure_date} al {req.return_date}
+                      {formatTripMoment(req.departure_date, req.departure_time)} al {formatTripMoment(req.return_date, req.return_time)}
                     </p>
                   </div>
                 </div>
@@ -466,10 +470,10 @@ const TransportPanel: React.FC = () => {
                     Fechas del Viaje
                   </span>
                   <span className="font-bold text-gray-950 block">
-                    {selectedRequest.departure_date}
+                    {formatTripMoment(selectedRequest.departure_date, selectedRequest.departure_time)}
                   </span>
                   <span className="text-xs text-gray-500 block">
-                    al {selectedRequest.return_date} (
+                    al {formatTripMoment(selectedRequest.return_date, selectedRequest.return_time)} (
                     {selectedRequest.estimated_days} días)
                   </span>
                 </div>

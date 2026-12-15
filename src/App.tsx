@@ -270,6 +270,7 @@ function AppContent() {
             <Route path="flota/estado" element={<FleetStatusPage />} />
             <Route path="taller" element={<WorkshopPanelPage />} />
             <Route path="economico" element={<TransportAuditPanelPage />} />
+            <Route path="liquidar" element={<TeacherLiquidationPage />} />
             <Route path="tarifas" element={<RateConfigurationPage />} />
             <Route path="documentos" element={<InstitutionalDocumentsPage />} />
             <Route path="participantes" element={<ParticipantsPage />} />
@@ -280,6 +281,7 @@ function AppContent() {
             <Route path="flota/conductores" element={<FleetDriversPage />} />
             <Route path="flota/vehiculos" element={<FleetVehiclesPage />} />
             <Route path="gasolineras" element={<GasStationsPage />} />
+            <Route path="combustible" element={<DriverFuelTicketsPage />} />
             <Route
               path="combustible/despacho"
               element={<GasStationDispatcherPage />}

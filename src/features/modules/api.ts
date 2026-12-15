@@ -7,6 +7,8 @@ export interface MobilizationRequestSummary {
   status: string;
   mobilization_type: string;
   departure_date: string;
+  departure_time?: string | null;
+  return_time?: string | null;
   travel_reason: string;
 }
 

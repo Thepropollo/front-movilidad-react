@@ -21,6 +21,7 @@ import {
 } from '../api/fuel';
 import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
 import { modulesApi } from '@/features/modules/api';
+import { revealOnMount } from '@/lib/reveal';
 
 type ApiError = {
   response?: {
@@ -214,7 +215,7 @@ const GasStationDispatcherPage: React.FC = () => {
       </div>
 
       {errorMsg && (
-        <div className="error-banner flex items-start gap-3">
+        <div key={errorMsg} ref={revealOnMount} role="alert" className="error-banner flex items-start gap-3">
           <AlertTriangle
             className="text-danger flex-shrink-0 mt-0.5"
             size={18}

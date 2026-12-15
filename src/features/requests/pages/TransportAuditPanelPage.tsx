@@ -17,6 +17,7 @@ import {
   approveLiquidation,
   type DriverCompensation,
 } from '../api/postTrip';
+import { revealOnMount } from '@/lib/reveal';
 
 const TransportAuditPanelPage: React.FC = () => {
   const [liquidations, setLiquidations] = useState<DriverCompensation[]>([]);
@@ -132,7 +133,7 @@ const TransportAuditPanelPage: React.FC = () => {
       )}
 
       {errorMsg && (
-        <div className="error-banner mb-6 flex items-start gap-3">
+        <div key={errorMsg} ref={revealOnMount} role="alert" className="error-banner mb-6 flex items-start gap-3">
           <AlertTriangle
             className="text-danger flex-shrink-0 mt-0.5"
             size={18}

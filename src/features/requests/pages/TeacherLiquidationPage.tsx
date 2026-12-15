@@ -10,15 +10,20 @@ import {
   Calendar,
   Clock,
   RefreshCw,
+  CheckCircle,
 } from 'lucide-react';
+import Input from '@/components/Input';
+import Button from '@/components/Button';
 import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
 import { useAuth } from '@/context/AuthContext';
 import {
   fetchTeacherPendingLiquidations,
   calculateCompensation,
+  submitLiquidation,
   type RouteSheetSummary,
   type CompensationCalculation,
 } from '../api/postTrip';
+import { revealOnMount } from '@/lib/reveal';
 
 const TeacherLiquidationPage: React.FC = () => {
   const { roleIds } = useAuth();
@@ -33,6 +38,27 @@ const TeacherLiquidationPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [calculating, setCalculating] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmitLiquidation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSheet) return;
+    setSubmitting(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const result = await submitLiquidation(selectedSheet.id, { comprobante_pago_url: receipt.trim() });
+      setSuccessMsg(result.message || 'Liquidación registrada.');
+      setReceipt('');
+    } catch (err: unknown) {
+      const er = err as { response?: { data?: { message?: string } } };
+      setErrorMsg(er.response?.data?.message || 'No se pudo registrar la liquidación.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const loadSheets = async () => {
     try {
@@ -79,6 +105,7 @@ const TeacherLiquidationPage: React.FC = () => {
     setSelectedSheet(sheet);
     setCalc(null);
     setErrorMsg(null);
+    setSuccessMsg(null);
 
     if (!canCalculate) {
       // Para docentes se visualiza el expediente de la comisión sin ejecutar el cálculo analítico exclusivo de Secretaría
@@ -128,8 +155,15 @@ const TeacherLiquidationPage: React.FC = () => {
         </button>
       </div>
 
+      {successMsg && (
+        <div key={successMsg} ref={revealOnMount} role="status" className="success-banner mb-6 flex items-start gap-3">
+          <CheckCircle className="text-success flex-shrink-0 mt-0.5" size={18} />
+          <p className="text-success-text text-sm font-medium">{successMsg}</p>
+        </div>
+      )}
+
       {errorMsg && (
-        <div className="error-banner mb-6 flex items-start gap-3">
+        <div key={errorMsg} ref={revealOnMount} role="alert" className="error-banner mb-6 flex items-start gap-3">
           <AlertTriangle
             className="text-danger flex-shrink-0 mt-0.5"
             size={18}
@@ -425,6 +459,21 @@ const TeacherLiquidationPage: React.FC = () => {
                       </div>
                     </div>
                   ) : null}
+
+                  {calc && canCalculate && (
+                    <form onSubmit={handleSubmitLiquidation} className="flex flex-col gap-4 mt-6">
+                      <Input
+                        label="Comprobante de pago (referencia o enlace)"
+                        value={receipt}
+                        onChange={(e) => setReceipt(e.target.value)}
+                        maxLength={500}
+                        required
+                      />
+                      <Button type="submit" variant="dark-submit" fullWidth={false} isLoading={submitting}>
+                        Registrar liquidación
+                      </Button>
+                    </form>
+                  )}
                 </div>
 
                 {calc && (

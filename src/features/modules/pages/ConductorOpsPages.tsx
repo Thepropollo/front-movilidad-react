@@ -20,7 +20,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { geocodePlace, getCurrentPosition, isLikelyEcuadorCoordinate } from '@/lib/geo';
-import { formatDateTimeReadable } from '@/lib/datetime';
+import { formatDateTimeReadable, formatTripMoment } from '@/lib/datetime';
 import RouteMapView, { type MapMarker } from '@/components/RouteMapView';
 import {
   MOBILIZATION_TYPE_LABEL,
@@ -1125,7 +1125,7 @@ export function DocumentsHistoryPage() {
                   <td>{r.destination}</td>
                   <td>{labelOf(MOBILIZATION_TYPE_LABEL, r.mobilization_type)}</td>
                   <td>{labelOf(REQUEST_STATUS_LABEL, r.status)}</td>
-                  <td>{formatDateTimeReadable(r.departure_date)}</td>
+                  <td>{formatTripMoment(r.departure_date, r.departure_time)}</td>
                 </tr>
               ))}
             </tbody>
@@ -1167,6 +1167,8 @@ type TrackingDetail = {
   destination_latitude?: number | string | null;
   destination_longitude?: number | string | null;
   departure_date?: string | null;
+  departure_time?: string | null;
+  return_time?: string | null;
   return_date?: string | null;
   vehicle?: { plate: string; brand: string; model: string } | null;
   driver?: { first_name: string; last_name: string } | null;
@@ -1391,7 +1393,7 @@ export function TripDetailPage() {
                     <div>
                       <CalendarDays size={16} aria-hidden />
                       <span>Fechas</span>
-                      <strong>{formatDateTimeReadable(detail.departure_date)} – {formatDateTimeReadable(detail.return_date)}</strong>
+                      <strong>{formatTripMoment(detail.departure_date, detail.departure_time)} – {formatTripMoment(detail.return_date, detail.return_time)}</strong>
                     </div>
                     <div>
                       <UserRound size={16} aria-hidden />

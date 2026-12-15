@@ -31,6 +31,7 @@ const empty = {
   first_name: '',
   last_name: '',
   email: '',
+  password: '',
   contract_type: 'contrato',
   license_type: 'E',
   current_points: 30,
@@ -80,6 +81,7 @@ export default function FleetDriversPage() {
     setMsg(null);
     setError(null);
     setForm({
+      ...empty,
       national_id: d.national_id ?? '',
       first_name: d.first_name ?? '',
       last_name: d.last_name ?? '',
@@ -117,6 +119,7 @@ export default function FleetDriversPage() {
           first_name: form.first_name,
           last_name: form.last_name,
           email: form.email,
+          password: form.password,
           contract_type: form.contract_type,
           license_type: form.license_type,
           current_points: form.current_points,
@@ -283,6 +286,19 @@ export default function FleetDriversPage() {
             disabled={!!editingId}
             required={!editingId}
           />
+          {!editingId && (
+            <Input
+              id="driver-password"
+              label="Contraseña inicial"
+              type="password"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              required
+              minLength={12}
+              autoComplete="new-password"
+              placeholder="Mín. 12 caracteres, con letras y números"
+            />
+          )}
           <div className="form-group">
             <label className="form-label" htmlFor="driver-contract">
               Tipo de contrato

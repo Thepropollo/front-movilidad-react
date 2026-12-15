@@ -18,6 +18,7 @@ import {
   type FuelOrder,
   type ServiceStation,
 } from '../api/fuel';
+import { revealOnMount } from '@/lib/reveal';
 
 interface PendingSheetRecord {
   id: number;
@@ -165,7 +166,7 @@ const DriverFuelTicketsPage: React.FC = () => {
       )}
 
       {errorMsg && (
-        <div className="error-banner mb-6 flex items-start gap-3">
+        <div key={errorMsg} ref={revealOnMount} role="alert" className="error-banner mb-6 flex items-start gap-3">
           <AlertTriangle
             className="text-danger flex-shrink-0 mt-0.5"
             size={18}

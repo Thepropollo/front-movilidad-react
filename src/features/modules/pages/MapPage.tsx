@@ -88,7 +88,7 @@ export default function MapPage() {
 
       const next: MapMarker[] = [];
       if (data.origin) {
-        const g = await geocodePlace(data.origin);
+        const g = await geocodePlace(data.origin).catch(() => null); // geocoder down: skip the pin, not the trip
         if (g)
           next.push({ ...g, kind: 'origin', label: `Origen: ${data.origin}` });
       }
@@ -108,7 +108,7 @@ export default function MapPage() {
         }
       });
       if (data.destination) {
-        const g = await geocodePlace(data.destination);
+        const g = await geocodePlace(data.destination).catch(() => null); // geocoder down: skip the pin, not the trip
         if (g)
           next.push({
             ...g,

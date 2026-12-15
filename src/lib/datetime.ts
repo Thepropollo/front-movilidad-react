@@ -35,6 +35,12 @@ export function formatDateTimeReadable(value?: string | null): string {
   return DATE_TIME_FORMATTER.format(date).replace(',', ' ·');
 }
 
+/** A trip's stored calendar date plus its separate HH:MM:SS time column, when set. */
+export function formatTripMoment(date?: string | null, time?: string | null): string {
+  const day = formatDateReadable(date);
+  return time && day !== '—' ? `${day} · ${time.slice(0, 5)}` : day;
+}
+
 export function formatDateReadable(value?: string | null): string {
   const date = parseDate(value);
   if (!date) return '—';

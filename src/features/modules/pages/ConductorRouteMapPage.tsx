@@ -79,7 +79,7 @@ const formatEta = (seconds: number) =>
 async function buildMarkers(data: TripDetail): Promise<MapMarker[]> {
   const next: MapMarker[] = [];
   if (data.origin) {
-    const g = await geocodePlace(data.origin);
+    const g = await geocodePlace(data.origin).catch(() => null); // geocoder down: skip the pin, not the trip
     if (g) next.push({ ...g, kind: 'origin', label: `Origen: ${data.origin}` });
   }
   (data.stops || [])
@@ -114,7 +114,7 @@ async function buildMarkers(data: TripDetail): Promise<MapMarker[]> {
         label: `Destino: ${data.destination_address || data.destination}`,
       });
     } else {
-      const g = await geocodePlace(data.destination);
+      const g = await geocodePlace(data.destination).catch(() => null); // geocoder down: skip the pin, not the trip
       if (g)
         next.push({ ...g, kind: 'destination', label: `Destino: ${data.destination}` });
     }
