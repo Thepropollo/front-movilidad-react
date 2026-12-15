@@ -4,6 +4,8 @@ import Button from '@/components/Button';
 import type { AdminRoleRecord, AdminUserRecord } from '../api';
 import { adminApi } from '../api';
 import { adminErrorMessage } from '../errors';
+import { ROLE_ALIASES } from '@/config/roles';
+import RoleCheckboxList from './RoleCheckboxList';
 
 interface UserRolesModalProps {
   user: AdminUserRecord;
@@ -21,7 +23,9 @@ export default function UserRolesModal({
   onClose,
   onSaved,
 }: UserRolesModalProps) {
-  const [selected, setSelected] = useState<string[]>(() => user.roles.map((r) => r.name));
+  const [selected, setSelected] = useState<string[]>(() => [
+    ...new Set(user.roles.map((r) => ROLE_ALIASES[r.name] ?? r.name)),
+  ]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,25 +71,15 @@ export default function UserRolesModal({
           {error}
         </div>
       )}
-      <fieldset className="form-group">
-        <legend className="form-label">Roles asignados</legend>
-        {roles.map((role) => {
-          const isAdminRole = role.name === 'administrador';
-          const disabled = isAdminRole && lockAdminRole;
-          return (
-            <label key={role.name} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={selected.includes(role.name)}
-                disabled={disabled}
-                onChange={() => toggle(role.name)}
-              />
-              {role.label}
-              {disabled && <span className="text-sm">(no puede quitarse a su propia cuenta)</span>}
-            </label>
-          );
-        })}
-      </fieldset>
+      <RoleCheckboxList
+        legend="Roles asignados"
+        roles={roles}
+        selected={selected}
+        onToggle={toggle}
+        lockedNote={(name) =>
+          name === 'administrador' && lockAdminRole ? 'no puede quitarse a su propia cuenta' : null
+        }
+      />
     </Modal>
   );
 }

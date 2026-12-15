@@ -2,19 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Button from '@/components/Button';
 import Pagination from '@/components/Pagination';
 import { HeroMetricCard } from '@/components/Cards';
+import { METHOD_PILL, statusPill } from '../auditPills';
 import { formatDateTimeReadable } from '@/lib/datetime';
 import { auditApi, EMPTY_AUDIT_FILTERS, type AuditFilters, type AuditRequestPage } from '../api';
 import { adminErrorMessage } from '../errors';
 import AuditRequestDetailModal from '../components/AuditRequestDetailModal';
 
-const METHOD_PILL: Record<string, string> = {
-  POST: 'is-info',
-  PUT: 'is-warn',
-  PATCH: 'is-warn',
-  DELETE: 'is-danger',
-};
-
-const statusPill = (code: number) => (code >= 500 ? 'is-danger' : code >= 400 ? 'is-warn' : 'is-active');
 
 export default function AuditRequestsPage() {
   const [draft, setDraft] = useState<AuditFilters>(EMPTY_AUDIT_FILTERS);

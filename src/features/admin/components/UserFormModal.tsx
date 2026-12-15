@@ -5,6 +5,7 @@ import Button from '@/components/Button';
 import type { AdminRoleRecord } from '../api';
 import { adminApi } from '../api';
 import { adminErrorMessage } from '../errors';
+import RoleCheckboxList from './RoleCheckboxList';
 
 interface UserFormModalProps {
   isOpen: boolean;
@@ -97,19 +98,7 @@ export default function UserFormModal({ isOpen, roles, onClose, onSaved }: UserF
           onChange={(e) => setForm({ ...form, password: e.target.value })}
           required
         />
-        <fieldset className="form-group">
-          <legend className="form-label">Roles</legend>
-          {roles.map((role) => (
-            <label key={role.name} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={selected.includes(role.name)}
-                onChange={() => toggleRole(role.name)}
-              />
-              {role.label}
-            </label>
-          ))}
-        </fieldset>
+        <RoleCheckboxList legend="Roles" roles={roles} selected={selected} onToggle={toggleRole} />
       </form>
     </Modal>
   );

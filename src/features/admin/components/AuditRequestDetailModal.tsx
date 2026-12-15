@@ -3,6 +3,7 @@ import Modal from '@/components/Modal';
 import { formatDateTimeReadable } from '@/lib/datetime';
 import { auditApi, type AuditRequestRecord } from '../api';
 import { adminErrorMessage } from '../errors';
+import { METHOD_PILL, statusPill } from '../auditPills';
 
 interface AuditRequestDetailModalProps {
   requestId: number | null;
@@ -42,36 +43,43 @@ function AuditRequestDetail({ requestId }: { requestId: number }) {
   }, [requestId]);
 
   if (loading) return <p role="status">Cargando detalle…</p>;
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return <div className="alert alert-danger" role="alert">{error}</div>;
   if (!detail) return null;
+
+  const fields: [string, React.ReactNode][] = [
+    ['Método', <span className={`sgv-pill-capsule ${METHOD_PILL[detail.method] ?? 'is-info'}`}>{detail.method}</span>],
+    ['Estado', <span className={`sgv-pill-capsule ${statusPill(detail.status_code)}`}>{detail.status_code}</span>],
+    ['Usuario', detail.user_name],
+    ['Correo', detail.user_email ?? '—'],
+    ['Fecha', formatDateTimeReadable(detail.created_at)],
+    ['Duración', detail.duration_ms !== null ? `${detail.duration_ms} ms` : '—'],
+    ['IP', detail.ip_address ?? '—'],
+  ];
 
   return (
     <>
-      <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '6px 16px', margin: 0 }}>
-        <dt>Método</dt>
-        <dd>{detail.method}</dd>
-        <dt>Ruta</dt>
-        <dd>{detail.path}</dd>
-        <dt>Estado</dt>
-        <dd>{detail.status_code}</dd>
-        <dt>Usuario</dt>
-        <dd>{detail.user_name}</dd>
-        <dt>Correo</dt>
-        <dd>{detail.user_email ?? '—'}</dd>
-        <dt>Fecha</dt>
-        <dd>{formatDateTimeReadable(detail.created_at)}</dd>
-        <dt>IP</dt>
-        <dd>{detail.ip_address ?? '—'}</dd>
-        <dt>User agent</dt>
-        <dd>{detail.user_agent ?? '—'}</dd>
-        <dt>Duración</dt>
-        <dd>{detail.duration_ms !== null ? `${detail.duration_ms} ms` : '—'}</dd>
+      <dl className="trace-meta-grid">
+        {fields.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+        <div style={{ gridColumn: '1 / -1' }}>
+          <dt>Ruta</dt>
+          <dd className="break-all">{detail.path}</dd>
+        </div>
+        <div style={{ gridColumn: '1 / -1' }}>
+          <dt>Navegador (user agent)</dt>
+          <dd className="break-all text-sm" style={{ fontWeight: 400 }}>{detail.user_agent ?? '—'}</dd>
+        </div>
       </dl>
-      <h3>Payload</h3>
+      <h3 className="text-sm font-bold text-slate-900 mt-6 mb-2">Datos enviados</h3>
       <pre
         tabIndex={0}
-        aria-label="Payload de la petición"
-        style={{ maxHeight: 320, overflow: 'auto', padding: 12, borderRadius: 8, fontSize: 12 }}
+        aria-label="Datos enviados en la petición"
+        className="bg-slate-50 border border-slate-200 text-slate-800"
+        style={{ maxHeight: 320, overflow: 'auto', padding: 12, borderRadius: 8, fontSize: 12, margin: 0 }}
       >
         {JSON.stringify(detail.payload, null, 2)}
       </pre>

@@ -4,6 +4,7 @@ import Button from '@/components/Button';
 import Modal from '@/components/Modal';
 import { adminApi, type AdminPermissionRecord, type AdminRoleRecord } from '../api';
 import { adminErrorMessage } from '../errors';
+import { ROLE_ALIASES } from '@/config/roles';
 
 /** Roles canónicos, en el orden en que se muestran como columnas. */
 const CANONICAL_ROLE_NAMES = [
@@ -117,10 +118,9 @@ export default function RolePermissionsMatrix({
     [roles],
   );
 
-  const aliasRoles = useMemo(
-    () =>
-      roles.filter((r) => !(CANONICAL_ROLE_NAMES as readonly string[]).includes(r.name)),
-    [roles],
+  const aliasRoles = roles.filter((r) => r.name in ROLE_ALIASES);
+  const signerRoles = roles.filter(
+    (r) => !(r.name in ROLE_ALIASES) && !(CANONICAL_ROLE_NAMES as readonly string[]).includes(r.name),
   );
 
   const groups = useMemo(() => {
@@ -233,58 +233,63 @@ export default function RolePermissionsMatrix({
   }
 
   return (
-    <section aria-label="Permisos por rol">
-      <p className="module-lead mb-4">
-        Marque los permisos que tiene cada rol. Los cambios se guardan al presionar «Guardar cambios».
-      </p>
-
-      {aliasRoles.length > 0 && (
-        <p className="text-sm mb-4">
-          Alias (no editables, heredan los permisos de su rol base):{' '}
-          {aliasRoles.map((r) => r.label).join(', ')}.
-        </p>
-      )}
-
+    <section aria-label="Permisos por rol" className="flex flex-col gap-4">
       {msg && <div className="alert alert-success" role="status">{msg}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <p className="text-sm m-0" aria-live="polite">
-          <strong>{pendingLabel}</strong>
-        </p>
-        <div className="flex gap-2 flex-wrap">
-          <Button
-            variant="secondary"
-            type="button"
-            fullWidth={false}
-            onClick={discard}
-            disabled={changedRoles.length === 0 || saving}
-          >
-            Descartar
-          </Button>
-          <Button
-            type="button"
-            fullWidth={false}
-            onClick={requestSave}
-            isLoading={saving}
-            disabled={changedRoles.length === 0 || saving}
-          >
-            Guardar cambios
-          </Button>
+      <div className="sgv-dark-table-card p-6">
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-4 pb-2 border-b border-slate-200">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Permisos por rol</h2>
+            <p className="text-xs text-slate-500 mt-0.5" aria-live="polite">
+              {pendingCount === 0
+                ? 'Marque los permisos de cada rol y presione «Guardar cambios».'
+                : pendingLabel}
+            </p>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <Button
+              variant="secondary"
+              type="button"
+              fullWidth={false}
+              onClick={discard}
+              disabled={changedRoles.length === 0 || saving}
+            >
+              Descartar
+            </Button>
+            <Button
+              type="button"
+              fullWidth={false}
+              onClick={requestSave}
+              isLoading={saving}
+              disabled={changedRoles.length === 0 || saving}
+            >
+              Guardar cambios
+            </Button>
+          </div>
         </div>
-      </div>
 
-      {showProtectedNote && (
-        <p className="flex items-center gap-2 text-sm mb-3">
-          <Lock size={14} aria-hidden="true" className="shrink-0" />
-          <span>
-            Las celdas con candado no se pueden modificar: el administrador siempre conserva ese permiso.
-          </span>
-        </p>
-      )}
+        <div className="text-xs text-slate-500 mb-4 flex flex-col gap-1">
+          {showProtectedNote && (
+            <p className="flex items-center gap-2 m-0">
+              <Lock size={12} aria-hidden="true" className="shrink-0" />
+              Las celdas con candado no se pueden modificar: el administrador siempre conserva ese permiso.
+            </p>
+          )}
+          {aliasRoles.length > 0 && (
+            <p className="m-0">
+              Alias antiguos (usan los permisos de su rol base):{' '}
+              {aliasRoles.map((r) => `${r.name} → ${ROLE_SHORT_LABELS[ROLE_ALIASES[r.name]] ?? r.label}`).join(', ')}.
+            </p>
+          )}
+          {signerRoles.length > 0 && (
+            <p className="m-0">
+              Roles de firma, sin permisos en la plataforma: {signerRoles.map((r) => r.label).join(', ')}.
+            </p>
+          )}
+        </div>
 
-      <div className="sgv-dark-table-card">
-        <div className="sgv-dark-table-wrapper perm-matrix-scroll">
+        <div className="sgv-dark-table-wrapper perm-matrix-scroll relative">
           <table className="sgv-dark-table perm-matrix">
             <thead>
               <tr>
