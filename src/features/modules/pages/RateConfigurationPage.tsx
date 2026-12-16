@@ -293,16 +293,22 @@ export default function RateConfigurationPage() {
                     <span>{savingId === rate.id ? '…' : 'Guardar'}</span>
                   </button>
                 </div>
-                {!isSystemRate && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary text-xs mt-2 py-1.5"
-                    onClick={() => void toggleActive(rate)}
-                    disabled={savingId === rate.id}
-                  >
-                    {suspended ? 'Reactivar' : 'Suspender'}
-                    <span className="sr-only"> {meta.label}</span>
-                  </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary text-xs mt-2 py-1.5 disabled:opacity-50"
+                  onClick={() => void toggleActive(rate)}
+                  disabled={isSystemRate || savingId === rate.id}
+                  aria-describedby={isSystemRate ? `rate-locked-${rate.id}` : undefined}
+                >
+                  {suspended ? 'Reactivar' : 'Suspender'}
+                  <span className="sr-only"> {meta.label}</span>
+                </button>
+                {isSystemRate && (
+                  <p id={`rate-locked-${rate.id}`} className="text-xs text-slate-500 mt-1 mb-0">
+                    {meta.group === 'fuel'
+                      ? 'La usa el control de despacho de combustible; no se puede suspender, solo cambiar su valor.'
+                      : 'La usa el cálculo de viáticos; no se puede suspender, solo cambiar su valor.'}
+                  </p>
                 )}
               </article>
             );
