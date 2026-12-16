@@ -442,7 +442,7 @@ export default function InstitutionalDocumentsPage() {
             Aún no hay documentos emitidos o archivados en el repositorio.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="table-scroll">
             <table className="sgv-table">
               <caption className="sr-only">
                 Documentos institucionales emitidos o archivados

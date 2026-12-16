@@ -310,6 +310,7 @@ export default function DisponibilidadPage() {
                   No hay conductores en este estado.
                 </p>
               ) : (
+                <div className="table-scroll">
                 <table className="ops-table">
                   <thead>
                     <tr>
@@ -342,6 +343,7 @@ export default function DisponibilidadPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
 
@@ -362,6 +364,7 @@ export default function DisponibilidadPage() {
                   No hay vehículos en este estado.
                 </p>
               ) : (
+                <div className="table-scroll">
                 <table className="ops-table">
                   <thead>
                     <tr>
@@ -394,6 +397,7 @@ export default function DisponibilidadPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
           </div>

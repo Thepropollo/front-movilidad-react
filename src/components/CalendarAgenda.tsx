@@ -326,7 +326,7 @@ export default function CalendarAgenda({
         </div>
 
         {/* Right: View switcher + New Event button */}
-        <div className="flex items-center gap-2.5 ml-auto">
+        <div className="flex flex-wrap items-center gap-2.5 ml-auto">
           {/* Segmented view switcher */}
           <div className="flex items-center p-1 bg-slate-100/90 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 gap-0.5">
             <button
@@ -766,7 +766,7 @@ export default function CalendarAgenda({
           {/* LIST VIEW */}
           {activeView === 'list' && (
             <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
-              <div className="overflow-x-auto">
+              <div className="table-scroll">
                 <table className="w-full text-left border-collapse text-xs ">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-semibold">

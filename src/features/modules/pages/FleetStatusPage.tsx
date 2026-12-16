@@ -223,7 +223,7 @@ export default function FleetStatusPage() {
                   : 'No hay vehículos que coincidan con los filtros.'}
               </p>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <div className="table-scroll">
                 <table className="ops-table" style={{ minWidth: 820 }}>
                   <thead>
                     <tr>

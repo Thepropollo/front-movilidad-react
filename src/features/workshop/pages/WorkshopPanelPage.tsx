@@ -715,7 +715,7 @@ const WorkshopPanelPage: React.FC = () => {
                   Ningún insumo o repuesto agregado a esta orden.
                 </p>
               ) : (
-                <div className="border border-gray-100 rounded-xl overflow-hidden shadow-xs">
+                <div className="table-scroll border border-gray-100 rounded-xl shadow-xs">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 border-b border-gray-100 text-gray-700 text-left">
                       <tr>

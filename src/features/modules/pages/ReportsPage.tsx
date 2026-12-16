@@ -327,7 +327,7 @@ export default function ReportsPage() {
           {rows.length === 0 ? (
             <p className="ops-muted">No hay registros para el período seleccionado.</p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div className="table-scroll">
               <table className="ops-table">
                 <thead>
                   <tr>
@@ -395,7 +395,7 @@ export default function ReportsPage() {
             {rows.length === 0 ? (
               <p className="ops-muted">No hay registros para el período seleccionado.</p>
             ) : (
-              <div style={{ overflow: 'auto', maxHeight: '60vh' }}>
+              <div className="table-scroll" style={{ overflowY: 'auto', maxHeight: '60vh' }}>
                 <table className="ops-table">
                   <thead>
                     <tr>

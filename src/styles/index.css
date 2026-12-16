@@ -8348,3 +8348,92 @@ form.module-panel textarea:focus {
     background-position: -200% 0;
   }
 }
+
+/* —— Ajustes móviles (auditoría a 360 px) —— */
+
+/* Las tarjetas de una lista no deben ensancharse por su contenido (p. ej. la línea de fases). */
+.ops-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ops-item > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Cada fase tiene ancho para su etiqueta; si no caben todas, la línea se desliza. */
+.phase-line {
+  max-width: 100%;
+}
+
+.phase-line-item,
+.phase-line.is-compact .phase-line-item {
+  min-width: 88px;
+  padding-inline: 4px;
+}
+
+/* Ellipsis real en la miga actual: el texto vive en un span dentro de un inline-flex. */
+.shell-breadcrumb-current > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Tablas anchas: se deslizan en horizontal y un desvanecido en el borde avisa que hay más. */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+@supports (animation-timeline: scroll()) {
+.table-scroll,
+.sgv-dark-table-wrapper {
+  --fade-size: 2rem;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+  animation: reveal-fade-start linear both, hide-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+}
+}
+
+@keyframes reveal-fade-start {
+  to {
+    --fade-start: var(--fade-size);
+  }
+}
+
+@keyframes hide-fade-end {
+  from {
+    --fade-end: var(--fade-size);
+  }
+}
+
+@media (max-width: 640px) {
+  /* El panel exterior de página no repite borde y relleno alrededor de sus tarjetas. */
+  .glass-panel.wide-container {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .sgv-dark-form-title,
+  .sgv-mono-form-title {
+    font-size: 1.25rem;
+  }
+}

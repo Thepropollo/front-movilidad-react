@@ -432,7 +432,7 @@ const RectorPanel: React.FC = () => {
               </span>
             </div>
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="table-scroll">
                 <table className="w-full text-left text-sm text-gray-500">
                   <thead className="text-xs uppercase bg-slate-50 text-slate-700">
                     <tr>

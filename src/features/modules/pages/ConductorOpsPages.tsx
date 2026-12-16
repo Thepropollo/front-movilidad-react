@@ -824,6 +824,7 @@ export function MechanicHistoryPage() {
             No hay órdenes de trabajo con esos filtros.
           </p>
         ) : (
+          <div className="table-scroll">
           <table className="ops-table">
             <thead>
               <tr>
@@ -857,6 +858,7 @@ export function MechanicHistoryPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </section>
@@ -1146,6 +1148,7 @@ export function DocumentsHistoryPage() {
             No hay solicitudes con esos filtros.
           </p>
         ) : (
+          <div className="table-scroll">
           <table className="ops-table">
             <thead>
               <tr>
@@ -1168,6 +1171,7 @@ export function DocumentsHistoryPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </section>
