@@ -20,6 +20,7 @@ type Rate = {
   rate_label?: string | null;
   rate_group?: 'allowance' | 'fuel' | 'other';
   rate_value: string | number;
+  is_active?: boolean;
 };
 
 const RATE_META: Record<
@@ -157,6 +158,23 @@ export default function RateConfigurationPage() {
     rateByKey.has(key),
   );
 
+  const toggleActive = async (rate: Rate) => {
+    const active = rate.is_active === false;
+    setSavingId(rate.id);
+    setMessage(null);
+    setError(null);
+    try {
+      const { data } = await modulesApi.setRateActive(rate.id, active);
+      setRates((current) => current.map((item) => (item.id === rate.id ? data.rate : item)));
+      setMessage(data.message);
+    } catch (err: unknown) {
+      const response = (err as { response?: { data?: { message?: string } } }).response;
+      setError(response?.data?.message || 'No se pudo cambiar el estado de la tarifa.');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   const save = async (rate: Rate) => {
     const value = Number(drafts[rate.id]);
     if (!Number.isFinite(value) || value <= 0) {
@@ -229,8 +247,10 @@ export default function RateConfigurationPage() {
               icon: Clock3,
             };
             const Icon = meta.icon;
+            const suspended = rate.is_active === false;
+            const isSystemRate = rate.rate_key in RATE_META;
             return (
-              <article className="border border-slate-200 rounded-xl p-4 bg-white hover:border-slate-300 transition-all flex flex-col justify-between" key={rate.id}>
+              <article className={`border border-slate-200 rounded-xl p-4 hover:border-slate-300 transition-all flex flex-col justify-between ${suspended ? 'bg-slate-50' : 'bg-white'}`} key={rate.id}>
                 <div>
                   <div className="flex items-center gap-3 mb-2">
                     <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 shrink-0" aria-hidden>
@@ -238,6 +258,9 @@ export default function RateConfigurationPage() {
                     </div>
                     <div>
                       <h3 className="text-sm font-bold text-slate-900 m-0">{meta.label}</h3>
+                      {suspended && (
+                        <span className="text-xs font-semibold text-slate-600">Suspendida</span>
+                      )}
                     </div>
                   </div>
                   {meta.description && <p className="text-xs text-slate-500 mb-4">{meta.description}</p>}
@@ -270,6 +293,17 @@ export default function RateConfigurationPage() {
                     <span>{savingId === rate.id ? '…' : 'Guardar'}</span>
                   </button>
                 </div>
+                {!isSystemRate && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary text-xs mt-2 py-1.5"
+                    onClick={() => void toggleActive(rate)}
+                    disabled={savingId === rate.id}
+                  >
+                    {suspended ? 'Reactivar' : 'Suspender'}
+                    <span className="sr-only"> {meta.label}</span>
+                  </button>
+                )}
               </article>
             );
           })}
@@ -350,6 +384,11 @@ export default function RateConfigurationPage() {
         }
       >
       <form id="new-rate-form" onSubmit={(event) => void create(event)}>
+        {error && (
+          <p role="alert" className="text-sm text-rose-700 mb-3">
+            {error}
+          </p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
           <div>
             <label className="text-xs font-semibold text-slate-700 block mb-1" htmlFor="new-rate-key">

@@ -176,4 +176,6 @@ export const modulesApi = {
   }) => api.post('/tarifas', data),
   updateRate: (id: number, rate_value: number) =>
     api.put(`/tarifas/${id}`, { rate_value }),
+  setRateActive: (id: number, is_active: boolean) =>
+    api.patch(`/tarifas/${id}/estado`, { is_active }),
 };
