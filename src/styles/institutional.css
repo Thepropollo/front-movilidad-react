@@ -3140,7 +3140,7 @@ table.sg-table td {
 
 @media (max-width: 900px) {
   .sl-page { grid-template-columns: 1fr; background: #fff; }
-  .sl-side { min-height: 250px; }
+  .sl-side { min-height: max(250px, 42dvh); }
   .sl-photo { top: 0; height: 100%; object-position: center 15%; }
   .sl-side::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,40,80,.8) 0%, rgba(13,40,80,0) 40%, rgba(13,40,80,.85) 100%); }
   .sl-brand, .sl-title { background: none; }
@@ -3176,4 +3176,10 @@ table.sg-table td {
 @media (min-width: 901px) {
   .sl-main { position: relative; }
   .sl-foot { position: absolute; left: 0; right: 0; bottom: 24px; margin: 0; }
+}
+/* Móvil: el formulario centrado en el espacio bajo la foto */
+@media (max-width: 900px) {
+  .sl-page { grid-template-rows: auto 1fr; }
+  .sl-main { align-content: center; border-radius: 20px 20px 0 0; }
+  .sl-card { background: transparent; padding-bottom: 32px; }
 }
