@@ -831,6 +831,7 @@ export function MechanicHistoryPage() {
                 <th>OT</th>
                 <th>Vehículo</th>
                 <th>Tipo</th>
+                <th>Trabajo</th>
                 <th>Ingreso</th>
                 <th>Salida</th>
               </tr>
@@ -846,6 +847,14 @@ export function MechanicHistoryPage() {
                     </span>
                   </td>
                   <td>{MAINTENANCE_TYPE_LABEL[r.maintenance_type] ?? r.maintenance_type}</td>
+                  <td>
+                    {r.work_details}
+                    {r.work_performed && (
+                      <span className="ops-muted" style={{ display: 'block' }}>
+                        Realizado: {r.work_performed}
+                      </span>
+                    )}
+                  </td>
                   <td>{formatDateTimeReadable(r.entry_date)}</td>
                   <td>
                     {r.exit_date ? (

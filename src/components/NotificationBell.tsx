@@ -29,6 +29,10 @@ const DETAIL_LABEL: Record<string, string> = {
   proximo_cambio: 'Próximo cambio',
   estacion: 'Estación',
   restante: 'Restante',
+  orden: 'Orden',
+  trabajo: 'Trabajo',
+  mecanico: 'Mecánico',
+  trabajo_realizado: 'Trabajo realizado',
 };
 
 const timeAgo = (iso: string) => {

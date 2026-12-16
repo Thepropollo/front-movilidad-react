@@ -39,6 +39,7 @@ export interface WorkOrder {
   supervisor_id: number;
   maintenance_type: 'preventivo' | 'correctivo' | 'cambio_aceite';
   work_details: string;
+  work_performed?: string | null;
   entry_date: string;
   exit_date: string | null;
   vehicle: {
@@ -93,9 +94,11 @@ export const createWorkOrder = async (data: {
 
 export const closeWorkOrder = async (
   id: number,
-  suppliesUsed: Array<{ id: number; quantity: number }>
+  suppliesUsed: Array<{ id: number; quantity: number }>,
+  workPerformed: string
 ) => {
   const response = await api.patch(`/ordenes-taller/${id}/cerrar`, {
+    trabajo_realizado: workPerformed,
     insumos_utilizados: suppliesUsed,
   });
   return response.data;

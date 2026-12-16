@@ -45,6 +45,7 @@ const WorkshopPanelPage: React.FC = () => {
   // Modals state
   const [isOrderModalOpen, setIsOrderModalOpen] = useState<boolean>(false);
   const [isCloseModalOpen, setIsCloseModalOpen] = useState<boolean>(false);
+  const [workPerformed, setWorkPerformed] = useState('');
 
   // Selected items
   const [selectedIssue, setSelectedIssue] = useState<IssueLog | null>(null);
@@ -140,6 +141,7 @@ const WorkshopPanelPage: React.FC = () => {
 
   const handleOpenCloseModal = (order: WorkOrder) => {
     setSelectedOrder(order);
+    setWorkPerformed('');
     setSelectedSupplies([]);
     setSuppliesSearch('');
     setSearchResults([]);
@@ -205,6 +207,11 @@ const WorkshopPanelPage: React.FC = () => {
   const handleCloseOrder = async () => {
     if (!selectedOrder) return;
 
+    if (workPerformed.trim().length < 10) {
+      setErrorMsg('Describa el trabajo realizado (al menos 10 caracteres) antes de cerrar la orden.');
+      return;
+    }
+
     // Validate quantities are not exceeding stock
     for (const item of selectedSupplies) {
       if (item.quantity > item.supply.current_stock) {
@@ -224,7 +231,7 @@ const WorkshopPanelPage: React.FC = () => {
         quantity: item.quantity,
       }));
 
-      await closeWorkOrder(selectedOrder.id, suppliesPayload);
+      await closeWorkOrder(selectedOrder.id, suppliesPayload, workPerformed.trim());
 
       setSuccessMsg(
         'Unidad reparada con éxito. Vehículo liberado para circulación.'
@@ -647,6 +654,11 @@ const WorkshopPanelPage: React.FC = () => {
       >
         {selectedOrder && (
           <div className="flex flex-col gap-6">
+            {errorMsg && (
+              <p role="alert" className="error-banner text-danger-text text-sm">
+                {errorMsg}
+              </p>
+            )}
             <div className="bg-gray-50 p-4 rounded-xl text-sm border border-gray-150 grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <p className="text-muted text-xs">Unidad</p>
@@ -670,6 +682,28 @@ const WorkshopPanelPage: React.FC = () => {
                   {selectedOrder.maintenance_type.replace('_', ' ')}
                 </p>
               </div>
+            </div>
+
+            <p className="text-sm text-slate-700">
+              <span className="font-semibold">Trabajo solicitado:</span> {selectedOrder.work_details}
+            </p>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="work-performed-textarea">
+                Trabajo realizado
+              </label>
+              <textarea
+                id="work-performed-textarea"
+                rows={3}
+                className="form-input"
+                style={{ height: 'auto' }}
+                value={workPerformed}
+                onChange={(e) => setWorkPerformed(e.target.value)}
+                placeholder="Ej.: Se cambiaron las pastillas delanteras y se probó el frenado."
+                minLength={10}
+                maxLength={2000}
+                required
+              />
             </div>
 
             {/* Supplies selection section */}

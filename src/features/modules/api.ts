@@ -89,6 +89,7 @@ export interface WorkOrderRecord {
   id: number;
   maintenance_type: string;
   work_details: string;
+  work_performed?: string | null;
   entry_date: string;
   exit_date: string | null;
   vehicle?: { plate: string; brand: string; model: string };
