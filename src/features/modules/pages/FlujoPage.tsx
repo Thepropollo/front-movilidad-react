@@ -9,6 +9,8 @@ import ProcessPhaseLine, {
 } from '@/features/shared/ProcessPhaseLine';
 import HeroMetricCard from '@/components/HeroMetricCard';
 import { Compass, Users, Clock, DollarSign } from 'lucide-react';
+import SearchableSelect from '@/components/SearchableSelect';
+import { distinctFilterOptions } from '@/lib/selectFilters';
 
 type TimelineItem = {
   id: number;
@@ -88,6 +90,19 @@ export default function FlujoPage() {
     Array<{ id: number; destination: string; status: string }>
   >([]);
   const [selected, setSelected] = useState<number | ''>('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [destinationFilter, setDestinationFilter] = useState('');
+  const statusOptions = useMemo(
+    () =>
+      distinctFilterOptions(solicitudes, (s) => s.status, (v) =>
+        labelOf(REQUEST_STATUS_LABEL, v)
+      ),
+    [solicitudes]
+  );
+  const destinationOptions = useMemo(
+    () => distinctFilterOptions(solicitudes, (s) => s.destination),
+    [solicitudes]
+  );
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
   const [phases, setPhases] = useState<ProcessPhase[]>([]);
   const [detail, setDetail] = useState<RequestDetail | null>(null);
@@ -96,7 +111,7 @@ export default function FlujoPage() {
   useEffect(() => {
     void modulesApi
       .listSolicitudes()
-      .then((res) => setSolicitudes(res.data))
+      .then((res) => setSolicitudes(res.data.data))
       .catch(() => setError('No se pudieron cargar solicitudes.'));
   }, []);
 
@@ -181,24 +196,25 @@ export default function FlujoPage() {
         <label className="form-label" htmlFor="solicitud">
           Solicitud
         </label>
-        <select
+        <SearchableSelect
           id="solicitud"
-          className="form-select"
           value={activeId}
-          onChange={(e) => {
-            const id = Number(e.target.value);
-            setSelected(id);
+          placeholder="Seleccione…"
+          clearable
+          filters={[
+            { key: 'estado', label: 'Estado', options: statusOptions, value: statusFilter, onChange: setStatusFilter },
+            { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
+          ]}
+          onChange={(next) => {
+            setSelected(next);
             setError(null);
           }}
-        >
-          <option value="">Seleccione…</option>
-          {solicitudes.map((s) => (
-            <option key={s.id} value={s.id}>
-              #{s.id} · {s.destination} ·{' '}
-              {labelOf(REQUEST_STATUS_LABEL, s.status)}
-            </option>
-          ))}
-        </select>
+          options={solicitudes.map((s) => ({
+            value: s.id,
+            label: `#${s.id} · ${s.destination} · ${labelOf(REQUEST_STATUS_LABEL, s.status)}`,
+            filterValues: { estado: s.status, destino: s.destination },
+          }))}
+        />
       </div>
 
       {detail && (

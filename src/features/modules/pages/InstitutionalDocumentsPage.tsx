@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Eye, FileUp, FileText, PenLine, FileCheck, Layers, ShieldCheck, Wrench, FolderArchive } from 'lucide-react';
+import { Download, Eye, FileUp, FileText, PenLine } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { downloadApiFile, fetchApiBlob } from '@/services/download';
@@ -7,6 +7,9 @@ import { modulesApi } from '../api';
 import Modal from '@/components/Modal';
 import ResourceCard from '@/components/ResourceCard';
 import { HeroMetricCard } from '@/components/Cards';
+import SearchableSelect from '@/components/SearchableSelect';
+import { REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { distinctFilterOptions } from '@/lib/selectFilters';
 
 type Catalog = Record<string, { code: string; label: string }>;
 
@@ -32,14 +35,39 @@ type DocRow = {
   created_at?: string;
   author?: { first_name: string; last_name: string };
   request?: { destination?: string };
+  can_download?: boolean;
   signature_slots?: SignatureSlot[];
+};
+
+const DOCUMENT_HELP: Record<string, string> = {
+  orden_movilizacion: 'Autoriza el viaje del conductor y del vehículo.',
+  hoja_ruta: 'Registra el recorrido, kilometraje y paradas del viaje.',
+  acta_entrega: 'Entrega y recepción del vehículo entre patio y chofer.',
+  orden_taller: 'Orden de revisión mecánica del vehículo.',
+  libro_novedades: 'Averías y novedades reportadas en el vehículo.',
+  provision_lubricantes: 'Lubricantes y filtros descontados en una orden de taller.',
+  informe_mensual: 'Resumen mensual de viajes para la Dirección.',
+  control_aceite: 'Vehículos con cambio de aceite vencido o próximo.',
 };
 
 export default function InstitutionalDocumentsPage() {
   const { roleIds } = useAuth();
   const [catalog, setCatalog] = useState<Catalog>({});
   const [docs, setDocs] = useState<DocRow[]>([]);
-  const [solicitudes, setSolicitudes] = useState<Array<{ id: number; destination: string }>>([]);
+  const [solicitudes, setSolicitudes] = useState<Array<{ id: number; destination: string; status?: string }>>([]);
+  const [requestStatusFilter, setRequestStatusFilter] = useState('');
+  const [requestDestinationFilter, setRequestDestinationFilter] = useState('');
+  const requestStatusOptions = useMemo(
+    () =>
+      distinctFilterOptions(solicitudes, (s) => s.status, (v) =>
+        labelOf(REQUEST_STATUS_LABEL, v)
+      ),
+    [solicitudes]
+  );
+  const requestDestinationOptions = useMemo(
+    () => distinctFilterOptions(solicitudes, (s) => s.destination),
+    [solicitudes]
+  );
   const [orders, setOrders] = useState<Array<{ id: number }>>([]);
   const [issues, setIssues] = useState<Array<{ id: number }>>([]);
   const [type, setType] = useState('orden_movilizacion');
@@ -77,11 +105,11 @@ export default function InstitutionalDocumentsPage() {
     const [{ data: cat }, { data: list }, solicitudesRes] = await Promise.all([
       api.get('/documentos/catalogo'),
       api.get('/documentos'),
-      modulesApi.listSolicitudes().catch(() => ({ data: [] })),
+      modulesApi.listSolicitudes().catch(() => ({ data: { data: [] } })),
     ]);
     setCatalog(cat || {});
     setDocs(list || []);
-    setSolicitudes(solicitudesRes.data || []);
+    setSolicitudes(solicitudesRes.data.data || []);
     if (isMechanic || isSecretaria) {
       const { data: ot } = await modulesApi.workOrders().catch(() => ({ data: [] }));
       setOrders(ot || []);
@@ -95,13 +123,13 @@ export default function InstitutionalDocumentsPage() {
     Promise.all([
       api.get('/documentos/catalogo'),
       api.get('/documentos'),
-      modulesApi.listSolicitudes().catch(() => ({ data: [] })),
+      modulesApi.listSolicitudes().catch(() => ({ data: { data: [] } })),
     ])
       .then(async ([{ data: cat }, { data: list }, solicitudesRes]) => {
         if (ignore) return;
         setCatalog(cat || {});
         setDocs(list || []);
-        setSolicitudes(solicitudesRes.data || []);
+        setSolicitudes(solicitudesRes.data.data || []);
         if (isMechanic || isSecretaria) {
           const { data: ot } = await modulesApi.workOrders().catch(() => ({ data: [] }));
           if (ignore) return;
@@ -131,10 +159,11 @@ export default function InstitutionalDocumentsPage() {
   };
 
   const openDocument = async (doc: DocRow, nextMode: 'view' | 'sign') => {
+    if (!doc.can_download) return;
     setError(null);
     setBusy(true);
     try {
-      const blob = await fetchBlob(doc.id);
+      const blob = await fetchApiBlob(`/documentos/${doc.id}/vista-previa`);
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(URL.createObjectURL(blob));
       setActive(doc);
@@ -142,8 +171,18 @@ export default function InstitutionalDocumentsPage() {
       const first = (doc.signature_slots || []).find((s) => s.can_sign);
       setSignSlot(first?.slot || '');
       setSignOk(false);
-    } catch {
-      setError('No se pudo visualizar el PDF.');
+    } catch (err: unknown) {
+      // responseType blob: el mensaje JSON del backend (422) llega como Blob
+      const data = (err as { response?: { data?: unknown } }).response?.data;
+      let apiMessage: string | undefined;
+      if (data instanceof Blob) {
+        try {
+          apiMessage = JSON.parse(await data.text()).message;
+        } catch {
+          apiMessage = undefined;
+        }
+      }
+      setError(apiMessage || 'No se pudo visualizar el documento.');
     } finally {
       setBusy(false);
     }
@@ -272,10 +311,10 @@ export default function InstitutionalDocumentsPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6" aria-labelledby="docs-title">
       <HeroMetricCard
-        badge="Formatos Institucionales"
+        badge="Documentos"
         badgeVariant="indigo"
-        title="Documentación Oficial y Firmas Digitales"
-        description="Gestión, visualización y firma digital de salvoconductos, órdenes de movilización, hojas de ruta y comprobantes institucionales."
+        title="Documentos oficiales y firmas"
+        description="Elija un formato, genérelo con los datos de la solicitud y fírmelo. Los documentos firmados quedan registrados para verificación."
         metricValue={String(docs.length)}
         metricLabel="DOCUMENTOS ARCHIVADOS"
       />
@@ -291,120 +330,82 @@ export default function InstitutionalDocumentsPage() {
         </div>
       )}
 
-      {/* Quick Resource Cards Grid (Image 1 reference) */}
+      {/* Formatos disponibles para su rol: una tarjeta por formato del catálogo */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 my-2">
-        <ResourceCard
-          title="SOPs / Movilización"
-          subtitle="Procedimientos operativos estándar y salvoconductos institucionales"
-          icon={<FileCheck size={18} />}
-          badge="Oficial"
-          onClick={() => setType('orden_movilizacion')}
-        />
-        <ResourceCard
-          title="Contracts / Hojas de Ruta"
-          subtitle="Control de recorrido, kilometraje y confirmación del conductor"
-          icon={<FileText size={18} />}
-          badge="Ruta"
-          onClick={() => setType('hoja_ruta')}
-        />
-        <ResourceCard
-          title="Templates / Actas"
-          subtitle="Formatos de entrega de unidades y descargo de responsabilidades"
-          icon={<Layers size={18} />}
-          badge="Plantilla"
-          onClick={() => setType('acta_entrega')}
-        />
-        <ResourceCard
-          title="Policies / Reglamentos"
-          subtitle="Políticas institucionales de uso de vehículos oficiales ULEAM"
-          icon={<ShieldCheck size={18} />}
-          badge="Norma"
-          onClick={() => setType('libro_novedades')}
-        />
-        <ResourceCard
-          title="Knowledge Base / Taller"
-          subtitle="Órdenes de trabajo preventivo y provisión de lubricantes"
-          icon={<Wrench size={18} />}
-          badge="Taller"
-          onClick={() => setType('orden_taller')}
-        />
-        <ResourceCard
-          title="Archive / Histórico"
-          subtitle="Expedientes de movilización archivados y firmados digitalmente"
-          icon={<FolderArchive size={18} />}
-          badge="Archivo"
-          onClick={() => {
-            const table = document.querySelector('.ops-table');
-            table?.scrollIntoView({ behavior: 'smooth' });
-          }}
-        />
+        {allowedTypes.map((key) => (
+          <ResourceCard
+            key={key}
+            title={catalog[key]?.label || key}
+            subtitle={DOCUMENT_HELP[key] || 'Formato institucional'}
+            icon={<FileText size={18} />}
+            badge={catalog[key]?.code}
+            className={type === key ? 'border-primary bg-slate-50/70 ring-1 ring-primary' : ''}
+            onClick={() => setType(key)}
+          />
+        ))}
       </div>
 
       <div className="module-panel report-filters">
         <label htmlFor="doc-type">
           Formato
-          <select
+          <SearchableSelect
             id="doc-type"
-            className="form-select"
             value={type}
-            onChange={(e) => setType(e.target.value)}
-          >
-            {allowedTypes.map((key) => (
-              <option key={key} value={key}>
-                {catalog[key]?.code} · {catalog[key]?.label}
-              </option>
-            ))}
-          </select>
+            onChange={setType}
+            options={allowedTypes.map((key) => ({
+              value: key,
+              label: `${catalog[key]?.code ?? ''} · ${catalog[key]?.label ?? ''}`,
+            }))}
+          />
         </label>
         <label htmlFor="doc-request">
           Solicitud
-          <select
+          <SearchableSelect
             id="doc-request"
-            className="form-select"
             value={requestId}
-            onChange={(e) => setRequestId(e.target.value ? Number(e.target.value) : '')}
-          >
-            <option value="">—</option>
-            {solicitudes.map((s) => (
-              <option key={s.id} value={s.id}>
-                #{s.id} · {s.destination}
-              </option>
-            ))}
-          </select>
+            placeholder="—"
+            clearable
+            filters={[
+              { key: 'estado', label: 'Estado', options: requestStatusOptions, value: requestStatusFilter, onChange: setRequestStatusFilter },
+              { key: 'destino', label: 'Destino', options: requestDestinationOptions, value: requestDestinationFilter, onChange: setRequestDestinationFilter },
+            ]}
+            onChange={setRequestId}
+            options={solicitudes.map((s) => ({
+              value: s.id,
+              label: `#${s.id} · ${s.destination}`,
+              filterValues: { estado: s.status, destino: s.destination },
+            }))}
+          />
         </label>
         {(isMechanic || isSecretaria) && (
           <>
             <label htmlFor="doc-ot">
               Orden de taller
-              <select
+              <SearchableSelect
                 id="doc-ot"
-                className="form-select"
                 value={workOrderId}
-                onChange={(e) => setWorkOrderId(e.target.value ? Number(e.target.value) : '')}
-              >
-                <option value="">—</option>
-                {orders.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    OT #{o.id}
-                  </option>
-                ))}
-              </select>
+                placeholder="—"
+                clearable
+                onChange={setWorkOrderId}
+                options={orders.map((o) => ({
+                  value: o.id,
+                  label: `OT #${o.id}`,
+                }))}
+              />
             </label>
             <label htmlFor="doc-issue">
               Novedad
-              <select
+              <SearchableSelect
                 id="doc-issue"
-                className="form-select"
                 value={issueLogId}
-                onChange={(e) => setIssueLogId(e.target.value ? Number(e.target.value) : '')}
-              >
-                <option value="">—</option>
-                {issues.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    Nov. #{i.id}
-                  </option>
-                ))}
-              </select>
+                placeholder="—"
+                clearable
+                onChange={setIssueLogId}
+                options={issues.map((i) => ({
+                  value: i.id,
+                  label: `Nov. #${i.id}`,
+                }))}
+              />
             </label>
           </>
         )}
@@ -509,25 +510,30 @@ export default function InstitutionalDocumentsPage() {
                                   : 'Firmas pendientes'}
                               </span>
                             </div>
-                            <span className="text-xs text-slate-500">
+                            <span className="text-xs text-slate-500 break-words">
                               {slots
-                                .filter((s) => s.signed)
-                                .map((s) => `${s.label}${s.valid ? ' ✓' : ''}`)
-                                .join(' · ') || 'Sin firmar'}
+                                .map((s) =>
+                                  s.signed
+                                    ? `${s.label}: ${s.signer ?? 'firmado'}${s.valid ? ' ✓' : ''}`
+                                    : `${s.label}: pendiente`
+                                )
+                                .join(' · ')}
                             </span>
                           </div>
                         )}
                       </td>
                       <td className="text-right">
                         <div className="inline-flex items-center gap-1.5 justify-end">
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
-                            onClick={() => void openDocument(d, 'view')}
-                          >
-                            <Eye size={13} aria-hidden /> Ver
-                          </button>
+                          {d.can_download && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
+                              onClick={() => void openDocument(d, 'view')}
+                            >
+                              <Eye size={13} aria-hidden /> Ver
+                            </button>
+                          )}
                           {canSign && (
                             <button
                               type="button"
@@ -538,18 +544,50 @@ export default function InstitutionalDocumentsPage() {
                               <PenLine size={13} aria-hidden /> Firmar
                             </button>
                           )}
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
-                            onClick={() =>
-                              void downloadById(d.id, d.original_filename).catch(() =>
-                                setError('No se pudo descargar el documento.')
-                              )
-                            }
-                          >
-                            <Download size={13} aria-hidden /> PDF
-                          </button>
+                          {d.can_download && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
+                              onClick={() =>
+                                void downloadById(d.id, d.original_filename).catch(() =>
+                                  setError('No se pudo descargar el documento.')
+                                )
+                              }
+                            >
+                              <Download size={13} aria-hidden /> PDF
+                            </button>
+                          )}
+                          {d.can_download && (d.signature_slots || []).some((s) => s.signed) && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
+                              onClick={() =>
+                                void downloadApiFile(
+                                  `/documentos/${d.id}/constancia-firmas`,
+                                  `constancia-firmas-${d.id}.pdf`
+                                ).catch(() => setError('No se pudo descargar la constancia de firmas.'))
+                              }
+                            >
+                              <Download size={13} aria-hidden /> Constancia de firmas
+                            </button>
+                          )}
+                          {d.can_download && (d.signature_slots || []).some((s) => s.signed) && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
+                              onClick={() =>
+                                void downloadApiFile(
+                                  `/documentos/${d.id}/paquete-firmado`,
+                                  `paquete-firmado-${d.id}.pdf`
+                                ).catch(() => setError('No se pudo descargar el PDF firmado para imprimir.'))
+                              }
+                            >
+                              <Download size={13} aria-hidden /> PDF firmado para imprimir
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -613,20 +651,11 @@ export default function InstitutionalDocumentsPage() {
         <div className="sign-desk">
           <div className="sign-preview">
             {previewUrl ? (
-              <div className="h-full min-h-[420px] flex flex-col items-center justify-center gap-3 p-6 text-center bg-white">
-                <FileText size={36} className="text-primary-brand" aria-hidden />
-                <p className="ops-muted">
-                  Abra el documento en el visor del dispositivo para revisarlo.
-                </p>
-                <a
-                  className="btn btn-primary"
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Abrir documento
-                </a>
-              </div>
+              <iframe
+                src={previewUrl}
+                title="Vista previa del documento"
+                className="w-full h-full min-h-[520px] border-0"
+              />
             ) : (
               <p className="ops-muted">Cargando documento…</p>
             )}
@@ -648,20 +677,15 @@ export default function InstitutionalDocumentsPage() {
               <>
                 <label className="form-label" htmlFor="sign-slot">
                   Firmar como
-                  <select
+                  <SearchableSelect
                     id="sign-slot"
-                    className="form-select"
                     value={signSlot}
-                    onChange={(e) => setSignSlot(e.target.value)}
-                  >
-                    {(active?.signature_slots || [])
+                    placeholder="Seleccione…"
+                    onChange={setSignSlot}
+                    options={(active?.signature_slots || [])
                       .filter((s) => s.can_sign)
-                      .map((s) => (
-                        <option key={s.slot} value={s.slot}>
-                          {s.label}
-                        </option>
-                      ))}
-                  </select>
+                      .map((s) => ({ value: s.slot, label: s.label }))}
+                  />
                 </label>
                 <p className="ops-muted">
                   Al aceptar, el documento queda firmado con un código QR de esta cuenta.

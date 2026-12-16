@@ -1,23 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import {
-  BadgeCheck,
-  Car,
-  ClipboardPen,
-  Eye,
-  EyeOff,
-  Lock,
-  LogIn,
-  Mail,
-  UserRound,
-  Wrench,
-} from 'lucide-react';
+import { Eye, EyeOff, Lock, LogIn, Mail } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 const ENABLE_DEMO = import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
 const ALLOW_REGISTER = import.meta.env.VITE_ALLOW_REGISTER === 'true';
 
 const DEMO_ACCOUNTS = [
+  { role: 'Administrador', email: 'admin@uleam.edu.ec' },
   { role: 'Secretaría', email: 'secretaria@uleam.edu.ec' },
   { role: 'Secretaría 2', email: 'secretaria2@uleam.edu.ec' },
   { role: 'Secretaría 3', email: 'secretaria3@uleam.edu.ec' },
@@ -33,35 +23,15 @@ const DEMO_ACCOUNTS = [
   { role: 'Mecánico', email: 'mecanico@uleam.edu.ec' },
   { role: 'Mecánico 2', email: 'mecanico2@uleam.edu.ec' },
   { role: 'Mecánico 3', email: 'mecanico3@uleam.edu.ec' },
+  { role: 'Electricista', email: 'electricista@uleam.edu.ec' },
+  { role: 'Analista', email: 'analista@uleam.edu.ec' },
+  { role: 'Supervisor', email: 'supervisor@uleam.edu.ec' },
   { role: 'Facultad', email: 'decano@uleam.edu.ec' },
   { role: 'Facultad 2', email: 'facultad2@uleam.edu.ec' },
   { role: 'Facultad 3', email: 'facultad3@uleam.edu.ec' },
   { role: 'Estudiante', email: 'e1314433382@live.uleam.edu.ec' },
   { role: 'Estudiante 2', email: 'estudiante2@uleam.edu.ec' },
   { role: 'Estudiante 3', email: 'estudiante3@uleam.edu.ec' },
-] as const;
-
-const REQUEST_STEPS = [
-  {
-    icon: ClipboardPen,
-    label: 'Solicitar',
-    text: 'Trámite digital, sin oficio en papel.',
-  },
-  {
-    icon: BadgeCheck,
-    label: 'Autorizar',
-    text: 'Internas, externas y salidas próximas.',
-  },
-  {
-    icon: Car,
-    label: 'Asignar',
-    text: 'Vehículo y conductor según disponibilidad.',
-  },
-  {
-    icon: Wrench,
-    label: 'Controlar',
-    text: 'Flota, mantenimiento, combustible y reportes.',
-  },
 ] as const;
 
 export default function Login() {
@@ -71,7 +41,6 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ssoNotice, setSsoNotice] = useState<string | null>(null);
   const [authNotice] = useState(() => {
     try {
       const notice = sessionStorage.getItem('auth_notice');
@@ -86,7 +55,6 @@ export default function Login() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    setSsoNotice(null);
     setIsSubmitting(true);
     try {
       await login(email, password);
@@ -114,7 +82,6 @@ export default function Login() {
     setEmail(demoEmail);
     setPassword('password');
     setError(null);
-    setSsoNotice(null);
   };
 
   return (
@@ -125,7 +92,7 @@ export default function Login() {
       <header className="login-top">
         <div className="login-brandmark">
           <img
-            src="/brand/logo-uleam-horizontal.png"
+            src="/brand/logo-uleam-horizontal-clear.png"
             alt="Universidad Laica Eloy Alfaro de Manabí"
             className="login-brandmark-logo"
           />
@@ -148,20 +115,9 @@ export default function Login() {
             <p className="login-kicker">Universidad Laica Eloy Alfaro de Manabí</p>
             <h1 id="login-story-title">Gestión de logística y movilidad</h1>
             <p className="login-lead">
-              Plataforma digital para planificar, autorizar, asignar y dar
-              seguimiento a la flota vehicular institucional.
+              Registra cada solicitud de vehículo, su autorización y su
+              asignación, y deja la orden y la hoja de ruta en PDF.
             </p>
-            <ul className="login-ops">
-              {REQUEST_STEPS.map((item) => (
-                <li key={item.label}>
-                  <item.icon size={20} aria-hidden />
-                  <div className="login-op-text">
-                    <strong>{item.label}</strong>
-                    <span>{item.text}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
 
@@ -179,11 +135,6 @@ export default function Login() {
           {authNotice && (
             <div className="alert alert-info" role="status">
               {authNotice}
-            </div>
-          )}
-          {ssoNotice && (
-            <div className="alert alert-info" role="status">
-              {ssoNotice}
             </div>
           )}
 
@@ -263,19 +214,6 @@ export default function Login() {
               )}
             </button>
           </form>
-
-          <button
-            type="button"
-            className="btn btn-uleam-sso"
-            onClick={() =>
-              setSsoNotice(
-                'En el entorno institucional el ingreso se realiza con Microsoft Entra ID (cuenta ULEAM). En esta defensa se usa el acceso local con correo universitario.'
-              )
-            }
-          >
-            <UserRound size={18} aria-hidden />
-            Ingresar con cuenta ULEAM
-          </button>
 
           <p className="login-hint">
             Uso exclusivo de la comunidad universitaria. Dirección Administrativa

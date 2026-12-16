@@ -3,17 +3,16 @@ import {
   Compass,
   MapPin,
   Navigation,
-  CalendarDays,
-  Car,
   AlertCircle,
-  Route,
 } from 'lucide-react';
 import RouteMapView, { type MapMarker } from '@/components/RouteMapView';
 import { geocodePlace, isLikelyEcuadorCoordinate } from '@/lib/geo';
 import { TRIP_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { distinctFilterOptions } from '@/lib/selectFilters';
+import { formatDateTimeReadable } from '@/lib/datetime';
 import api from '@/services/api';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
-import { useAuth } from '@/context/AuthContext';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
+import SearchableSelect from '@/components/SearchableSelect';
 
 type TripRow = {
   id: number;
@@ -48,9 +47,15 @@ interface TripDetail {
 }
 
 export default function MapPage() {
-  const { roleIds } = useAuth();
   const [trips, setTrips] = useState<TripRow[]>([]);
   const [selected, setSelected] = useState<number | ''>('');
+  const [destinationFilter, setDestinationFilter] = useState('');
+  // Solo se muestran los viajes que están en ruta (en marcha).
+  const enRutaTrips = useMemo(() => trips.filter((t) => t.trip_status === 'en_ruta'), [trips]);
+  const destinationOptions = useMemo(
+    () => distinctFilterOptions(enRutaTrips, (t) => t.destination),
+    [enRutaTrips]
+  );
   const [markers, setMarkers] = useState<MapMarker[]>([]);
   const [detail, setDetail] = useState<TripDetail | null>(null);
   const [loading, setLoading] = useState(false);
@@ -102,7 +107,7 @@ export default function MapPage() {
             kind: 'stop',
             sequence: s.sequence,
             label: s.arrival_time
-              ? `Parada ${s.sequence}: ${s.location || 'Coordenadas GPS'} (${String(s.arrival_time).slice(0, 5)})`
+              ? `Parada ${s.sequence}: ${s.location || 'Coordenadas GPS'} (${formatDateTimeReadable(s.arrival_time)})`
               : `Parada ${s.sequence}: ${s.location || 'Coordenadas GPS'}`,
           });
         }
@@ -140,22 +145,13 @@ export default function MapPage() {
   return (
     <section className="module-page map-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
-        badge="Cartografía y Georreferenciación"
-        badgeVariant="indigo"
         title="Mapa Operativo de Rutas y Paradas GPS"
         description="Visualización satelital y cartográfica de rutas institucionales. Consulte puntos de origen, destino y paradas con coordenadas georreferenciadas registradas en ruta por los conductores."
         metricValue={String(trips.length)}
         metricLabel="HOJAS DE RUTA REGISTRADAS"
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Rutas"
-          value={trips.length}
-          tone="info"
-          icon={<Route size={18} />}
-          hint="Disponibles para mapeo"
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
           label="Con Georreferencia"
           value={geoCount}
@@ -179,35 +175,6 @@ export default function MapPage() {
         />
       </div>
 
-      {(roleIds.includes('secretaria') || roleIds.includes('conductor')) && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {roleIds.includes('secretaria') && (
-            <>
-              <ResourceCard
-                title="Agenda de Flota"
-                description="Consulte el calendario de salidas y estado de comisiones."
-                icon={<CalendarDays size={20} />}
-                href="/app/secretaria/agenda"
-              />
-              <ResourceCard
-                title="Disponibilidad Vehicular"
-                description="Ver unidades vehiculares y choferes con estatus libre."
-                icon={<Car size={20} />}
-                href="/app/secretaria/disponibilidad"
-              />
-            </>
-          )}
-          {roleIds.includes('conductor') && (
-            <ResourceCard
-              title="Guía de Ruta Conductor"
-              description="Navegación asistida GPS y captura de paradas para choferes."
-              icon={<Compass size={20} />}
-              href="/app/conductor/hoja-ruta"
-            />
-          )}
-        </div>
-      )}
-
       {error && (
         <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center gap-2" role="alert">
           <AlertCircle size={16} className="text-rose-600 shrink-0" />
@@ -220,30 +187,28 @@ export default function MapPage() {
           <label className="form-label" htmlFor="trip">
             Seleccionar Hoja de Ruta
           </label>
-          <select
+          <SearchableSelect
             id="trip"
-            className="form-select"
             value={selected}
             disabled={loadingTrips}
-            onChange={(e) => {
-              const id = Number(e.target.value);
-              setSelected(id);
-              if (id) void loadMap(id);
+            placeholder={loadingTrips ? 'Cargando viajes…' : 'Seleccione una hoja de ruta…'}
+            clearable
+            onChange={(next) => {
+              setSelected(next);
+              if (next) void loadMap(next);
             }}
-          >
-            <option value="">
-              {loadingTrips ? 'Cargando viajes…' : 'Seleccione una hoja de ruta…'}
-            </option>
-            {trips.map((t) => (
-              <option key={t.id} value={t.id}>
-                #{t.id} · {t.origin} → {t.destination} ·{' '}
-                {labelOf(TRIP_STATUS_LABEL, t.trip_status)}
-              </option>
-            ))}
-          </select>
-          {!loadingTrips && trips.length === 0 && (
+            filters={[
+              { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
+            ]}
+            options={enRutaTrips.map((t) => ({
+              value: t.id,
+              label: `#${t.id} · ${t.origin} → ${t.destination} · ${labelOf(TRIP_STATUS_LABEL, t.trip_status)}`,
+              filterValues: { estado: t.trip_status, destino: t.destination },
+            }))}
+          />
+          {!loadingTrips && enRutaTrips.length === 0 && (
             <p className="ops-muted text-xs mt-2" role="status">
-              No hay hojas de ruta disponibles para visualizar.
+              No hay viajes en ruta en este momento.
             </p>
           )}
 

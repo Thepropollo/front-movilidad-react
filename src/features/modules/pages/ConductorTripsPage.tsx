@@ -4,19 +4,16 @@ import {
   Car,
   CheckCircle2,
   Clock,
-  Compass,
-  FileCheck2,
-  Fuel,
   Navigation,
   AlertCircle,
-  Truck,
   User,
   Users,
 } from 'lucide-react';
 import { formatTripMoment } from '@/lib/datetime';
 import { DRIVER_RESPONSE_LABEL, TRIP_STATUS_LABEL, labelOf } from '@/lib/labels';
 import { modulesApi } from '../api';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
+import ShowFinishedToggle from '@/components/ShowFinishedToggle';
 
 type Trip = {
   id: number;
@@ -48,6 +45,11 @@ export default function ConductorTripsPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<number | null>(null);
+  const [showFinished, setShowFinished] = useState(false);
+  // Activo: viaje no finalizado y sin rechazo del conductor (los rechazados se reasignan en otra pantalla).
+  const visibleTrips = showFinished
+    ? trips
+    : trips.filter((t) => t.trip_status !== 'finalizado' && t.driver_response !== 'rechazado');
 
   const load = async () => {
     setLoading(true);
@@ -113,25 +115,16 @@ export default function ConductorTripsPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
-        badge="Panel del Conductor"
-        badgeVariant="indigo"
         title="Mis Asignaciones y Comisiones Institucionales"
         description="Gestione sus asignaciones de viaje emitidas por Secretaría General. Acepte o rechace comisiones oportunamente para habilitar el despacho vehicular e iniciar la navegación en ruta."
         metricValue={String(trips.length)}
         metricLabel="ASIGNACIONES TOTALES"
-        actionLabel="Actualizar Asignaciones"
+        actionLabel="Actualizar"
         onAction={() => void load()}
         actionLoading={loading || processingId !== null}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Asignaciones"
-          value={trips.length}
-          tone="info"
-          icon={<Truck size={18} />}
-          hint="Historial acumulado de viajes"
-        />
         <StatCard
           label="Pendientes de Respuesta"
           value={pendientesCount}
@@ -155,26 +148,6 @@ export default function ConductorTripsPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <ResourceCard
-          title="Guía de Ruta y GPS"
-          description="Navegación paso a paso, captura de paradas intermedias y odómetro."
-          icon={<Compass size={20} />}
-          href="/app/conductor/hoja-ruta"
-        />
-        <ResourceCard
-          title="Mi vehículo"
-          description="Consulte la unidad asignada y sus datos operativos."
-          icon={<FileCheck2 size={20} />}
-          href="/app/conductor/vehiculo"
-        />
-        <ResourceCard
-          title="Vales de Combustible"
-          description="Código alfanumérico del vale para abastecimiento en estaciones aliadas."
-          icon={<Fuel size={20} />}
-          href="/app/conductor/combustible"
-        />
-      </div>
 
       {msg && (
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2" role="status">
@@ -190,6 +163,9 @@ export default function ConductorTripsPage() {
       )}
 
       <div className="module-panel shadow-sm border border-slate-200 rounded-xl p-5">
+        <div className="flex justify-end mb-3">
+          <ShowFinishedToggle checked={showFinished} onChange={setShowFinished} />
+        </div>
         {loading ? (
           <div className="module-state flex flex-col items-center justify-center py-12" role="status">
             <span className="spinner w-8 h-8 mb-3" aria-hidden />
@@ -198,17 +174,23 @@ export default function ConductorTripsPage() {
         ) : error && trips.length === 0 ? (
           <div className="module-state text-center py-12" role="alert">
             <strong className="text-slate-900 block mb-1">No se pudieron cargar las asignaciones</strong>
-            <p className="ops-muted text-xs ">Use «Actualizar Asignaciones» para intentarlo nuevamente.</p>
+            <p className="ops-muted text-xs ">Use «Actualizar» para intentarlo nuevamente.</p>
           </div>
-        ) : trips.length === 0 ? (
+        ) : visibleTrips.length === 0 ? (
           <div className="module-state text-center py-12" role="status">
             <CheckCircle2 size={40} className="text-emerald-500 mx-auto mb-2" />
-            <strong className="text-slate-900 text-base block">No tienes viajes asignados</strong>
-            <p className="ops-muted text-xs mt-1">Las nuevas asignaciones emitidas por Secretaría aparecerán aquí.</p>
+            <strong className="text-slate-900 text-base block">
+              {trips.length === 0 ? 'No tienes viajes asignados' : 'No tienes viajes activos'}
+            </strong>
+            <p className="ops-muted text-xs mt-1">
+              {trips.length === 0
+                ? 'Las nuevas asignaciones emitidas por Secretaría aparecerán aquí.'
+                : 'Use «Mostrar finalizadas» para ver el historial.'}
+            </p>
           </div>
         ) : (
           <ul className="ops-list divide-y divide-slate-100">
-            {trips.map((t) => {
+            {visibleTrips.map((t) => {
               const isPending = t.driver_response === 'pendiente';
               return (
                 <li key={t.id} className="ops-item py-4 flex flex-col lg:flex-row lg:items-start justify-between gap-4">

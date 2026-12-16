@@ -1,0 +1,400 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useBlocker } from 'react-router-dom';
+import Button from '@/components/Button';
+import Modal from '@/components/Modal';
+import { HeroMetricCard } from '@/components/Cards';
+import { useAuth } from '@/context/AuthContext';
+import { adminApi, type AdminRoleRecord, type AdminUserRecord } from '../api';
+import { adminErrorMessage } from '../errors';
+import {
+  EMPTY_USER_FILTERS,
+  filterUsers,
+  hasActiveUserFilters,
+  type UserFilters,
+} from '../userFilters';
+import UserFormModal from '../components/UserFormModal';
+import UserRolesModal from '../components/UserRolesModal';
+import UserFiltersBar from '../components/UserFiltersBar';
+import RolePermissionsMatrix from '../components/RolePermissionsMatrix';
+
+type AdminView = 'users' | 'permissions';
+
+export default function UsersRolesPage() {
+  const { user: currentUser } = useAuth();
+  const [users, setUsers] = useState<AdminUserRecord[]>([]);
+  const [roles, setRoles] = useState<AdminRoleRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [rolesTarget, setRolesTarget] = useState<AdminUserRecord | null>(null);
+  const [blockTarget, setBlockTarget] = useState<AdminUserRecord | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [view, setView] = useState<AdminView>('users');
+  const [permissionsDirty, setPermissionsDirty] = useState(false);
+  const [pendingView, setPendingView] = useState<AdminView | null>(null);
+  // Bloquea la navegación de rutas (menú) mientras haya permisos sin guardar.
+  const navBlocker = useBlocker(permissionsDirty);
+  const navBlocked = navBlocker.state === 'blocked';
+  const [filters, setFilters] = useState<UserFilters>(EMPTY_USER_FILTERS);
+  const [permissionCount, setPermissionCount] = useState(0);
+
+  const filteredUsers = useMemo(() => filterUsers(users, filters), [users, filters]);
+  const filtersActive = hasActiveUserFilters(filters);
+  const activeUserCount = useMemo(() => users.filter((u) => u.is_active).length, [users]);
+
+  const changeView = (next: AdminView) => {
+    if (next === view) return;
+    if (view === 'permissions' && permissionsDirty) {
+      setPendingView(next);
+      return;
+    }
+    setView(next);
+  };
+
+  const closeDiscardConfirm = () => {
+    setPendingView(null);
+    if (navBlocked) navBlocker.reset();
+  };
+
+  const confirmDiscardAndChangeView = () => {
+    if (navBlocked) {
+      setPermissionsDirty(false);
+      navBlocker.proceed();
+      return;
+    }
+    if (pendingView) {
+      setPermissionsDirty(false);
+      setView(pendingView);
+    }
+    setPendingView(null);
+  };
+
+  useEffect(() => {
+    if (!permissionsDirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [permissionsDirty]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [usersRes, rolesRes] = await Promise.all([adminApi.listUsers(), adminApi.listRoles()]);
+      setUsers(usersRes.data ?? []);
+      setRoles(rolesRes.data ?? []);
+    } catch (err) {
+      setLoadError(adminErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let ignore = false;
+    adminApi
+      .listUsers()
+      .then(async (usersRes) => {
+        const rolesRes = await adminApi.listRoles();
+        if (ignore) return;
+        setUsers(usersRes.data ?? []);
+        setRoles(rolesRes.data ?? []);
+      })
+      .catch((err: unknown) => {
+        if (!ignore) setLoadError(adminErrorMessage(err));
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const isSelf = (u: AdminUserRecord) => currentUser?.id === u.id;
+  const hasAdminRole = (u: AdminUserRecord) => u.roles.some((r) => r.name === 'administrador');
+
+  const toggleBlock = async (u: AdminUserRecord) => {
+    setBusyId(u.id);
+    setMsg(null);
+    setError(null);
+    try {
+      const { data } = await adminApi.updateUser(u.id, { is_active: !u.is_active });
+      setMsg(data.message ?? (u.is_active ? 'Usuario bloqueado.' : 'Usuario desbloqueado.'));
+      setBlockTarget(null);
+      await load();
+    } catch (err) {
+      setError(adminErrorMessage(err));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const roleLabel = (name: string) => roles.find((r) => r.name === name)?.label ?? name;
+
+  // Mientras no hay datos, mostrar guion y no un 0 que parezca un resultado.
+  const usersMetric = loadError || (loading && users.length === 0) ? '—' : activeUserCount;
+  const permissionsMetric = permissionCount > 0 ? permissionCount : '—';
+
+  return (
+    <section className="module-page">
+      <HeroMetricCard
+        as="h1"
+        badge="Administración"
+        title="Usuarios y roles"
+        description={
+          view === 'users'
+            ? 'Cree cuentas, asigne roles y controle el acceso a la plataforma.'
+            : 'Defina qué puede hacer cada rol en la plataforma.'
+        }
+        metricValue={view === 'users' ? usersMetric : permissionsMetric}
+        metricLabel={view === 'users' ? 'USUARIOS ACTIVOS' : 'PERMISOS'}
+        actionLabel={view === 'users' ? 'Nuevo usuario' : undefined}
+        onAction={view === 'users' ? () => setIsCreateOpen(true) : undefined}
+      />
+
+      <div className="flex gap-2 flex-wrap" role="group" aria-label="Vistas de administración">
+        <Button
+          variant={view === 'users' ? 'primary' : 'outline'}
+          type="button"
+          fullWidth={false}
+          aria-pressed={view === 'users'}
+          onClick={() => changeView('users')}
+        >
+          Usuarios
+        </Button>
+        <Button
+          variant={view === 'permissions' ? 'primary' : 'outline'}
+          type="button"
+          fullWidth={false}
+          aria-pressed={view === 'permissions'}
+          onClick={() => changeView('permissions')}
+        >
+          Permisos por rol
+        </Button>
+      </div>
+
+      {view === 'permissions' && (
+        <RolePermissionsMatrix
+          onDirtyChange={setPermissionsDirty}
+          onCatalogLoaded={setPermissionCount}
+        />
+      )}
+
+      {view === 'users' && (
+        <>
+      {msg && <div className="alert alert-success" role="status">{msg}</div>}
+      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+
+      {loadError && (
+        <div className="alert alert-danger" role="alert">
+          {loadError}{' '}
+          <Button variant="outline" type="button" onClick={() => void load()} fullWidth={false}>
+            Reintentar
+          </Button>
+        </div>
+      )}
+
+      {!loadError && (
+        <div className="sgv-dark-table-card p-6">
+          <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-200">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900 tracking-tight">Usuarios registrados</h2>
+              <p className="text-xs text-slate-500 mt-0.5" role="status" aria-live="polite">
+                {loading
+                  ? 'Cuentas con acceso a la plataforma'
+                  : `Mostrando ${filteredUsers.length} de ${users.length} ${users.length === 1 ? 'usuario' : 'usuarios'}`}
+              </p>
+            </div>
+          </div>
+          <UserFiltersBar
+            filters={filters}
+            onChange={setFilters}
+            onClear={() => setFilters(EMPTY_USER_FILTERS)}
+            hasActiveFilters={filtersActive}
+          />
+          <div className="sgv-dark-table-wrapper relative">
+            <table className="sgv-dark-table">
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>Roles</th>
+                  <th>Estado</th>
+                  <th className="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="text-center py-8 text-slate-500 text-sm" role="status">
+                      {loading
+                        ? 'Cargando usuarios…'
+                        : users.length === 0
+                        ? 'No hay usuarios registrados.'
+                        : 'No hay usuarios que coincidan con los filtros.'}
+                    </td>
+                  </tr>
+                )}
+                {filteredUsers.map((u, idx) => {
+                  const self = isSelf(u);
+                  const selfNote = self
+                    ? hasAdminRole(u)
+                      ? 'No puede bloquearse ni quitarse el rol de administrador.'
+                      : 'No puede bloquear su propia cuenta.'
+                    : null;
+                  return (
+                    <tr key={u.id}>
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`sgv-avatar-squircle ${
+                              idx % 3 === 0 ? 'is-purple' : idx % 3 === 1 ? 'is-mint' : 'is-amber'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <div>
+                            <span className="font-bold text-slate-900 block">
+                              {u.name}
+                              {self && <span className="font-normal text-slate-500"> (usted)</span>}
+                            </span>
+                            <span className="text-xs text-slate-500 block">{u.email}</span>
+                            {selfNote && <span className="text-xs text-slate-500 block">{selfNote}</span>}
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="flex flex-wrap gap-1">
+                          {u.roles.length > 0
+                            ? u.roles.map((r) => (
+                                <span key={r.name} className="sgv-pill-capsule is-info">
+                                  {roleLabel(r.name)}
+                                </span>
+                              ))
+                            : '—'}
+                        </div>
+                      </td>
+                      <td>
+                        <span className={`sgv-pill-capsule ${u.is_active ? 'is-active' : 'is-danger'}`}>
+                          {u.is_active ? 'Activo' : 'Bloqueado'}
+                        </span>
+                      </td>
+                      <td className="text-right">
+                        <div className="inline-flex gap-2 justify-end">
+                          <button
+                            type="button"
+                            className="btn-dark-cancel text-xs cursor-pointer whitespace-nowrap"
+                            style={{ padding: '6px 12px' }}
+                            disabled={busyId === u.id}
+                            onClick={() => setRolesTarget(u)}
+                          >
+                            Editar roles<span className="sr-only"> de {u.name}</span>
+                          </button>
+                          {!(self && u.is_active) && (
+                            <button
+                              type="button"
+                              className={
+                                u.is_active
+                                  ? 'btn-dark-cancel text-xs cursor-pointer whitespace-nowrap'
+                                  : 'btn-dark-submit text-xs cursor-pointer whitespace-nowrap'
+                              }
+                              style={{ padding: '6px 12px' }}
+                              disabled={busyId === u.id}
+                              onClick={() => (u.is_active ? setBlockTarget(u) : void toggleBlock(u))}
+                            >
+                              {u.is_active ? 'Bloquear' : 'Desbloquear'}
+                              <span className="sr-only"> a {u.name}</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {isCreateOpen && (
+        <UserFormModal
+          isOpen
+          roles={roles}
+          onClose={() => setIsCreateOpen(false)}
+          onSaved={(m) => {
+            setMsg(m);
+            void load();
+          }}
+        />
+      )}
+
+      {rolesTarget && (
+        <UserRolesModal
+          user={rolesTarget}
+          roles={roles}
+          lockAdminRole={isSelf(rolesTarget)}
+          onClose={() => setRolesTarget(null)}
+          onSaved={(m) => {
+            setMsg(m);
+            void load();
+          }}
+        />
+      )}
+
+
+      <Modal
+        isOpen={blockTarget !== null}
+        onClose={() => setBlockTarget(null)}
+        title="Bloquear usuario"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" type="button" fullWidth={false} onClick={() => setBlockTarget(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              type="button"
+              fullWidth={false}
+              isLoading={blockTarget !== null && busyId === blockTarget.id}
+              onClick={() => blockTarget && void toggleBlock(blockTarget)}
+            >
+              Sí, bloquear
+            </Button>
+          </>
+        }
+      >
+        <p>
+          ¿Confirma que desea bloquear a <strong>{blockTarget?.name}</strong>? No podrá iniciar sesión
+          hasta que la cuenta sea desbloqueada.
+        </p>
+      </Modal>
+        </>
+      )}
+
+      <Modal
+        isOpen={pendingView !== null || navBlocked}
+        onClose={closeDiscardConfirm}
+        title="Cambios sin guardar"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" type="button" fullWidth={false} onClick={closeDiscardConfirm}>
+              Seguir editando
+            </Button>
+            <Button variant="danger" type="button" fullWidth={false} onClick={confirmDiscardAndChangeView}>
+              Descartar cambios
+            </Button>
+          </>
+        }
+      >
+        <p>Tiene cambios sin guardar. ¿Desea descartarlos?</p>
+      </Modal>
+    </section>
+  );
+}

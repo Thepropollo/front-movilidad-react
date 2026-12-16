@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Search, User, UserCheck, UserX, ShieldCheck } from 'lucide-react';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
+import Modal from '@/components/Modal';
 import { modulesApi } from '../api';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
 
 interface DriverRecord {
   id: number;
@@ -46,6 +47,7 @@ export default function FleetDriversPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [driverSearch, setDriverSearch] = useState('');
+  const [isFormOpen, setIsFormOpen] = useState(false);
 
   const load = async () => {
     const { data } = await modulesApi.drivers();
@@ -76,8 +78,20 @@ export default function FleetDriversPage() {
     setEditingId(null);
   };
 
+  const closeForm = useCallback(() => {
+    setForm(empty);
+    setEditingId(null);
+    setIsFormOpen(false);
+  }, []);
+
+  const openCreate = () => {
+    reset();
+    setIsFormOpen(true);
+  };
+
   const startEdit = (d: DriverRecord) => {
     setEditingId(d.id);
+    setIsFormOpen(true);
     setMsg(null);
     setError(null);
     setForm({
@@ -128,6 +142,7 @@ export default function FleetDriversPage() {
         setMsg(data.message);
       }
       reset();
+      setIsFormOpen(false);
       await load();
     } catch (err: unknown) {
       const er = err as { response?: { data?: { message?: string } } };
@@ -173,10 +188,10 @@ export default function FleetDriversPage() {
         badgeVariant="indigo"
         title="Directorio de Choferes Institucionales"
         description="Habilitación, control de puntos de licencia y turnos operativos de los conductores autorizados para la flota ULEAM."
-        metricValue={`${drivers.length ? Math.round((availableCount / drivers.length) * 100) : 100}%`}
+        metricValue={drivers.length ? `${Math.round((availableCount / drivers.length) * 100)}%` : '—'}
         metricLabel="DISPONIBILIDAD"
         actionLabel="Nuevo Conductor"
-        onAction={() => reset()}
+        onAction={openCreate}
       />
 
       {/* Modern Statistics Cards */}
@@ -184,7 +199,6 @@ export default function FleetDriversPage() {
         <StatCard
           label="Total Choferes"
           value={drivers.length}
-          hint="Personal registrado"
           icon={<User size={16} />}
           tone="neutral"
         />
@@ -205,49 +219,49 @@ export default function FleetDriversPage() {
         <StatCard
           label="No Disponibles"
           value={drivers.length - availableCount}
-          hint="En descanso o sanción"
+          hint="Sin habilitar"
           icon={<UserX size={16} />}
           tone={drivers.length - availableCount > 0 ? 'warn' : 'neutral'}
         />
       </div>
 
-      {/* Quick Resource Access Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-        <ResourceCard
-          title="Matriz de Disponibilidad"
-          subtitle="Seguimiento de turnos y comisiones en tiempo real"
-          icon={<UserCheck size={18} />}
-          href="/app/secretaria/disponibilidad"
-        />
-        <ResourceCard
-          title="Catálogo de Vehículos"
-          subtitle="Asignar y emparejar unidades vehiculares de flota"
-          icon={<User size={18} />}
-          href="/app/secretaria/flota/vehiculos"
-        />
-        <ResourceCard
-          title="Hojas de Ruta"
-          subtitle="Emitir comisiones y órdenes de movilización"
-          icon={<ShieldCheck size={18} />}
-          href="/app/secretaria/asignar"
-        />
-      </div>
 
       {msg && <div className="alert alert-success">{msg}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
+      <Modal
+        isOpen={isFormOpen}
+        onClose={closeForm}
+        title={editingId ? 'Editar conductor' : 'Registrar nuevo conductor'}
+        size="lg"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              type="button"
+              fullWidth={false}
+              onClick={closeForm}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              form="driver-form"
+              fullWidth={false}
+            >
+              {editingId ? 'Guardar cambios' : 'Registrar conductor'}
+            </Button>
+          </>
+        }
+      >
       <form
-        className="sgv-dark-form-card mb-6"
+        id="driver-form"
         onSubmit={(e) => void submit(e)}
       >
-        <div className="sgv-dark-form-header">
-          <h2 className="sgv-dark-form-title">
-            {editingId ? 'Editar conductor' : 'Registrar nuevo conductor'}
-          </h2>
-          <p className="sgv-dark-form-subtitle">
-            Credenciales institucionales, categoría de licencia y habilitación operativa
-          </p>
-        </div>
+        <p className="sgv-dark-form-subtitle mb-4">
+          Credenciales institucionales, categoría de licencia y habilitación operativa
+        </p>
         <div
           style={{
             display: 'grid',
@@ -370,26 +384,8 @@ export default function FleetDriversPage() {
             </label>
           </div>
         </div>
-        <div className="sgv-dark-divider">
-          {editingId && (
-            <Button
-              variant="dark-cancel"
-              type="button"
-              onClick={reset}
-              fullWidth={false}
-            >
-              Cancelar
-            </Button>
-          )}
-          <Button
-            variant="dark-submit"
-            type="submit"
-            fullWidth={false}
-          >
-            {editingId ? 'Guardar cambios' : 'Registrar conductor'}
-          </Button>
-        </div>
       </form>
+      </Modal>
 
       <div className="sgv-dark-table-card p-6">
         <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-200">

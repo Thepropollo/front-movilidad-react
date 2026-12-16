@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Fuel,
   ClipboardCheck,
@@ -7,9 +7,12 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import Button from '@/components/Button';
+import ShowFinishedToggle from '@/components/ShowFinishedToggle';
+import SearchableSelect from '@/components/SearchableSelect';
 import { useAuth } from '@/context/AuthContext';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
-import { FUEL_TYPE_LABEL, labelOf } from '@/lib/labels';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
+import { FUEL_TYPE_LABEL, TRIP_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { distinctFilterOptions } from '@/lib/selectFilters';
 import api from '@/services/api'; // fallback for direct routes
 import {
   fetchDriverFuelOrders,
@@ -22,6 +25,7 @@ import { revealOnMount } from '@/lib/reveal';
 
 interface PendingSheetRecord {
   id: number;
+  trip_status?: string;
   vehicle: {
     plate: string;
     brand: string;
@@ -37,11 +41,40 @@ const DriverFuelTicketsPage: React.FC = () => {
   const [orders, setOrders] = useState<FuelOrder[]>([]);
   const [stations, setStations] = useState<ServiceStation[]>([]);
   const [routeSheets, setRouteSheets] = useState<PendingSheetRecord[]>([]);
+  const [sheetStatusFilter, setSheetStatusFilter] = useState('');
+  const [sheetDestinationFilter, setSheetDestinationFilter] = useState('');
+  // Solo hojas sin vale de combustible emitido: son las que muestra el selector.
+  const selectableSheets = useMemo(
+    () =>
+      routeSheets.filter(
+        (sheet) => !orders.some((o) => o.route_sheet_id === sheet.id)
+      ),
+    [routeSheets, orders]
+  );
+  const sheetStatusOptions = useMemo(
+    () =>
+      distinctFilterOptions(
+        selectableSheets,
+        (sheet) => sheet.trip_status,
+        (v) => labelOf(TRIP_STATUS_LABEL, v)
+      ),
+    [selectableSheets]
+  );
+  const sheetDestinationOptions = useMemo(
+    () =>
+      distinctFilterOptions(selectableSheets, (sheet) => sheet.request.destination),
+    [selectableSheets]
+  );
 
   // Selection states for issuing a voucher (Jefe de Transporte only)
   const [selectedSheetId, setSelectedSheetId] = useState<string>('');
   const [selectedStationId, setSelectedStationId] = useState<string>('');
   const [issuing, setIssuing] = useState<boolean>(false);
+  const [showFinished, setShowFinished] = useState(false);
+  // Vale activo = emitido y aún no despachado (los despachados quedan en historial).
+  const visibleOrders = showFinished
+    ? orders
+    : orders.filter((o) => o.order_status !== 'despachada');
 
   // UI states
   const [loading, setLoading] = useState<boolean>(true);
@@ -222,29 +255,6 @@ const DriverFuelTicketsPage: React.FC = () => {
         />
       </div>
 
-      {canManageFuel && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-          <ResourceCard
-            title="Convenios de Gasolineras"
-            subtitle="Precios por litro, cupos mensuales y contratos"
-            icon={<Fuel size={18} />}
-            href="/app/secretaria/gasolineras"
-          />
-          <ResourceCard
-            title="Panel de Transporte"
-            subtitle="Hojas de ruta y asignación de vehículos"
-            icon={<ClipboardCheck size={18} />}
-            href="/app/secretaria/solicitudes"
-          />
-          <ResourceCard
-            title="Auditoría de Liquidaciones"
-            subtitle="Bandeja de revisión económica"
-            icon={<CheckCircle2 size={18} />}
-            href="/app/secretaria/economico"
-          />
-        </div>
-      )}
-
       {loading ? (
         <div className="flex flex-col items-center justify-center py-12">
           <div
@@ -278,47 +288,46 @@ const DriverFuelTicketsPage: React.FC = () => {
                     <label className="form-label" htmlFor="route-sheet-select">
                       Hoja de Ruta
                     </label>
-                    <select
+                    <SearchableSelect
                       id="route-sheet-select"
-                      className="form-input"
                       value={selectedSheetId}
-                      onChange={(e) => setSelectedSheetId(e.target.value)}
+                      placeholder="-- Seleccionar Hoja de Ruta --"
                       required
-                    >
-                      <option value="">-- Seleccionar Hoja de Ruta --</option>
-                      {routeSheets
-                        // Only allow route sheets that do not have a fuel order already
-                        .filter(
-                          (sheet) =>
-                            !orders.some((o) => o.route_sheet_id === sheet.id)
-                        )
-                        .map((sheet) => (
-                          <option key={sheet.id} value={sheet.id}>
-                            [{sheet.vehicle.plate}] {sheet.vehicle.brand} -{' '}
-                            {sheet.request.destination}
-                          </option>
-                        ))}
-                    </select>
+                      clearable
+                      onChange={setSelectedSheetId}
+                      filters={[
+                        { key: 'estado', label: 'Estado', options: sheetStatusOptions, value: sheetStatusFilter, onChange: setSheetStatusFilter },
+                        { key: 'destino', label: 'Destino', options: sheetDestinationOptions, value: sheetDestinationFilter, onChange: setSheetDestinationFilter },
+                      ]}
+                      // Only allow route sheets that do not have a fuel order already
+                      options={selectableSheets
+                        .map((sheet) => ({
+                          value: String(sheet.id),
+                          label: `[${sheet.vehicle.plate}] ${sheet.vehicle.brand} - ${sheet.request.destination}`,
+                          filterValues: {
+                            estado: sheet.trip_status,
+                            destino: sheet.request.destination,
+                          },
+                        }))}
+                    />
                   </div>
 
                   <div className="form-group">
                     <label className="form-label" htmlFor="station-select">
                       Estación de Servicio
                     </label>
-                    <select
+                    <SearchableSelect
                       id="station-select"
-                      className="form-input"
                       value={selectedStationId}
-                      onChange={(e) => setSelectedStationId(e.target.value)}
+                      placeholder="-- Seleccionar Estación --"
                       required
-                    >
-                      <option value="">-- Seleccionar Estación --</option>
-                      {stations.map((st) => (
-                        <option key={st.id} value={st.id}>
-                          {st.commercial_name} (RUC: {st.ruc})
-                        </option>
-                      ))}
-                    </select>
+                      clearable
+                      onChange={setSelectedStationId}
+                      options={stations.map((st) => ({
+                        value: String(st.id),
+                        label: `${st.commercial_name} (RUC: ${st.ruc})`,
+                      }))}
+                    />
                   </div>
 
                   <Button
@@ -342,21 +351,25 @@ const DriverFuelTicketsPage: React.FC = () => {
               <ClipboardCheck size={18} className="text-primary-brand" />
               Tus Vales Digitales Activos / Historial
             </h2>
+            <div className="flex justify-end mb-4">
+              <ShowFinishedToggle checked={showFinished} onChange={setShowFinished} />
+            </div>
 
-            {orders.length === 0 ? (
+            {visibleOrders.length === 0 ? (
               <div className="border-2 border-dashed border-gray-200 rounded-2xl p-12 text-center bg-gray-50/50">
                 <Fuel className="text-gray-300 mb-4 mx-auto" size={48} />
                 <p className="font-semibold text-gray-500">
-                  Sin vales emitidos
+                  {orders.length === 0 ? 'Sin vales emitidos' : 'Sin vales activos'}
                 </p>
                 <p className="text-muted text-sm max-w-sm mt-1 mx-auto">
-                  No hay vales de combustible registrados para comisiones
-                  operativas en este momento.
+                  {orders.length === 0
+                    ? 'No hay vales de combustible registrados para comisiones operativas en este momento.'
+                    : 'Use «Mostrar finalizadas» para ver los vales despachados.'}
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {orders.map((order) => {
+                {visibleOrders.map((order) => {
                   const isConsumed = order.order_status === 'despachada';
 
                   return (

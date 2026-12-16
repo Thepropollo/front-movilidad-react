@@ -22,6 +22,12 @@ const Modal: React.FC<ModalProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  // Pages pass a fresh onClose each render; keep it out of the effect so typing
+  // in the modal does not re-run it and yank focus back to the first control.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -40,7 +46,7 @@ const Modal: React.FC<ModalProps> = ({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (dialogRef.current) trapTabKey(dialogRef.current, event);
@@ -53,7 +59,7 @@ const Modal: React.FC<ModalProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
       lastFocus.current?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

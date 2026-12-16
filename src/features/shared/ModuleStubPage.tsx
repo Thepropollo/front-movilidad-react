@@ -1,7 +1,7 @@
 import { NAV_ITEMS } from '../../config/navigation';
 import { useLocation } from 'react-router-dom';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
-import { ShieldCheck, Layers, Cpu, Compass, CalendarDays, FileText } from 'lucide-react';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
+import { ShieldCheck, Layers, Cpu, Compass } from 'lucide-react';
 
 type Props = {
   title?: string;
@@ -60,27 +60,6 @@ export default function ModuleStubPage({ title, description }: Props) {
           tone="neutral"
           icon={<Compass size={18} />}
           hint="Siguiente iteración del sprint"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <ResourceCard
-          title="Panel Principal"
-          description="Retorne al panel de control y resúmenes de su perfil."
-          icon={<Compass size={20} />}
-          href="/app/dashboard"
-        />
-        <ResourceCard
-          title="Agenda de Flota"
-          description="Consulte la programación de viajes y disponibilidad vehicular."
-          icon={<CalendarDays size={20} />}
-          href="/app/secretaria/agenda"
-        />
-        <ResourceCard
-          title="Documentos Normativos"
-          description="Descargue reglamentos, protocolos y manuales de usuario."
-          icon={<FileText size={20} />}
-          href="/app/documentos"
         />
       </div>
 

@@ -13,8 +13,7 @@ import {
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import Modal from '@/components/Modal';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
-import { useAuth } from '@/context/AuthContext';
+import { StatCard } from '@/components/Cards';
 import {
   fetchWorkshopData,
   fetchSupplies,
@@ -26,9 +25,10 @@ import {
   type SupplyItem,
 } from '../api/workshop';
 import { revealOnMount } from '@/lib/reveal';
+import SearchableSelect from '@/components/SearchableSelect';
+import { formatDateReadable } from '@/lib/datetime';
 
 const WorkshopPanelPage: React.FC = () => {
-  const { roleIds } = useAuth();
   const [issues, setIssues] = useState<IssueLog[]>([]);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [mechanics, setMechanics] = useState<
@@ -255,8 +255,7 @@ const WorkshopPanelPage: React.FC = () => {
             Panel de Control del Taller
           </h1>
           <p className="text-muted mt-1">
-            Gestión técnica del libro de novedades, órdenes de reparación e
-            insumos de la flota.
+            Novedades de la flota y órdenes de reparación en curso.
           </p>
         </div>
       </div>
@@ -280,100 +279,6 @@ const WorkshopPanelPage: React.FC = () => {
           <p className="text-danger-text text-sm">{errorMsg}</p>
         </div>
       )}
-
-      {/* Hero Metric Banner Card */}
-      <div className="mb-6">
-        <HeroMetricCard
-          headline="Panel Técnico de Taller y Mantenimiento"
-          author="Gestión de Diagnósticos, Órdenes de Reparación y Repuestos de Flota"
-          tag={{
-            icon: <Wrench size={13} />,
-            label: `${issues.filter((i) => i.status !== 'solventado').length} Novedades Activas Reportadas`,
-          }}
-          metricValue={issues.filter((i) => i.status !== 'solventado').length}
-          metricLabel="Novedades"
-          gradientClass="from-slate-900 via-slate-900 to-slate-800"
-        />
-      </div>
-
-      {/* Modern Statistics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard
-          label="Novedades Abiertas"
-          value={issues.filter((i) => i.status !== 'solventado').length}
-          hint="En espera de revisión"
-          icon={<AlertTriangle size={16} />}
-          tone={issues.filter((i) => i.status !== 'solventado').length > 0 ? 'warn' : 'neutral'}
-        />
-        <StatCard
-          label="Órdenes Activas"
-          value={workOrders.filter((o) => !o.exit_date).length}
-          hint="En proceso técnico"
-          icon={<Wrench size={16} />}
-          tone={workOrders.filter((o) => !o.exit_date).length > 0 ? 'info' : 'neutral'}
-        />
-        <StatCard
-          label="Preventivos"
-          value={workOrders.filter((o) => o.maintenance_type === 'preventivo').length}
-          hint="Mantenimientos"
-          icon={<Settings size={16} />}
-          tone="neutral"
-        />
-        <StatCard
-          label="Órdenes Cerradas"
-          value={workOrders.filter((o) => Boolean(o.exit_date)).length}
-          hint="Unidades solventadas"
-          icon={<CheckCircle2 size={16} />}
-          tone="ok"
-        />
-      </div>
-
-      {/* Quick Resource Access Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-        {roleIds.includes('secretaria') ? (
-          <>
-            <ResourceCard
-              title="Catálogo de Vehículos"
-              subtitle="Historial mecánico y kilometraje actual de la flota"
-              icon={<ShieldAlert size={18} />}
-              href="/app/secretaria/flota/vehiculos"
-            />
-            <ResourceCard
-              title="Disponibilidad de Flota"
-              subtitle="Consulte las unidades disponibles para asignación."
-              icon={<Wrench size={18} />}
-              href="/app/secretaria/disponibilidad"
-            />
-            <ResourceCard
-              title="Estado Documental"
-              subtitle="Verificar SOAT, matrículas y revisiones técnicas"
-              icon={<CheckCircle2 size={18} />}
-              href="/app/secretaria/flota/estado"
-            />
-          </>
-        ) : (
-          <>
-            <ResourceCard
-              title="Insumos y Lubricantes"
-              subtitle="Stock de aceites, fluidos y filtros de repuesto"
-              icon={<Settings size={18} />}
-              href="/app/mecanico/lubricantes"
-            />
-            <ResourceCard
-              title="Historial de mantenimiento"
-              subtitle="Consulte los trabajos mecánicos registrados."
-              icon={<ShieldAlert size={18} />}
-              href="/app/mecanico/historial"
-            />
-            <ResourceCard
-              title="Reportes de taller"
-              subtitle="Consulte las novedades y actividades del taller."
-              icon={<CheckCircle2 size={18} />}
-              href="/app/mecanico/reportes"
-            />
-          </>
-        )}
-      </div>
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-12">
@@ -403,7 +308,7 @@ const WorkshopPanelPage: React.FC = () => {
                   Sin novedades pendientes
                 </p>
                 <p className="text-muted text-xs mt-1">
-                  Todos los vehículos se encuentran en buen estado operativo.
+                  No hay novedades abiertas.
                 </p>
               </div>
             ) : (
@@ -448,7 +353,7 @@ const WorkshopPanelPage: React.FC = () => {
                       <div className="flex items-center gap-1.5">
                         <Calendar size={13} />
                         <span>
-                          {new Date(issue.breakdown_date).toLocaleDateString()}
+                          {formatDateReadable(issue.breakdown_date)}
                         </span>
                       </div>
                     </div>
@@ -543,7 +448,7 @@ const WorkshopPanelPage: React.FC = () => {
                         <Calendar size={13} />
                         <span>
                           Entrada:{' '}
-                          {new Date(order.entry_date).toLocaleDateString()}
+                          {formatDateReadable(order.entry_date)}
                         </span>
                       </div>
                     </div>
@@ -566,6 +471,36 @@ const WorkshopPanelPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Modern Statistics Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <StatCard
+          label="Novedades Abiertas"
+          value={issues.filter((i) => i.status !== 'solventado').length}
+          hint="Pendientes o en revisión"
+          icon={<AlertTriangle size={16} />}
+          tone={issues.filter((i) => i.status !== 'solventado').length > 0 ? 'warn' : 'neutral'}
+        />
+        <StatCard
+          label="Órdenes Activas"
+          value={workOrders.filter((o) => !o.exit_date).length}
+          hint="En proceso técnico"
+          icon={<Wrench size={16} />}
+          tone={workOrders.filter((o) => !o.exit_date).length > 0 ? 'info' : 'neutral'}
+        />
+        <StatCard
+          label="Preventivos"
+          value={workOrders.filter((o) => o.maintenance_type === 'preventivo').length}
+          icon={<Settings size={16} />}
+          tone="neutral"
+        />
+        <StatCard
+          label="Órdenes Cerradas"
+          value={workOrders.filter((o) => Boolean(o.exit_date)).length}
+          icon={<CheckCircle2 size={16} />}
+          tone="ok"
+        />
+      </div>
 
       {/* MODAL 1: Crear Orden de Trabajo */}
       <Modal
@@ -645,20 +580,17 @@ const WorkshopPanelPage: React.FC = () => {
               <label className="form-label" htmlFor="mechanic-select">
                 Mecánico Responsable
               </label>
-              <select
+              <SearchableSelect
                 id="mechanic-select"
-                className="form-input"
                 value={mechanicId}
-                onChange={(e) => setMechanicId(e.target.value)}
+                placeholder="-- Seleccionar Mecánico --"
                 required
-              >
-                <option value="">-- Seleccionar Mecánico --</option>
-                {mechanics.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.first_name} {m.last_name}
-                  </option>
-                ))}
-              </select>
+                onChange={setMechanicId}
+                options={mechanics.map((m) => ({
+                  value: String(m.id),
+                  label: `${m.first_name} ${m.last_name}`,
+                }))}
+              />
             </div>
 
             <div className="form-group">

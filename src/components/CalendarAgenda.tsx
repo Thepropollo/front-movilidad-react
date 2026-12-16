@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   CalendarDays,
 } from 'lucide-react';
+import { formatDateReadable } from '@/lib/datetime';
 
 export type CalendarViewMode = 'month' | 'week' | 'day' | 'list';
 
@@ -795,7 +796,7 @@ export default function CalendarAgenda({
                           className="hover:bg-slate-50/80 transition-colors cursor-pointer"
                         >
                           <td className="py-3 px-4 text-slate-800 whitespace-nowrap font-medium">
-                            {event.date}
+                            {formatDateReadable(event.date)}
                           </td>
                           <td className="py-3 px-4 font-semibold text-slate-900 max-w-xs truncate">
                             {event.title}
@@ -907,11 +908,11 @@ export default function CalendarAgenda({
                 <Calendar size={15} className="text-slate-500 flex-shrink-0" />
                 <div>
                   <span className="text-slate-500">Salida: </span>
-                  <strong className="text-slate-900">{selectedEvent.date}</strong>
+                  <strong className="text-slate-900">{formatDateReadable(selectedEvent.date)}</strong>
                   {selectedEvent.return_date && (
                     <>
                       <span className="text-slate-500 ml-2">Retorno: </span>
-                      <strong className="text-slate-900">{selectedEvent.return_date}</strong>
+                      <strong className="text-slate-900">{formatDateReadable(selectedEvent.return_date)}</strong>
                     </>
                   )}
                 </div>

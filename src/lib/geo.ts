@@ -3,7 +3,16 @@ export type RouteInstruction = {
   instruction: string;
   distanceMeters: number;
   location: LatLng;
+  type?: string;
+  modifier?: string;
 };
+
+/** Distancia en metros entre dos puntos (aproximación plana, válida a escala urbana). */
+export function distanceMeters(a: LatLng, b: LatLng): number {
+  const dLat = (b.lat - a.lat) * 111320;
+  const dLng = (b.lng - a.lng) * 111320 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dLat, dLng);
+}
 
 export type RoutePlan = {
   distanceMeters: number;
@@ -13,6 +22,13 @@ export type RoutePlan = {
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const NOMINATIM_REVERSE = 'https://nominatim.openstreetmap.org/reverse';
+/** Tiempo máximo para servicios externos (Nominatim/OSRM); pasado ese tiempo falla y se puede reintentar. */
+const EXTERNAL_TIMEOUT_MS = 8000;
+
+function fetchExterno(input: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(input, { ...init, signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS) });
+}
+
 const ROUTING_SERVERS = [
   'https://router.project-osrm.org/route/v1/driving',
   'https://routing.openstreetmap.de/routed-car/route/v1/driving',
@@ -40,7 +56,7 @@ export async function geocodePlace(query: string): Promise<LatLng | null> {
   url.searchParams.set('format', 'json');
   url.searchParams.set('limit', '1');
 
-  const res = await fetch(url.toString(), {
+  const res = await fetchExterno(url.toString(), {
     headers: {
       Accept: 'application/json',
       'Accept-Language': 'es',
@@ -70,7 +86,7 @@ export async function reverseGeocode(lat: number, lng: number): Promise<LatLng |
   url.searchParams.set('format', 'json');
   url.searchParams.set('zoom', '18');
 
-  const res = await fetch(url.toString(), {
+  const res = await fetchExterno(url.toString(), {
     headers: {
       Accept: 'application/json',
       'Accept-Language': 'es',
@@ -162,7 +178,7 @@ export async function fetchRoute(points: LatLng[]): Promise<LatLng[] | null> {
 
   for (const server of ROUTING_SERVERS) {
     try {
-      const res = await fetch(
+      const res = await fetchExterno(
         `${server}/${coords}?overview=full&geometries=geojson`
       );
       if (!res.ok) continue;
@@ -243,7 +259,7 @@ export async function fetchRouteDetails(points: LatLng[]): Promise<RoutePlan | n
   const coords = valid.map((p) => `${p.lng},${p.lat}`).join(';');
   for (const server of ROUTING_SERVERS) {
     try {
-      const res = await fetch(`${server}/${coords}?overview=false&steps=true`);
+      const res = await fetchExterno(`${server}/${coords}?overview=false&steps=true`);
       if (!res.ok) continue;
       const data = (await res.json()) as {
         code?: string;
@@ -276,6 +292,8 @@ export async function fetchRouteDetails(points: LatLng[]): Promise<RoutePlan | n
               instruction: maneuverText(step),
               distanceMeters: step.distance || 0,
               location: { lat: coordinates[1], lng: coordinates[0] },
+              type: step.maneuver?.type,
+              modifier: step.maneuver?.modifier,
             },
           ];
         })

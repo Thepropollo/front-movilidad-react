@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Car,
   User,
@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import api from '@/services/api';
 import { MOBILIZATION_TYPE_LABEL, labelOf } from '@/lib/labels';
+import { formatDateReadable } from '@/lib/datetime';
+import { distinctFilterOptions } from '@/lib/selectFilters';
 import { useAlerts } from '@/context/AlertsContext';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
 import ProcessPhaseLine, {
   type ProcessPhase,
 } from '@/features/shared/ProcessPhaseLine';
@@ -26,6 +28,7 @@ interface RequestData {
   origin: string;
   destination: string;
   travel_reason: string;
+  occupant_count: number;
   departure_date: string;
   departure_time?: string | null;
   return_time?: string | null;
@@ -48,6 +51,7 @@ interface VehicleData {
   model: string;
   year: number;
   color: string;
+  seats: number | null;
   current_mileage: number;
   next_oil_change_mileage: number;
   operational_status: string;
@@ -95,18 +99,39 @@ const TransportPanel: React.FC = () => {
     route_sheet?: { id: number; initial_mileage: number };
   } | null>(null);
 
+  // Filtro de destino solo en cliente (la lista no está paginada)
+  const [destinationFilter, setDestinationFilter] = useState('');
+  const destinationOptions = useMemo(
+    () => distinctFilterOptions(requests, (r) => r.destination),
+    [requests]
+  );
+  // Si el destino elegido ya no está en la lista (p. ej. tras asignar), vuelve a "Todos"
+  const activeDestination = destinationOptions.some((o) => o.value === destinationFilter)
+    ? destinationFilter
+    : '';
+  const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId) ?? null;
+  // Sólo bloquea si el vehículo tiene capacidad registrada (seats null = no bloquea)
+  const overCapacity =
+    !!selectedRequest &&
+    !!selectedVehicle &&
+    selectedVehicle.seats !== null &&
+    selectedRequest.occupant_count > selectedVehicle.seats;
+  const visibleRequests = activeDestination
+    ? requests.filter((r) => r.destination === activeDestination)
+    : requests;
+
   const loadAllData = async () => {
     setListLoading(true);
     setApiError(null);
     try {
       const [reqRes, vehRes, driRes] = await Promise.all([
-        api.get('/solicitudes'),
+        api.get('/solicitudes', { params: { per_page: 100 } }),
         api.get('/vehicles'),
         api.get('/drivers'),
       ]);
 
       // Internas autorizadas por Secretaría; externas aprobadas por Vicerrectorado
-      const filterable = reqRes.data.filter(
+      const filterable = reqRes.data.data.filter(
         (r: RequestData) =>
           (r.mobilization_type === 'interna' &&
             ['autorizada_secretaria', 'pendiente'].includes(r.status)) ||
@@ -142,13 +167,13 @@ const TransportPanel: React.FC = () => {
   useEffect(() => {
     let ignore = false;
     Promise.all([
-      api.get('/solicitudes'),
+      api.get('/solicitudes', { params: { per_page: 100 } }),
       api.get('/vehicles'),
       api.get('/drivers'),
     ])
       .then(([reqRes, vehRes, driRes]) => {
         if (!ignore) {
-          const filterable = reqRes.data.filter(
+          const filterable = reqRes.data.data.filter(
             (r: RequestData) =>
               (r.mobilization_type === 'interna' &&
                 ['autorizada_secretaria', 'pendiente'].includes(r.status)) ||
@@ -247,7 +272,7 @@ const TransportPanel: React.FC = () => {
           className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-semibold transition cursor-pointer"
         >
           <RefreshCw className={listLoading ? 'animate-spin' : ''} size={16} />
-          <span>Actualizar Datos</span>
+          <span>Actualizar</span>
         </button>
       </div>
 
@@ -271,9 +296,7 @@ const TransportPanel: React.FC = () => {
         <div key={apiError} ref={revealOnMount} role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 flex items-start gap-3 shadow-sm animate-in fade-in duration-200">
           <AlertTriangle className="shrink-0 text-red-600 mt-0.5" size={22} />
           <div>
-            <p className="font-bold">
-              Error de Validación / Bloqueo en Cascada
-            </p>
+            <p className="font-bold">No se pudo emitir la hoja de ruta</p>
             <p className="text-sm mt-0.5">{apiError}</p>
           </div>
         </div>
@@ -282,27 +305,15 @@ const TransportPanel: React.FC = () => {
       {/* Hero Metric Banner Card */}
       <div className="mb-6">
         <HeroMetricCard
-          headline="Asignación y Logística de Flota"
-          author="Emisión de Hojas de Ruta y Asignación de Recursos Institucionales"
-          tag={{
-            icon: <Milestone size={13} />,
-            label: `${requests.length} Solicitudes Autorizadas en Espera`,
-          }}
+          headline="Solicitudes autorizadas"
           metricValue={requests.length}
-          metricLabel="Por Asignar"
+          metricLabel="Por asignar"
           gradientClass="from-slate-900 via-slate-900 to-slate-800"
         />
       </div>
 
-      {/* Modern Statistics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard
-          label="Por Asignar"
-          value={requests.length}
-          hint="Listas para hoja de ruta"
-          icon={<Milestone size={16} />}
-          tone={requests.length > 0 ? 'info' : 'neutral'}
-        />
+      {/* Statistics Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
         <StatCard
           label="Vehículos Listos"
           value={vehicles.filter((v) => v.is_selectable).length}
@@ -320,41 +331,38 @@ const TransportPanel: React.FC = () => {
         <StatCard
           label="Bloqueados / Taller"
           value={vehicles.filter((v) => !v.is_selectable).length}
-          hint="No disponibles"
           icon={<ShieldAlert size={16} />}
           tone={vehicles.filter((v) => !v.is_selectable).length > 0 ? 'warn' : 'neutral'}
         />
       </div>
 
-      {/* Quick Resource Access Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-        <ResourceCard
-          title="Disponibilidad de Flota"
-          subtitle="Monitoreo en tiempo real de choferes y móviles"
-          icon={<Car size={18} />}
-          href="/app/secretaria/disponibilidad"
-        />
-        <ResourceCard
-          title="Vales de Combustible"
-          subtitle="Emisión y control de cupones de abastecimiento"
-          icon={<FileText size={18} />}
-          href="/app/secretaria/combustible/despacho"
-        />
-        <ResourceCard
-          title="Agenda de Movilizaciones"
-          subtitle="Calendario de salidas programadas y retornos"
-          icon={<Milestone size={18} />}
-          href="/app/secretaria/agenda"
-        />
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Side: Requests List */}
         <div className="lg:col-span-1 bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-col min-h-[580px]">
           <h2 className="text-lg font-bold text-primary mb-4 pb-2 border-b border-slate-100 flex items-center justify-between">
             <span>Solicitudes por Asignar</span>
-            <span className="sgv-badge is-neutral">{requests.length}</span>
           </h2>
+
+          {requests.length > 0 && (
+            <div className="filters-row">
+              <label className="form-label w-full">
+                Destino
+                <select
+                  className="form-select w-full"
+                  value={activeDestination}
+                  onChange={(e) => setDestinationFilter(e.target.value)}
+                >
+                  <option value="">Todos</option>
+                  {destinationOptions.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
 
           {listLoading && requests.length === 0 ? (
             <div className="flex-1 flex flex-col justify-center items-center">
@@ -376,9 +384,19 @@ const TransportPanel: React.FC = () => {
                 Todas las comisiones tienen sus recursos asignados.
               </p>
             </div>
+          ) : visibleRequests.length === 0 ? (
+            <div className="flex-1 flex flex-col justify-center items-center text-center p-4">
+              <FileText className="text-gray-300 mb-2" size={40} />
+              <p className="text-gray-500 font-bold">
+                Sin solicitudes para ese destino
+              </p>
+              <p className="text-xs text-gray-400 mt-1">
+                Seleccione «Todos» para ver la lista completa.
+              </p>
+            </div>
           ) : (
             <div className="flex-1 overflow-y-auto space-y-3.5 pr-1">
-              {requests.map((req) => (
+              {visibleRequests.map((req) => (
                 <div
                   key={req.id}
                   onClick={() => {
@@ -477,6 +495,26 @@ const TransportPanel: React.FC = () => {
                     {selectedRequest.estimated_days} días)
                   </span>
                 </div>
+                <div className="md:col-span-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-3">
+                  <span className="font-semibold text-gray-700">
+                    Personas: {selectedRequest.occupant_count}
+                  </span>
+                  <span className="text-gray-400">·</span>
+                  <span className="font-semibold text-gray-700">
+                    Capacidad del vehículo:{' '}
+                    {!selectedVehicle
+                      ? 'seleccione vehículo'
+                      : selectedVehicle.seats === null
+                        ? 'no registrada'
+                        : selectedVehicle.seats}
+                  </span>
+                </div>
+                {overCapacity && (
+                  <div role="alert" className="md:col-span-3 p-3 rounded-lg border border-red-200 bg-red-50 text-red-800 font-semibold">
+                    El vehículo tiene {selectedVehicle?.seats} asientos y la solicitud requiere{' '}
+                    {selectedRequest.occupant_count} personas. Seleccione otro vehículo.
+                  </div>
+                )}
                 <div>
                   <span className="text-xs text-gray-400 block font-bold uppercase">
                     Pre-Cálculo Autorizado
@@ -557,6 +595,11 @@ const TransportPanel: React.FC = () => {
                           </div>
 
                           <div className="text-xs text-gray-500 mt-2 flex justify-between">
+                            <span>
+                              {veh.seats === null
+                                ? 'Capacidad no registrada'
+                                : `${veh.seats} asientos`}
+                            </span>
                             <span>Kilometraje: {veh.current_mileage} km</span>
                             <span>
                               Próx Cambio: {veh.next_oil_change_mileage} km
@@ -638,7 +681,7 @@ const TransportPanel: React.FC = () => {
                               </strong>
                             </span>
                             <span>Tipo: {dri.license_type}</span>
-                            <span>Exp: {dri.expiration_date}</span>
+                            <span>Exp: {formatDateReadable(dri.expiration_date)}</span>
                           </div>
 
                           {!dri.is_selectable && (
@@ -668,7 +711,7 @@ const TransportPanel: React.FC = () => {
                 </button>
                 <button
                   onClick={handleIssueRouteSheet}
-                  disabled={loading || !selectedVehicleId || !selectedDriverId}
+                  disabled={loading || !selectedVehicleId || !selectedDriverId || overCapacity}
                   className="px-6 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-bold shadow-md transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
                 >
                   {loading ? (

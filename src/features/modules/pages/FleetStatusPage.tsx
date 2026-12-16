@@ -4,6 +4,7 @@ import Input from '@/components/Input';
 import HeroMetricCard from '@/components/HeroMetricCard';
 import { Car, ShieldCheck, AlertTriangle, XCircle } from 'lucide-react';
 import { modulesApi } from '../api';
+import { formatDateReadable } from '@/lib/datetime';
 import {
   DOCUMENT_STATUS_META,
   VEHICLE_DOCUMENT_TYPES,
@@ -59,7 +60,7 @@ function DocumentStatus({
       </span>
       {document?.expiration_date && (
         <small style={{ display: 'block', marginTop: 4, color: 'var(--text-muted)' }}>
-          Vence: {document.expiration_date}
+          Vence: {formatDateReadable(document.expiration_date)}
         </small>
       )}
     </div>
@@ -106,7 +107,7 @@ export default function FleetStatusPage() {
         badgeVariant="indigo"
         title="Estado Documental y Revisiones Técnicas"
         description="Inspección de vigencia de matrícula institucional, SOAT, permisos de circulación y estado documental del parque automotor."
-        metricValue={`${vehicles.length ? Math.round((upToDateCount / vehicles.length) * 100) : 100}%`}
+        metricValue={vehicles.length ? `${Math.round((upToDateCount / vehicles.length) * 100)}%` : '—'}
         metricLabel="DOCUMENTACIÓN AL DÍA"
       />
 
@@ -132,7 +133,6 @@ export default function FleetStatusPage() {
                 <strong className="font-bold text-2xl text-slate-900 leading-none">
                   {vehicles.length}
                 </strong>
-                <span className="text-[11px] text-slate-500">Total unidades</span>
               </div>
             </div>
 
@@ -147,7 +147,6 @@ export default function FleetStatusPage() {
                 <strong className="font-bold text-2xl text-emerald-600 leading-none">
                   {upToDateCount}
                 </strong>
-                <span className="text-[11px] text-emerald-600 font-semibold">Sin novedades</span>
               </div>
             </div>
 

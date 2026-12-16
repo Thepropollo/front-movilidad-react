@@ -1,4 +1,4 @@
-﻿import type { RoleId } from './roles';
+import type { RoleId } from './roles';
 
 export type NavItem = {
   id: string;
@@ -14,6 +14,30 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: NavItem[] = [
+  // Administración — gestión centralizada de usuarios y roles
+  {
+    id: 'adm-usuarios',
+    label: 'Usuarios y roles',
+    shortLabel: 'Usuarios',
+    path: '/app/administrador/usuarios',
+    module: 'Administración',
+    roles: ['administrador'],
+    status: 'ready',
+    description: 'Crear usuarios, asignar roles y bloquear acceso',
+    priority: 'primary',
+  },
+  {
+    id: 'adm-auditoria',
+    label: 'Auditoría de peticiones',
+    shortLabel: 'Auditoría',
+    path: '/app/administrador/auditoria',
+    module: 'Administración',
+    roles: ['administrador', 'secretaria'],
+    status: 'ready',
+    description: 'Peticiones que crean, editan o eliminan datos',
+    priority: 'secondary',
+  },
+
   // Secretaría — flujo diario primero
   {
     id: 'sec-autorizar',
@@ -175,6 +199,17 @@ export const NAV_ITEMS: NavItem[] = [
     priority: 'secondary',
   },
   {
+    id: 'sec-combustible-emision',
+    label: 'Emitir vales de combustible',
+    shortLabel: 'Emitir vales',
+    path: '/app/secretaria/combustible/emision',
+    module: 'Flota y taller',
+    roles: ['secretaria'],
+    status: 'ready',
+    description: 'Emitir vales a hojas de ruta',
+    priority: 'secondary',
+  },
+  {
     id: 'sec-ot',
     label: 'Orden de revisión',
     shortLabel: 'Taller',
@@ -187,22 +222,22 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'sec-reportes',
-    label: 'Reportes',
+    label: 'Informes',
     path: '/app/secretaria/reportes',
-    module: 'Economía',
+    module: 'Informes y documentos',
     roles: ['secretaria'],
     status: 'ready',
-    description: 'PDF institucional (respaldo físico) y CSV',
+    description: 'Consultar y descargar en PDF o Excel',
     priority: 'primary',
   },
   {
     id: 'sec-viaticos',
     label: 'Viáticos',
     path: '/app/secretaria/economico',
-    module: 'Economía',
+    module: 'Viáticos y tarifas',
     roles: ['secretaria'],
     status: 'ready',
-    description: 'Liquidaciones y auditoría',
+    description: 'Revisar liquidaciones de comisiones',
     priority: 'secondary',
   },
   {
@@ -217,23 +252,22 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'sec-tarifas',
-    label: 'Tarifas y costos',
-    shortLabel: 'Tarifas',
+    label: 'Tarifas',
     path: '/app/secretaria/tarifas',
-    module: 'Economía',
+    module: 'Viáticos y tarifas',
     roles: ['secretaria'],
     status: 'ready',
-    description: 'Alojamiento, alimentación y horas extra',
+    description: 'Montos de viáticos, horas extra y combustible',
     priority: 'primary',
   },
   {
     id: 'sec-documentos',
     label: 'Documentos',
     path: '/app/secretaria/documentos',
-    module: 'Economía',
+    module: 'Informes y documentos',
     roles: ['secretaria'],
     status: 'ready',
-    description: 'PDF institucionales y adjuntos',
+    description: 'Órdenes, hojas de ruta y actas oficiales',
     priority: 'secondary',
   },
   {

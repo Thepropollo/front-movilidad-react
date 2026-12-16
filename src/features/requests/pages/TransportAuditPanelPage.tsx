@@ -11,7 +11,7 @@ import {
   FileText,
 } from 'lucide-react';
 import Button from '@/components/Button';
-import { HeroMetricCard, StatCard, ResourceCard } from '@/components/Cards';
+import { HeroMetricCard, StatCard } from '@/components/Cards';
 import {
   fetchPendingLiquidations,
   approveLiquidation,
@@ -145,71 +145,35 @@ const TransportAuditPanelPage: React.FC = () => {
       {/* Hero Metric Banner Card */}
       <div className="mb-6">
         <HeroMetricCard
-          headline="Auditoría de Liquidaciones Post-Viaje"
-          author="Validación Financiera de Viáticos, Combustibles y Haberes de Chofer"
-          tag={{
-            icon: <FileCheck size={13} />,
-            label: `${liquidations.length} Liquidaciones Esperando Dictamen`,
-          }}
+          headline="Viáticos por revisar"
+          author="Revise y apruebe las liquidaciones de comisiones y los pagos de choferes"
           metricValue={liquidations.length}
           metricLabel="Por Auditar"
           gradientClass="from-slate-900 via-slate-900 to-slate-800"
         />
       </div>
 
-      {/* Modern Statistics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard
-          label="En Espera"
-          value={liquidations.length}
-          hint="Planillas remitidas"
-          icon={<FileCheck size={16} />}
-          tone={liquidations.length > 0 ? 'warn' : 'neutral'}
-        />
+      {/* Statistics Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
         <StatCard
           label="Monto por Auditar"
-          value={`$${liquidations.reduce((sum, l) => sum + (Number(l.total_payout) || 0), 0).toFixed(2)}`}
+          value={
+            liquidations.length === 0
+              ? '—'
+              : `$${liquidations.reduce((sum, l) => sum + (Number(l.total_payout) || 0), 0).toFixed(2)}`
+          }
           hint="Total haberes pendientes"
           icon={<DollarSign size={16} />}
           tone="info"
         />
         <StatCard
-          label="Promedio / Viaje"
-          value={`$${liquidations.length ? (liquidations.reduce((sum, l) => sum + (Number(l.total_payout) || 0), 0) / liquidations.length).toFixed(2) : '0.00'}`}
-          hint="Cálculo compensatorio"
-          icon={<DollarSign size={16} />}
-          tone="neutral"
-        />
-        <StatCard
-          label="Estado Auditoría"
-          value={liquidations.length === 0 ? 'Al Día' : 'Revisión'}
-          hint={liquidations.length === 0 ? 'Sin atrasos' : 'Pendientes de firma'}
-          icon={<ShieldCheck size={16} />}
-          tone={liquidations.length === 0 ? 'ok' : 'warn'}
+          label="En disputa"
+          value={liquidations.filter((l) => l.payment_status === 'en_disputa').length}
+          icon={<AlertTriangle size={16} />}
+          tone={liquidations.some((l) => l.payment_status === 'en_disputa') ? 'warn' : 'neutral'}
         />
       </div>
 
-      {/* Quick Resource Access Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-        <ResourceCard
-          title="Vales de Combustible"
-          subtitle="Verificar tickets y cupones despachados"
-          icon={<DollarSign size={18} />}
-          href="/app/secretaria/combustible/despacho"
-        />
-        <ResourceCard
-          title="Panel de Transporte"
-          subtitle="Hojas de ruta y despacho de móviles"
-          icon={<Car size={18} />}
-          href="/app/secretaria/asignar"
-        />
-        <ResourceCard
-          title="Historial de Documentos"
-          subtitle="Archivo de actas, liquidaciones e informes"
-          icon={<FileText size={18} />}
-          href="/app/secretaria/documentos"
-        />
-      </div>
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-12">
@@ -262,9 +226,6 @@ const TransportAuditPanelPage: React.FC = () => {
                       }`}
                     >
                       <div className="flex justify-between items-start gap-2 mb-2">
-                        <span className="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-bold">
-                          POR AUDITAR
-                        </span>
                         <span className="text-[10px] text-gray-400 ">
                           Viaje #{liq.route_sheet_id}
                         </span>
@@ -422,7 +383,7 @@ const TransportAuditPanelPage: React.FC = () => {
                       </p>
                     )}
                     <p className="text-xs text-muted mt-2">
-                      El API no ofrece una ruta para visualizar o descargar el archivo de respaldo.
+                      El comprobante no puede visualizarse desde aquí.
                     </p>
                   </div>
                 </div>
