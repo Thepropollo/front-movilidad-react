@@ -3117,8 +3117,8 @@ table.sg-table td {
 .sl-title { position: relative; z-index: 1; max-width: 620px; padding: 28px 40px 32px; background: var(--navy-700); }
 .sl-title .sl-cap { color: #a9c4ea; }
 .sl-title h1 { margin: 8px 0 0; color: #fff; font-size: clamp(20px, 2vw, 28px); font-weight: 600; line-height: 1.2; }
-.sl-main { display: grid; place-items: center; padding: 40px; }
-.sl-card { width: 100%; max-width: 380px; background: var(--n-0); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 24px 28px; }
+.sl-main { display: grid; place-items: center; padding: 40px; background: var(--n-0); }
+.sl-card { width: 100%; max-width: 360px; }
 .sl-card-logo { display: block; height: 56px; margin-bottom: 16px; }
 .sl-cap-teal { color: var(--sky-600); }
 .sl-card h2 { margin: 4px 0 18px; font-size: 20px; font-weight: 600; }
@@ -3171,4 +3171,9 @@ table.sg-table td {
 /* Solo en pantallas táctiles: 16px evita el zoom automático al escribir */
 @media (pointer: coarse) {
   .sl-field input, .sl-field select { font-size: 16px; }
+}
+/* Escritorio: el pie va al fondo del lado derecho */
+@media (min-width: 901px) {
+  .sl-main { position: relative; }
+  .sl-foot { position: absolute; left: 0; right: 0; bottom: 24px; margin: 0; }
 }
