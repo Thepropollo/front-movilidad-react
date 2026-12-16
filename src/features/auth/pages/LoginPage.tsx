@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Eye, EyeOff, Lock, LogIn, Mail } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 const ENABLE_DEMO = import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
@@ -85,52 +84,34 @@ export default function Login() {
   };
 
   return (
-    <div className="login-page">
+    <div className="sl-page">
       <a className="skip-link" href="#login-form">
         Saltar al formulario
       </a>
-      <header className="login-top">
-        <div className="login-brandmark">
-          <img
-            src="/brand/logo-uleam-horizontal-clear.png"
-            alt="Universidad Laica Eloy Alfaro de Manabí"
-            className="login-brandmark-logo"
-          />
-          <div className="login-brandmark-divider" aria-hidden />
-          <div className="login-brandmark-text">
-            <strong>SIGMOV · ULEAM</strong>
-            <small>Sistema Institucional de Gestión y Movilidad</small>
-          </div>
+      <section className="sl-side" aria-labelledby="login-story-title">
+        <img
+          className="sl-photo"
+          src="/brand/monumento-alfaro.webp"
+          alt="Monumento a Eloy Alfaro en el ingreso principal de la ULEAM, Manta"
+        />
+        <div className="sl-brand">
+          <img className="sl-brand-logo" src="/brand/logo-uleam-blanco.png" alt="ULEAM" />
+          <span>
+            <b>SIGMOV</b>
+            <small>Gestión y Movilidad · ULEAM</small>
+          </span>
         </div>
-      </header>
+        <div className="sl-title">
+          <span className="sl-cap">Universidad Laica Eloy Alfaro de Manabí</span>
+          <h1 id="login-story-title">Solicitud y asignación de vehículos institucionales</h1>
+        </div>
+      </section>
 
-      <div className="login-layout">
-        <section className="login-story" aria-labelledby="login-story-title">
-          <img
-            className="login-campus"
-            src="/brand/monumento-alfaro.webp"
-            alt="Monumento a Eloy Alfaro en el ingreso principal de la ULEAM, Manta"
-          />
-          <div className="login-story-copy">
-            <p className="login-kicker">Universidad Laica Eloy Alfaro de Manabí</p>
-            <h1 id="login-story-title">
-              Solicitud y asignación de vehículos institucionales
-            </h1>
-          </div>
-        </section>
-
-        <main className="login-card">
-          <div className="login-card-box">
-          <header className="login-card-head">
-            <img
-              className="login-card-logo"
-              src="/brand/logo-uleam-vertical.png"
-              alt=""
-              aria-hidden
-            />
-            <p className="login-card-kicker">Acceso institucional</p>
-            <h2 id="login-title">Iniciar sesión</h2>
-          </header>
+      <main className="sl-main">
+        <div className="sl-card">
+          <img className="sl-card-logo" src="/brand/logo-uleam-vertical.png" alt="" aria-hidden />
+          <span className="sl-cap sl-cap-teal">Acceso institucional</span>
+          <h2 id="login-title">Iniciar sesión</h2>
 
           {error && (
             <div className="alert alert-danger" role="alert">
@@ -145,88 +126,58 @@ export default function Login() {
 
           <form
             id="login-form"
-            className="login-form"
             onSubmit={(event) => void handleSubmit(event)}
             noValidate
             aria-labelledby="login-title"
           >
-            <div className="form-group">
-              <label className="form-label" htmlFor="email">
-                Correo institucional
-              </label>
-              <div className="input-container">
-                <Mail className="input-icon" size={18} aria-hidden />
-                <input
-                  id="email"
-                  type="email"
-                  className="form-input"
-                  placeholder="usuario@uleam.edu.ec"
-                  autoComplete="username"
-                  inputMode="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  required
-                  disabled={isSubmitting}
-                  aria-invalid={error ? true : undefined}
-                />
-              </div>
+            <label className="sl-label" htmlFor="email">
+              Correo institucional
+            </label>
+            <div className="sl-field">
+              <input
+                id="email"
+                type="email"
+                placeholder="nombre@uleam.edu.ec"
+                autoComplete="username"
+                inputMode="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+                disabled={isSubmitting}
+                aria-invalid={error ? true : undefined}
+              />
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="password">
-                Contraseña
-              </label>
-              <div className="input-container">
-                <Lock className="input-icon" size={18} aria-hidden />
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  className="form-input login-password"
-                  placeholder="Ingrese su contraseña"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  required
-                  disabled={isSubmitting}
-                />
-                <button
-                  type="button"
-                  className="login-eye"
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                >
-                  {showPassword ? (
-                    <EyeOff size={18} aria-hidden />
-                  ) : (
-                    <Eye size={18} aria-hidden />
-                  )}
-                </button>
-              </div>
+            <label className="sl-label" htmlFor="password">
+              Contraseña
+            </label>
+            <div className="sl-field">
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                disabled={isSubmitting}
+              />
+              <button
+                type="button"
+                className="sl-show"
+                onClick={() => setShowPassword((value) => !value)}
+                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              >
+                {showPassword ? 'Ocultar' : 'Ver'}
+              </button>
             </div>
 
-            <button
-              type="submit"
-              className="btn btn-primary login-submit"
-              disabled={isSubmitting}
-            >
-              {isSubmitting ? (
-                'Verificando…'
-              ) : (
-                <>
-                  <LogIn size={18} aria-hidden />
-                  Ingresar
-                </>
-              )}
+            <button type="submit" className="sl-go" disabled={isSubmitting}>
+              {isSubmitting ? 'Verificando…' : 'Ingresar'}
             </button>
           </form>
 
-          <p className="login-hint">
-            Uso exclusivo de la comunidad universitaria. Dirección Administrativa
-            / Transporte · Manta.
-          </p>
-
           {ENABLE_DEMO && (
-            <details className="login-demo">
+            <details className="sl-demo">
               <summary>Cuentas de demostración académica</summary>
               <p>
                 Rellenan el formulario con usuarios de prueba. Contraseña:{' '}
@@ -249,19 +200,13 @@ export default function Login() {
           )}
 
           {ALLOW_REGISTER && (
-            <p className="login-register">
-              ¿Docente o estudiante nuevo?{' '}
-              <Link to="/register">Solicitar alta</Link>
+            <p className="sl-new">
+              ¿Docente o estudiante nuevo? <Link to="/register">Solicitar alta</Link>
             </p>
           )}
-          </div>
-        </main>
-      </div>
-
-      <footer className="login-foot">
-        <p>© Universidad Laica Eloy Alfaro de Manabí · Dirección de Transporte y Movilidad</p>
-        <p>Campus Matriz Manta · Manabí, Ecuador</p>
-      </footer>
+          <p className="sl-foot">Dirección de Transporte y Movilidad · Campus Matriz Manta</p>
+        </div>
+      </main>
     </div>
   );
 }

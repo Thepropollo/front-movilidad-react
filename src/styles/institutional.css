@@ -2931,80 +2931,6 @@ table.sg-table td {
   min-height: 44px;
 }
 
-/* Login: foto completa del monumento, título en bloque sólido, tarjeta sobre lienzo */
-.login-layout {
-  grid-template-columns: minmax(0, 1fr) minmax(400px, 520px);
-}
-
-.login-story {
-  justify-content: flex-end;
-  align-items: flex-start;
-}
-
-.login-campus {
-  opacity: 1;
-  filter: none;
-  object-position: center top; /* que no se corte la cabeza de Alfaro */
-}
-
-.login-story-copy {
-  background: var(--navy-700);
-  max-width: 620px;
-  padding: 28px clamp(24px, 3vw, 40px) 32px;
-}
-
-.login-story h1 {
-  margin-top: 8px;
-  line-height: 1.2;
-}
-
-.login-card {
-  background: var(--surface-page);
-  border-left: 0;
-}
-
-.login-card-box {
-  background: var(--n-0);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 32px;
-}
-
-.login-card-box > * + * {
-  margin-top: 16px;
-}
-
-.login-card-logo {
-  display: block;
-  height: 72px;
-  width: auto;
-  margin-bottom: 24px;
-}
-
-.login-card-kicker {
-  color: var(--sky-600);
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.login-card-head h2 {
-  margin: 4px 0 24px;
-}
-
-.login-card-box .login-hint {
-  border: 0;
-  background: none;
-  color: var(--text-soft);
-  text-align: center;
-  padding: 0;
-}
-
-.login-register {
-  text-align: center;
-}
-
 /* ---------- 8. Responsivo ---------- */
 @media (max-width: 1100px) {
   .ops-grid-2,
@@ -3179,57 +3105,52 @@ table.sg-table td {
   }
 }
 
-/* Login en teléfono: foto como cabecera con el título encima y tarjeta montada */
-@media (max-width: 640px) {
-  .login-story {
-    min-height: 240px;
-  }
+/* ---------- Login (sl-*) ---------- */
+.sl-page { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 520px; background: var(--surface-page); color: var(--text-strong); }
+.sl-cap { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.sl-side { position: relative; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; color: #fff; background: var(--navy-700); }
+.sl-photo { position: absolute; top: 72px; left: 0; width: 100%; height: calc(100% - 72px); object-fit: cover; object-position: center top; }
+.sl-brand { position: relative; z-index: 1; height: 72px; display: flex; align-items: center; gap: 14px; padding: 0 40px; background: var(--navy-700); }
+.sl-brand-logo { height: 40px; padding-right: 14px; border-right: 1px solid rgba(255,255,255,.25); }
+.sl-brand b { display: block; font-weight: 600; letter-spacing: .02em; }
+.sl-brand small { display: block; font-size: 12px; color: #c9d8ee; }
+.sl-title { position: relative; z-index: 1; max-width: 620px; padding: 28px 40px 32px; background: var(--navy-700); }
+.sl-title .sl-cap { color: #a9c4ea; }
+.sl-title h1 { margin: 8px 0 0; color: #fff; font-size: clamp(24px, 2.4vw, 34px); font-weight: 600; line-height: 1.2; }
+.sl-main { display: grid; place-items: center; padding: 40px; }
+.sl-card { width: 100%; max-width: 400px; background: var(--n-0); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 32px; }
+.sl-card-logo { display: block; height: 72px; margin-bottom: 24px; }
+.sl-cap-teal { color: var(--sky-600); }
+.sl-card h2 { margin: 6px 0 28px; font-size: 24px; font-weight: 600; }
+.sl-card .alert { margin-bottom: 16px; }
+.sl-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.sl-field { position: relative; margin-bottom: 20px; }
+.sl-field input { width: 100%; height: 46px; padding: 0 72px 0 14px; border: 1px solid var(--border-strong, var(--n-300)); border-radius: 6px; font: inherit; font-size: 15px; background: #fff; }
+.sl-field input:focus { outline: 2px solid var(--navy-700); outline-offset: -1px; }
+.sl-show { position: absolute; right: 6px; top: 6px; height: 34px; padding: 0 10px; border: 0; background: none; color: var(--n-500); font: 600 12px var(--font-sans, inherit); cursor: pointer; }
+.sl-go { width: 100%; height: 48px; margin-top: 4px; border: 0; border-radius: 6px; background: var(--navy-700); color: #fff; font: 600 15px var(--font-sans, inherit); cursor: pointer; }
+.sl-go:hover:not(:disabled) { background: var(--navy-800); }
+.sl-go:disabled { opacity: .7; cursor: progress; }
+.sl-demo { margin-top: 24px; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--surface-page); font-size: 13px; }
+.sl-demo summary { cursor: pointer; font-weight: 600; }
+.sl-demo p { margin: 8px 0; color: var(--n-500); }
+.sl-new { margin-top: 20px; text-align: center; font-size: 14px; color: var(--n-500); }
+.sl-new a { color: var(--navy-700); font-weight: 600; }
+.sl-foot { margin-top: 24px; text-align: center; font-size: 12px; color: var(--n-500); }
 
-  .login-story::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background: linear-gradient(180deg, rgba(15, 56, 99, 0) 35%, rgba(15, 56, 99, 0.9) 100%);
-  }
-
-  .login-story-copy {
-    background: none;
-    padding: 0 20px 36px;
-  }
-
-  .login-kicker {
-    display: none;
-  }
-
-  .login-story h1 {
-    font-size: 20px;
-    margin: 0;
-  }
-
-  .login-card {
-    position: relative;
-    z-index: 3;
-    margin-top: -20px;
-    padding: 0;
-    border-top: 0;
-    background: var(--n-0);
-    border-radius: 20px 20px 0 0;
-  }
-
-  .login-card-box {
-    border: 0;
-    border-radius: 0;
-    padding: 28px 20px 36px;
-  }
-
-  .login-card-logo {
-    display: none;
-  }
-
-  .login-form .form-input,
-  .login-submit {
-    min-height: 52px;
-    font-size: 16px;
-  }
+@media (max-width: 900px) {
+  .sl-page { grid-template-columns: 1fr; background: #fff; }
+  .sl-side { min-height: 250px; }
+  .sl-photo { top: 0; height: 100%; object-position: center 15%; }
+  .sl-side::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,40,80,.8) 0%, rgba(13,40,80,0) 40%, rgba(13,40,80,.85) 100%); }
+  .sl-brand, .sl-title { background: none; }
+  .sl-brand { height: auto; padding: 16px 20px; }
+  .sl-brand-logo { height: 34px; }
+  .sl-title { padding: 0 20px 36px; }
+  .sl-title .sl-cap { display: none; }
+  .sl-title h1 { font-size: 20px; margin: 0; }
+  .sl-main { position: relative; z-index: 2; margin-top: -20px; padding: 0; place-items: stretch; }
+  .sl-card { max-width: none; border: 0; border-radius: 20px 20px 0 0; padding: 28px 20px 36px; }
+  .sl-card-logo { display: none; }
+  .sl-field input, .sl-go { height: 52px; font-size: 16px; }
 }
