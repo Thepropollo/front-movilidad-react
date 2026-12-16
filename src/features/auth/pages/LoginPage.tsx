@@ -108,23 +108,28 @@ export default function Login() {
         <section className="login-story" aria-labelledby="login-story-title">
           <img
             className="login-campus"
-            src="/entrada-uleam.jpg"
-            alt="Entrada principal del campus matriz de la ULEAM en Manta"
+            src="/brand/monumento-alfaro.webp"
+            alt="Monumento a Eloy Alfaro en el ingreso principal de la ULEAM, Manta"
           />
           <div className="login-story-copy">
             <p className="login-kicker">Universidad Laica Eloy Alfaro de Manabí</p>
-            <h1 id="login-story-title">Gestión de logística y movilidad</h1>
-            <p className="login-lead">
-              Registra cada solicitud de vehículo, su autorización y su
-              asignación, y deja la orden y la hoja de ruta en PDF.
-            </p>
+            <h1 id="login-story-title">
+              Solicitud y asignación de vehículos institucionales
+            </h1>
           </div>
         </section>
 
         <main className="login-card">
+          <div className="login-card-box">
           <header className="login-card-head">
-            <h2 id="login-title">Acceso institucional</h2>
-            <p>Ingrese con sus credenciales institucionales para continuar.</p>
+            <img
+              className="login-card-logo"
+              src="/brand/logo-uleam-vertical.png"
+              alt=""
+              aria-hidden
+            />
+            <p className="login-card-kicker">Acceso institucional</p>
+            <h2 id="login-title">Iniciar sesión</h2>
           </header>
 
           {error && (
@@ -249,6 +254,7 @@ export default function Login() {
               <Link to="/register">Solicitar alta</Link>
             </p>
           )}
+          </div>
         </main>
       </div>
 
