@@ -16,6 +16,7 @@ import UserFormModal from '../components/UserFormModal';
 import UserRolesModal from '../components/UserRolesModal';
 import UserFiltersBar from '../components/UserFiltersBar';
 import RolePermissionsMatrix from '../components/RolePermissionsMatrix';
+import Skeleton from '@/components/Skeleton';
 
 type AdminView = 'users' | 'permissions';
 
@@ -233,7 +234,7 @@ export default function UsersRolesPage() {
                   <tr>
                     <td colSpan={4} className="text-center py-8 text-slate-500 text-sm" role="status">
                       {loading
-                        ? 'Cargando usuarios…'
+                        ? <Skeleton label="Cargando usuarios…" rows={5} />
                         : users.length === 0
                         ? 'No hay usuarios registrados.'
                         : 'No hay usuarios que coincidan con los filtros.'}

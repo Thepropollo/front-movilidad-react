@@ -18,6 +18,7 @@ import {
   type DriverCompensation,
 } from '../api/postTrip';
 import { revealOnMount } from '@/lib/reveal';
+import Skeleton from '@/components/Skeleton';
 
 const TransportAuditPanelPage: React.FC = () => {
   const [liquidations, setLiquidations] = useState<DriverCompensation[]>([]);
@@ -176,15 +177,7 @@ const TransportAuditPanelPage: React.FC = () => {
 
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-12">
-          <div
-            className="spinner mb-4"
-            style={{ width: '40px', height: '40px' }}
-          ></div>
-          <p className="text-muted">
-            Cargando liquidaciones pendientes de auditoría...
-          </p>
-        </div>
+        <Skeleton label="Cargando liquidaciones pendientes de auditoría…" rows={6} />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Columna Izquierda: Liquidaciones pendientes */}

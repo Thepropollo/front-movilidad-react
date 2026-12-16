@@ -21,6 +21,7 @@ import ProcessPhaseLine, {
 } from '@/features/shared/ProcessPhaseLine';
 import { formatTripMoment } from '@/lib/datetime';
 import { revealOnMount } from '@/lib/reveal';
+import Skeleton from '@/components/Skeleton';
 
 interface RequestData {
   id: number;
@@ -365,15 +366,7 @@ const TransportPanel: React.FC = () => {
           )}
 
           {listLoading && requests.length === 0 ? (
-            <div className="flex-1 flex flex-col justify-center items-center">
-              <RefreshCw
-                className="animate-spin text-secondary mb-2"
-                size={32}
-              />
-              <span className="text-sm text-gray-400">
-                Cargando solicitudes...
-              </span>
-            </div>
+            <Skeleton label="Cargando solicitudes…" rows={5} />
           ) : requests.length === 0 ? (
             <div className="flex-1 flex flex-col justify-center items-center text-center p-4">
               <FileText className="text-gray-300 mb-2" size={40} />

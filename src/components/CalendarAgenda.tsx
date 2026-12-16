@@ -16,6 +16,7 @@ import {
   CalendarDays,
 } from 'lucide-react';
 import { formatDateReadable } from '@/lib/datetime';
+import Skeleton from '@/components/Skeleton';
 
 export type CalendarViewMode = 'month' | 'week' | 'day' | 'list';
 
@@ -495,10 +496,7 @@ export default function CalendarAgenda({
 
       {/* 4. Main Calendar Content: Month, Week, Day, List Views */}
       {isLoading ? (
-        <div className="border border-slate-200 rounded-xl p-12 bg-white flex flex-col items-center justify-center gap-2 text-slate-500 shadow-xs">
-          <div className="w-6 h-6 border-2 border-slate-300 border-t-slate-900 rounded-full animate-spin" />
-          <span className="text-xs ">Cargando eventos de agenda…</span>
-        </div>
+        <Skeleton label="Cargando eventos de agenda…" rows={10} />
       ) : (
         <>
           {/* MONTH VIEW (Exact replica of the uploaded image) */}

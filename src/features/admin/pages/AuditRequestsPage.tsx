@@ -7,6 +7,7 @@ import { formatDateTimeReadable } from '@/lib/datetime';
 import { auditApi, EMPTY_AUDIT_FILTERS, type AuditFilters, type AuditRequestPage } from '../api';
 import { adminErrorMessage } from '../errors';
 import AuditRequestDetailModal from '../components/AuditRequestDetailModal';
+import Skeleton from '@/components/Skeleton';
 
 
 export default function AuditRequestsPage() {
@@ -138,7 +139,7 @@ export default function AuditRequestsPage() {
               {rows.length === 0 && !error && (
                 <tr>
                   <td colSpan={7} className="text-center py-8 text-slate-500 text-sm" role="status">
-                    {loading ? 'Cargando registros…' : 'No hay registros con esos filtros.'}
+                    {loading ? <Skeleton label="Cargando registros…" rows={6} /> : 'No hay registros con esos filtros.'}
                   </td>
                 </tr>
               )}

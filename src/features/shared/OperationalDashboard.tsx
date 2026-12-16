@@ -24,6 +24,7 @@ import { useAlerts } from '@/context/AlertsContext';
 import ProcessPhaseLine, { type ProcessPhase } from './ProcessPhaseLine';
 import StatCard, { type StatCardTone } from '@/components/Cards/StatCard';
 import ResourceCard from '@/components/ResourceCard';
+import Skeleton from '@/components/Skeleton';
 
 type Kpi = {
   key: string;
@@ -247,13 +248,7 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
 
   if (loading && !data) {
     return (
-      <div className="ops-state-card" role="status" aria-live="polite">
-        <RefreshCw size={22} className="ops-spin" aria-hidden />
-        <div>
-          <strong>Cargando estado de la operación…</strong>
-          <p className="ops-muted">Sincronizando métricas y pendientes.</p>
-        </div>
-      </div>
+      <Skeleton label="Cargando estado de la operación…" cards={4} rows={6} />
     );
   }
 

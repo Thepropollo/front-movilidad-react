@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { UserCheck, UserX, Clock } from 'lucide-react';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
+import Skeleton from '@/components/Skeleton';
 
 interface InvitationRecord {
   id: number;
@@ -145,10 +146,7 @@ export default function StudentInvitationsPage() {
       {msg && <div className="alert alert-info" role="status">{msg}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       {loading ? (
-        <div className="module-panel module-state" role="status">
-          <span className="spinner" aria-hidden />
-          <p>Cargando invitaciones…</p>
-        </div>
+        <Skeleton className="module-panel" label="Cargando invitaciones…" />
       ) : error && rows.length === 0 ? (
         <div className="module-panel module-state" role="alert">
           <strong>No se pudieron cargar las invitaciones</strong>

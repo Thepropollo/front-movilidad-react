@@ -14,6 +14,7 @@ import ProcessPhaseLine, {
   type ProcessPhase,
 } from '@/features/shared/ProcessPhaseLine';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
+import Skeleton from '@/components/Skeleton';
 
 type Solicitud = {
   id: number;
@@ -182,10 +183,7 @@ export default function AuthorizePage() {
           </div>
         )}
         {loading ? (
-          <div className="module-state flex flex-col items-center justify-center py-12" role="status">
-            <span className="spinner w-8 h-8 mb-3" aria-hidden />
-            <p className="ops-muted text-xs">Cargando solicitudes pendientes…</p>
-          </div>
+          <Skeleton label="Cargando solicitudes pendientes…" />
         ) : error && rows.length === 0 ? (
           <div className="module-state text-center py-12" role="alert">
             <strong className="text-slate-900 block mb-1">No se pudo cargar la bandeja</strong>

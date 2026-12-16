@@ -16,6 +16,7 @@ import {
   type VehicleDocument,
 } from '../vehicleDocuments';
 import { formatDateReadable } from '@/lib/datetime';
+import Skeleton from '@/components/Skeleton';
 
 interface VehicleRecord {
   id: number;
@@ -57,6 +58,8 @@ export default function FleetVehiclesPage() {
   const [vehicleSearch, setVehicleSearch] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
 
+  const [loading, setLoading] = useState(true);
+
   const load = async () => {
     const { data } = await modulesApi.vehicles();
     setVehicles(data || []);
@@ -75,6 +78,9 @@ export default function FleetVehiclesPage() {
         if (!ignore) {
           setError('No se pudieron cargar vehículos.');
         }
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
       });
     return () => {
       ignore = true;
@@ -591,7 +597,9 @@ export default function FleetVehiclesPage() {
                     colSpan={3 + VEHICLE_DOCUMENT_TYPES.length}
                     className="text-center py-8 text-slate-500 text-sm"
                   >
-                    {vehicleSearch.trim()
+                    {loading ? (
+                      <Skeleton label="Cargando registros…" rows={5} />
+                    ) : vehicleSearch.trim()
                       ? 'No se encontraron vehículos con esa búsqueda.'
                       : 'No hay vehículos registrados.'}
                   </td>

@@ -8296,3 +8296,55 @@ form.module-panel textarea:focus {
   font-weight: 700;
   color: #7a1010;
 }
+
+/* —— Skeletons de carga (componente Skeleton) —— */
+.skeleton-block {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  padding: 16px 0;
+}
+
+.skeleton-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.skeleton-rows {
+  display: grid;
+  gap: 12px;
+}
+
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--n-100) 25%, var(--n-200) 50%, var(--n-100) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton-card {
+  height: 96px;
+}
+
+.skeleton-line {
+  height: 16px;
+}
+
+.skeleton-line:nth-child(odd) {
+  width: 85%;
+}
+
+.skeleton-line-title {
+  height: 24px;
+  width: 40% !important;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}

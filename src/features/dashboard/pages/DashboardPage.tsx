@@ -10,6 +10,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
+import Skeleton from '@/components/Skeleton';
 
 type DashboardData = {
   title: string;
@@ -146,11 +147,13 @@ const Dashboard: React.FC = () => {
               href={kpi.href}
             />
           ))
+        ) : loadingMetrics ? (
+          <Skeleton className="col-span-full" label="Cargando métricas…" cards={4} rows={0} />
         ) : (
           <>
             <StatCard
               label="Solicitudes"
-              value={loadingMetrics ? '...' : 0}
+              value={0}
               hint="En espera de atención"
               icon={<FileText size={16} />}
               tone="info"
@@ -158,7 +161,7 @@ const Dashboard: React.FC = () => {
             />
             <StatCard
               label="Vehículos"
-              value={loadingMetrics ? '...' : 0}
+              value={0}
               hint="Operativos en flota"
               icon={<Car size={16} />}
               tone="ok"
@@ -166,7 +169,7 @@ const Dashboard: React.FC = () => {
             />
             <StatCard
               label="Órdenes de Trabajo"
-              value={loadingMetrics ? '...' : 0}
+              value={0}
               hint="En taller y mantenimiento"
               icon={<CheckSquare size={16} />}
               tone="neutral"
@@ -174,7 +177,7 @@ const Dashboard: React.FC = () => {
             />
             <StatCard
               label="Alertas Operativas"
-              value={loadingMetrics ? '...' : 0}
+              value={0}
               hint="Novedades activas"
               icon={<AlertTriangle size={16} />}
               tone="warn"

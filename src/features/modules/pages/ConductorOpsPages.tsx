@@ -28,6 +28,7 @@ import {
   TRIP_STATUS_LABEL,
   COMPENSATION_STATUS_LABEL,
   labelOf,
+  MAINTENANCE_TYPE_LABEL,
 } from '@/lib/labels';
 import {
   modulesApi,
@@ -43,6 +44,7 @@ import { HeroMetricCard, StatCard } from '@/components/Cards';
 import SearchableSelect from '@/components/SearchableSelect';
 import { distinctFilterOptions } from '@/lib/selectFilters';
 import { isActiveRequestStatus } from '@/lib/requestStatus';
+import Skeleton from '@/components/Skeleton';
 
 export function ConductorStopsPage() {
   const [trips, setTrips] = useState<DriverTripRecord[]>([]);
@@ -719,11 +721,6 @@ export function ConductorVehiclePage() {
   );
 }
 
-const MAINTENANCE_TYPE_LABEL: Record<string, string> = {
-  preventivo: 'Preventivo',
-  correctivo: 'Correctivo',
-  cambio_aceite: 'Cambio de aceite',
-};
 
 export function MechanicHistoryPage() {
   const [rows, setRows] = useState<WorkOrderRecord[]>([]);
@@ -1361,10 +1358,7 @@ export function TripDetailPage() {
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
       {loading ? (
-        <div className="module-panel module-state" role="status">
-          <span className="spinner" aria-hidden />
-          <p>Cargando viajes disponibles…</p>
-        </div>
+        <Skeleton className="module-panel" label="Cargando viajes disponibles…" />
       ) : trips.length === 0 ? (
         <div className="module-panel module-state" role="status">
           <strong>No hay viajes disponibles para seguimiento</strong>

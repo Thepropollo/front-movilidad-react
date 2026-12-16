@@ -12,6 +12,7 @@ import {
 import { modulesApi } from '../api';
 import { HeroMetricCard } from '@/components/Cards';
 import Modal from '@/components/Modal';
+import Skeleton from '@/components/Skeleton';
 
 type Rate = {
   id: number;
@@ -409,10 +410,7 @@ export default function RateConfigurationPage() {
       </Modal>
 
       {loading ? (
-        <div className="module-panel flex flex-col items-center justify-center py-12" role="status">
-          <span className="spinner w-8 h-8 mb-3" />
-          <p className="ops-muted text-xs">Cargando tarifas del sistema…</p>
-        </div>
+        <Skeleton className="module-panel" label="Cargando tarifas del sistema…" rows={6} />
       ) : rates.length === 0 ? (
         <div className="module-panel text-center py-12" role="status">
           <p className="ops-muted text-xs">No hay tarifas configuradas.</p>

@@ -22,6 +22,7 @@ import {
   type ServiceStation,
 } from '../api/fuel';
 import { revealOnMount } from '@/lib/reveal';
+import Skeleton from '@/components/Skeleton';
 
 interface PendingSheetRecord {
   id: number;
@@ -256,15 +257,7 @@ const DriverFuelTicketsPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-12">
-          <div
-            className="spinner mb-4"
-            style={{ width: '40px', height: '40px' }}
-          ></div>
-          <p className="text-muted">
-            Cargando vales y registros de combustible...
-          </p>
-        </div>
+        <Skeleton label="Cargando vales y registros de combustible…" rows={8} />
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
           {/* Columna Izquierda: Emisión de Vale (Solo Jefe de Transporte) */}

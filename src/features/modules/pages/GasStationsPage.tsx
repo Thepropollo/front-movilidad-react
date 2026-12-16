@@ -5,6 +5,7 @@ import Button from '@/components/Button';
 import Modal from '@/components/Modal';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
+import Skeleton from '@/components/Skeleton';
 
 interface StationRecord {
   id: number;
@@ -44,6 +45,8 @@ export default function GasStationsPage() {
   const [stationSearch, setStationSearch] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
 
+  const [loading, setLoading] = useState(true);
+
   const load = async () => {
     const { data } = await modulesApi.stations();
     setStations(data || []);
@@ -62,6 +65,9 @@ export default function GasStationsPage() {
         if (!ignore) {
           setError('No se pudieron cargar gasolineras.');
         }
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
       });
     return () => {
       ignore = true;
@@ -467,7 +473,9 @@ export default function GasStationsPage() {
                     colSpan={6}
                     className="text-center py-8 text-slate-500 text-sm"
                   >
-                    {stationSearch.trim()
+                    {loading ? (
+                      <Skeleton label="Cargando registros…" rows={5} />
+                    ) : stationSearch.trim()
                       ? 'No se encontraron estaciones con esa búsqueda.'
                       : 'No hay estaciones registradas.'}
                   </td>

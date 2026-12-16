@@ -27,6 +27,8 @@ import {
 import { revealOnMount } from '@/lib/reveal';
 import SearchableSelect from '@/components/SearchableSelect';
 import { formatDateReadable } from '@/lib/datetime';
+import Skeleton from '@/components/Skeleton';
+import { ISSUE_STATUS_LABEL, MAINTENANCE_TYPE_LABEL, labelOf } from '@/lib/labels';
 
 const WorkshopPanelPage: React.FC = () => {
   const [issues, setIssues] = useState<IssueLog[]>([]);
@@ -280,14 +282,34 @@ const WorkshopPanelPage: React.FC = () => {
         </div>
       )}
 
-      {loading ? (
-        <div className="flex flex-col items-center justify-center py-12">
-          <div
-            className="spinner mb-4"
-            style={{ width: '40px', height: '40px' }}
-          ></div>
-          <p className="text-muted">Cargando datos del taller...</p>
+      {!loading && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+          <StatCard
+            label="Novedades Abiertas"
+            value={issues.length}
+            hint="Pendientes o en revisión"
+            icon={<AlertTriangle size={16} />}
+            tone={issues.length > 0 ? 'warn' : 'neutral'}
+          />
+          <StatCard
+            label="Órdenes Activas"
+            value={workOrders.length}
+            hint="En proceso técnico"
+            icon={<Wrench size={16} />}
+            tone={workOrders.length > 0 ? 'info' : 'neutral'}
+          />
+          <StatCard
+            label="Preventivos"
+            value={workOrders.filter((o) => o.maintenance_type === 'preventivo').length}
+            hint="Órdenes activas preventivas"
+            icon={<Settings size={16} />}
+            tone="neutral"
+          />
         </div>
+      )}
+
+      {loading ? (
+        <Skeleton label="Cargando datos del taller…" rows={8} />
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
           {/* Panel Izquierdo: Libro de Novedades (Alertas de Inspección) */}
@@ -313,8 +335,10 @@ const WorkshopPanelPage: React.FC = () => {
               </div>
             ) : (
               <div className="flex flex-col gap-4 overflow-y-auto max-h-[500px] pr-1">
-                {issues.map((issue) => (
-                  <div
+                {issues.map((issue) => {
+                  const order = workOrders.find((o) => o.issue_log_id === issue.id);
+                  return (
+                  <article
                     key={issue.id}
                     className="p-4 rounded-xl border border-red-100 bg-red-50/30 flex flex-col gap-3 shadow-xs"
                   >
@@ -334,7 +358,7 @@ const WorkshopPanelPage: React.FC = () => {
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
-                        {issue.status}
+                        {labelOf(ISSUE_STATUS_LABEL, issue.status)}
                       </span>
                     </div>
 
@@ -372,8 +396,17 @@ const WorkshopPanelPage: React.FC = () => {
                         </Button>
                       </div>
                     )}
-                  </div>
-                ))}
+                    {order && (
+                      <p className="text-xs text-amber-800 bg-amber-50 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+                        <Wrench size={13} aria-hidden />
+                        Orden #{order.id} · {order.responsible_mechanic
+                          ? `${order.responsible_mechanic.first_name} ${order.responsible_mechanic.last_name}`
+                          : 'Sin mecánico asignado'}
+                      </p>
+                    )}
+                  </article>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -400,7 +433,7 @@ const WorkshopPanelPage: React.FC = () => {
             ) : (
               <div className="flex flex-col gap-4 overflow-y-auto max-h-[500px] pr-1">
                 {workOrders.map((order) => (
-                  <div
+                  <article
                     key={order.id}
                     className="p-4 rounded-xl border border-gray-200 bg-white flex flex-col gap-3 shadow-xs"
                   >
@@ -422,7 +455,7 @@ const WorkshopPanelPage: React.FC = () => {
                               : 'bg-orange-100 text-orange-800'
                         }`}
                       >
-                        {order.maintenance_type.replace('_', ' ')}
+                        {labelOf(MAINTENANCE_TYPE_LABEL, order.maintenance_type)}
                       </span>
                     </div>
 
@@ -440,8 +473,9 @@ const WorkshopPanelPage: React.FC = () => {
                         <User size={13} />
                         <span>
                           Mecánico:{' '}
-                          {order.responsible_mechanic?.first_name ||
-                            'No asignado'}
+                          {order.responsible_mechanic
+                            ? `${order.responsible_mechanic.first_name} ${order.responsible_mechanic.last_name}`
+                            : 'No asignado'}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -464,7 +498,7 @@ const WorkshopPanelPage: React.FC = () => {
                         Firmar Egreso Técnico (Cerrar)
                       </Button>
                     </div>
-                  </div>
+                  </article>
                 ))}
               </div>
             )}
@@ -472,35 +506,6 @@ const WorkshopPanelPage: React.FC = () => {
         </div>
       )}
 
-      {/* Modern Statistics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard
-          label="Novedades Abiertas"
-          value={issues.filter((i) => i.status !== 'solventado').length}
-          hint="Pendientes o en revisión"
-          icon={<AlertTriangle size={16} />}
-          tone={issues.filter((i) => i.status !== 'solventado').length > 0 ? 'warn' : 'neutral'}
-        />
-        <StatCard
-          label="Órdenes Activas"
-          value={workOrders.filter((o) => !o.exit_date).length}
-          hint="En proceso técnico"
-          icon={<Wrench size={16} />}
-          tone={workOrders.filter((o) => !o.exit_date).length > 0 ? 'info' : 'neutral'}
-        />
-        <StatCard
-          label="Preventivos"
-          value={workOrders.filter((o) => o.maintenance_type === 'preventivo').length}
-          icon={<Settings size={16} />}
-          tone="neutral"
-        />
-        <StatCard
-          label="Órdenes Cerradas"
-          value={workOrders.filter((o) => Boolean(o.exit_date)).length}
-          icon={<CheckCircle2 size={16} />}
-          tone="ok"
-        />
-      </div>
 
       {/* MODAL 1: Crear Orden de Trabajo */}
       <Modal

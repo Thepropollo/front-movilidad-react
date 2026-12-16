@@ -7,6 +7,7 @@ import { distinctFilterOptions } from '@/lib/selectFilters';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import SearchableSelect from '@/components/SearchableSelect';
+import Skeleton from '@/components/Skeleton';
 
 interface SolicitudOption {
   id: number;
@@ -89,10 +90,15 @@ export default function ParticipantsPage() {
   }, []);
 
   const load = async (id: number) => {
-    const { data } = await modulesApi.participants(id);
-    setParticipants(data.participants || []);
-    setSummary(data.summary);
-    setParticipantsPage(1);
+    try {
+      const { data } = await modulesApi.participants(id);
+      setParticipants(data.participants || []);
+      setSummary(data.summary);
+      setParticipantsPage(1);
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { message?: string } } };
+      setError(err.response?.data?.message || 'No se pudieron cargar los participantes.');
+    }
   };
 
   const search = async (page = 1) => {
@@ -191,10 +197,14 @@ export default function ParticipantsPage() {
             setQuery('');
             setSummary(null);
             setParticipants([]);
+            setError(null);
             if (next) void load(next);
           }}
         />
       </div>
+      {selected && !summary && !error && (
+        <Skeleton label="Cargando participantes…" cards={3} rows={0} className="mb-6" />
+      )}
       {summary && (
         <div className="mb-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

@@ -12,6 +12,7 @@ import {
   getVehicleDocument,
   type VehicleRecord,
 } from '../vehicleDocuments';
+import Skeleton from '@/components/Skeleton';
 
 const STATUS_FILTERS = [
   { value: 'all', label: 'Todos' },
@@ -114,10 +115,7 @@ export default function FleetStatusPage() {
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
       {loading ? (
-        <div className="module-panel" style={{ textAlign: 'center', padding: 48 }}>
-          <span className="spinner" style={{ display: 'inline-block', marginBottom: 12 }} />
-          <p className="ops-muted">Consultando documentación…</p>
-        </div>
+        <Skeleton className="module-panel" label="Consultando documentación…" cards={4} rows={6} />
       ) : (
         <>
           {/* Modern Statistics Cards Grid */}

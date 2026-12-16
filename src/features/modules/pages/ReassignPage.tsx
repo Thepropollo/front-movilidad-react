@@ -11,6 +11,7 @@ import { formatDateReadable } from '@/lib/datetime';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import SearchableSelect from '@/components/SearchableSelect';
+import Skeleton from '@/components/Skeleton';
 
 interface TripRecord {
   id: number;
@@ -195,10 +196,7 @@ export default function ReassignPage() {
       )}
 
       {loading ? (
-        <div className="module-panel flex flex-col items-center justify-center py-16">
-          <span className="spinner w-9 h-9 mb-3" />
-          <p className="ops-muted text-xs">Cargando viajes por reasignar…</p>
-        </div>
+        <Skeleton className="module-panel" label="Cargando viajes por reasignar…" />
       ) : trips.length === 0 ? (
         <div className="module-panel flex flex-col items-center justify-center py-16 text-center">
           <CheckCircle2 size={40} className="text-emerald-500 mb-2" />

@@ -22,6 +22,7 @@ import {
   type ChecklistComponent,
 } from '../api/inspection';
 import { revealOnMount } from '@/lib/reveal';
+import Skeleton from '@/components/Skeleton';
 
 const ChecklistDigitalPage: React.FC = () => {
   const { roleIds } = useAuth();
@@ -299,15 +300,7 @@ const ChecklistDigitalPage: React.FC = () => {
       </div>
 
       {fetching ? (
-        <div className="flex flex-col items-center justify-center py-12">
-          <div
-            className="spinner mb-4"
-            style={{ width: '40px', height: '40px' }}
-          ></div>
-          <p className="text-muted">
-            Cargando hojas de ruta e ítems de la lista de verificación...
-          </p>
-        </div>
+        <Skeleton label="Cargando hojas de ruta e ítems de la lista de verificación…" rows={8} />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Columna Izquierda: Selección de Vehículo / Hoja de Ruta */}

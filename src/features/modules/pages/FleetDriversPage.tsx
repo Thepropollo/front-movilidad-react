@@ -5,6 +5,7 @@ import Button from '@/components/Button';
 import Modal from '@/components/Modal';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
+import Skeleton from '@/components/Skeleton';
 
 interface DriverRecord {
   id: number;
@@ -49,6 +50,8 @@ export default function FleetDriversPage() {
   const [driverSearch, setDriverSearch] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
 
+  const [loading, setLoading] = useState(true);
+
   const load = async () => {
     const { data } = await modulesApi.drivers();
     setDrivers(data || []);
@@ -67,6 +70,9 @@ export default function FleetDriversPage() {
         if (!ignore) {
           setError('No se pudieron cargar conductores.');
         }
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
       });
     return () => {
       ignore = true;
@@ -487,7 +493,9 @@ export default function FleetDriversPage() {
                     colSpan={4}
                     className="text-center py-8 text-slate-500 text-sm"
                   >
-                    {driverSearch.trim()
+                    {loading ? (
+                      <Skeleton label="Cargando registros…" rows={5} />
+                    ) : driverSearch.trim()
                       ? 'No se encontraron conductores con esa búsqueda.'
                       : 'No hay conductores registrados.'}
                   </td>

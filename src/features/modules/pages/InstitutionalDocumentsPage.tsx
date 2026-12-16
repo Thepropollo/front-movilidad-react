@@ -10,6 +10,7 @@ import { HeroMetricCard } from '@/components/Cards';
 import SearchableSelect from '@/components/SearchableSelect';
 import { REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
 import { distinctFilterOptions } from '@/lib/selectFilters';
+import Skeleton from '@/components/Skeleton';
 
 type Catalog = Record<string, { code: string; label: string }>;
 
@@ -657,7 +658,7 @@ export default function InstitutionalDocumentsPage() {
                 className="w-full h-full min-h-[520px] border-0"
               />
             ) : (
-              <p className="ops-muted">Cargando documento…</p>
+              <Skeleton label="Cargando documento…" rows={10} />
             )}
           </div>
           <aside className="sign-side">

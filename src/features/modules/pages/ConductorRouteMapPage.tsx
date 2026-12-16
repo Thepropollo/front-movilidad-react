@@ -33,6 +33,7 @@ import api from '@/services/api';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import SearchableSelect from '@/components/SearchableSelect';
+import Skeleton from '@/components/Skeleton';
 
 type Trip = {
   id: number;
@@ -878,9 +879,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
           )}
 
           {loading && (
-            <p className="ops-muted" style={{ padding: '12px 0' }}>
-              Cargando viajes…
-            </p>
+            <Skeleton label="Cargando viajes…" rows={4} />
           )}
         </aside>
       </div>

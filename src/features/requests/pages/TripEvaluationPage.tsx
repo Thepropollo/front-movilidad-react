@@ -17,6 +17,7 @@ import { TRIP_STATUS_LABEL, labelOf } from '@/lib/labels';
 import { distinctFilterOptions } from '@/lib/selectFilters';
 import { fetchPendingEvaluations, submitEvaluation, type RouteSheetSummary } from '../api/postTrip';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
+import Skeleton from '@/components/Skeleton';
 
 type RatingFieldProps = {
   id: string;
@@ -212,10 +213,7 @@ export default function TripEvaluationPage() {
       )}
 
       {loading ? (
-        <div className="module-panel module-state flex flex-col items-center justify-center py-16" role="status">
-          <span className="spinner w-8 h-8 mb-3" aria-hidden />
-          <p className="text-xs text-slate-500">Buscando viajes pendientes de evaluación…</p>
-        </div>
+        <Skeleton className="module-panel" label="Buscando viajes pendientes de evaluación…" />
       ) : error && rows.length === 0 ? (
         <div className="module-panel module-state text-center py-16" role="alert">
           <strong className="text-slate-900 block mb-1">No se pudo cargar la bandeja</strong>

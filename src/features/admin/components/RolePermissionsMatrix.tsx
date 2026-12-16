@@ -5,6 +5,7 @@ import Modal from '@/components/Modal';
 import { adminApi, type AdminPermissionRecord, type AdminRoleRecord } from '../api';
 import { adminErrorMessage } from '../errors';
 import { ROLE_ALIASES } from '@/config/roles';
+import Skeleton from '@/components/Skeleton';
 
 /** Roles canónicos, en el orden en que se muestran como columnas. */
 const CANONICAL_ROLE_NAMES = [
@@ -219,7 +220,7 @@ export default function RolePermissionsMatrix({
     else void save();
   };
 
-  if (loading) return <p role="status">Cargando permisos…</p>;
+  if (loading) return <Skeleton label="Cargando permisos…" rows={8} />;
 
   if (loadError) {
     return (

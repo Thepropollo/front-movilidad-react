@@ -14,6 +14,7 @@ import { DRIVER_RESPONSE_LABEL, TRIP_STATUS_LABEL, labelOf } from '@/lib/labels'
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import ShowFinishedToggle from '@/components/ShowFinishedToggle';
+import Skeleton from '@/components/Skeleton';
 
 type Trip = {
   id: number;
@@ -167,10 +168,7 @@ export default function ConductorTripsPage() {
           <ShowFinishedToggle checked={showFinished} onChange={setShowFinished} />
         </div>
         {loading ? (
-          <div className="module-state flex flex-col items-center justify-center py-12" role="status">
-            <span className="spinner w-8 h-8 mb-3" aria-hidden />
-            <p className="ops-muted text-xs">Cargando asignaciones del conductor…</p>
-          </div>
+          <Skeleton label="Cargando asignaciones del conductor…" />
         ) : error && trips.length === 0 ? (
           <div className="module-state text-center py-12" role="alert">
             <strong className="text-slate-900 block mb-1">No se pudieron cargar las asignaciones</strong>

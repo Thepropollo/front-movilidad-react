@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Car, User, Wrench, UserCheck } from 'lucide-react';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
+import Skeleton from '@/components/Skeleton';
 
 interface DisponibilidadDriver {
   id: number;
@@ -228,18 +229,7 @@ export default function DisponibilidadPage() {
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
       {loading ? (
-        <div className="module-panel" style={{ textAlign: 'center', padding: 48 }}>
-          <span
-            className="spinner"
-            style={{
-              display: 'inline-block',
-              width: 36,
-              height: 36,
-              marginBottom: 12,
-            }}
-          />
-          <p className="ops-muted">Consultando disponibilidad…</p>
-        </div>
+        <Skeleton className="module-panel" label="Consultando disponibilidad…" rows={6} />
       ) : (
         <>
           <div

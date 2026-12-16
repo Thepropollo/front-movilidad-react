@@ -4,6 +4,7 @@ import { formatDateTimeReadable } from '@/lib/datetime';
 import { auditApi, type AuditRequestRecord } from '../api';
 import { adminErrorMessage } from '../errors';
 import { METHOD_PILL, statusPill } from '../auditPills';
+import Skeleton from '@/components/Skeleton';
 
 interface AuditRequestDetailModalProps {
   requestId: number | null;
@@ -42,7 +43,7 @@ function AuditRequestDetail({ requestId }: { requestId: number }) {
     };
   }, [requestId]);
 
-  if (loading) return <p role="status">Cargando detalle…</p>;
+  if (loading) return <Skeleton label="Cargando detalle…" rows={6} />;
   if (error) return <div className="alert alert-danger" role="alert">{error}</div>;
   if (!detail) return null;
 

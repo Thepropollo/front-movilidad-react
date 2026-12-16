@@ -11,6 +11,7 @@ import HeroMetricCard from '@/components/HeroMetricCard';
 import { Compass, Users, Clock, DollarSign } from 'lucide-react';
 import SearchableSelect from '@/components/SearchableSelect';
 import { distinctFilterOptions } from '@/lib/selectFilters';
+import Skeleton from '@/components/Skeleton';
 
 type TimelineItem = {
   id: number;
@@ -216,6 +217,10 @@ export default function FlujoPage() {
           }))}
         />
       </div>
+
+      {!!activeId && detail?.id !== Number(activeId) && !error && (
+        <Skeleton className="module-panel" label="Cargando trazabilidad…" rows={8} />
+      )}
 
       {detail && (
         <>

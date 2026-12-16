@@ -25,6 +25,7 @@ import {
   type CompensationCalculation,
 } from '../api/postTrip';
 import { revealOnMount } from '@/lib/reveal';
+import Skeleton from '@/components/Skeleton';
 
 const TeacherLiquidationPage: React.FC = () => {
   const { roleIds } = useAuth();
@@ -205,15 +206,7 @@ const TeacherLiquidationPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-12">
-          <div
-            className="spinner mb-4"
-            style={{ width: '40px', height: '40px' }}
-          ></div>
-          <p className="text-muted">
-            Cargando tus comisiones pendientes de cierre...
-          </p>
-        </div>
+        <Skeleton label="Cargando tus comisiones pendientes de cierre…" rows={6} />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Columna Izquierda: Listado de viajes retornados */}

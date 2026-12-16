@@ -64,6 +64,18 @@ export const COMPENSATION_STATUS_LABEL: Record<string, string> = {
   pagado: 'Pagado',
 };
 
+export const ISSUE_STATUS_LABEL: Record<string, string> = {
+  pendiente: 'Pendiente',
+  en_revision: 'En revisión',
+  solventado: 'Solventado',
+};
+
+export const MAINTENANCE_TYPE_LABEL: Record<string, string> = {
+  preventivo: 'Preventivo',
+  correctivo: 'Correctivo',
+  cambio_aceite: 'Cambio de aceite',
+};
+
 /** Devuelve la etiqueta legible de un valor, o el valor original si no existe. */
 export function labelOf(
   map: Record<string, string>,
