@@ -1,14 +1,5 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import {
-  User,
-  Mail,
-  Lock,
-  Building,
-  CreditCard,
-  UserCheck,
-  Shield,
-} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 const Register: React.FC = () => {
@@ -57,239 +48,170 @@ const Register: React.FC = () => {
   };
 
   return (
-    <div className="auth-wrapper auth-register">
-      <div className="auth-header" style={{ marginBottom: '24px' }}>
-        <Link to="/login" className="auth-back">
-          Volver al acceso
-        </Link>
-        <h1 className="auth-logo">SIGMOV-ULEAM</h1>
-        <p className="auth-subtitle">
-          Alta de docente o estudiante (sin roles privilegiados)
-        </p>
-      </div>
+    <div className="sl-page">
+      <section className="sl-side" aria-labelledby="register-story-title">
+        <img
+          className="sl-photo"
+          src="/brand/monumento-alfaro.webp"
+          alt="Monumento a Eloy Alfaro en el ingreso principal de la ULEAM, Manta"
+        />
+        <div className="sl-brand">
+          <img className="sl-brand-logo" src="/brand/logo-uleam-blanco.png" alt="ULEAM" />
+          <span>
+            <b>SIGMOV</b>
+            <small>Gestión y Movilidad · ULEAM</small>
+          </span>
+        </div>
+        <div className="sl-title">
+          <span className="sl-cap">Universidad Laica Eloy Alfaro de Manabí</span>
+          <h1 id="register-story-title">Solicitud y asignación de vehículos institucionales</h1>
+        </div>
+      </section>
 
-      <div className="glass-panel auth-card" style={{ padding: '32px' }}>
-        <h2 style={{ marginBottom: '20px', fontWeight: 600 }}>
-          Registro de Usuario
-        </h2>
+      <main className="sl-main">
+        <div className="sl-card sl-card-wide">
+          <Link to="/login" className="sl-back">← Volver al acceso</Link>
+          <span className="sl-cap sl-cap-teal">Alta de docente o estudiante</span>
+          <h2 id="register-title">Crear cuenta</h2>
 
-        {error && (
-          <div className="alert alert-danger" role="alert">
-            <span>{error}</span>
-          </div>
-        )}
+          {error && (
+            <div className="alert alert-danger" role="alert">
+              {error}
+            </div>
+          )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '16px' }}>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '16px',
-            }}
-          >
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label" htmlFor="first_name">
-                Nombres
-              </label>
-              <div className="input-container">
-                <User className="input-icon" size={18} />
+          <form onSubmit={handleSubmit} aria-labelledby="register-title">
+          <div className="sl-row">
+            <div>
+              <label className="sl-label" htmlFor="first_name">Nombres</label>
+              <div className="sl-field">
                 <input
                   id="first_name"
                   name="first_name"
                   type="text"
-                  className="form-input"
                   placeholder="Ej. Juan"
                   value={formData.first_name}
-                  onChange={handleChange}
                   required
+                  onChange={handleChange}
                 />
               </div>
             </div>
-
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label" htmlFor="last_name">
-                Apellidos
-              </label>
-              <div className="input-container">
-                <User className="input-icon" size={18} />
+            <div>
+              <label className="sl-label" htmlFor="last_name">Apellidos</label>
+              <div className="sl-field">
                 <input
                   id="last_name"
                   name="last_name"
                   type="text"
-                  className="form-input"
                   placeholder="Ej. Pérez"
                   value={formData.last_name}
-                  onChange={handleChange}
                   required
+                  onChange={handleChange}
                 />
               </div>
             </div>
           </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '16px',
-            }}
-          >
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label" htmlFor="national_id">
-                Cédula
-              </label>
-              <div className="input-container">
-                <CreditCard className="input-icon" size={18} />
+          <div className="sl-row">
+            <div>
+              <label className="sl-label" htmlFor="national_id">Cédula</label>
+              <div className="sl-field">
                 <input
                   id="national_id"
                   name="national_id"
                   type="text"
-                  className="form-input"
                   placeholder="0000000000"
                   value={formData.national_id}
-                  onChange={handleChange}
                   required
+                  inputMode="numeric"
+                  onChange={handleChange}
                 />
               </div>
             </div>
-
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label" htmlFor="phone_number">
-                Teléfono (Opcional)
-              </label>
-              <div className="input-container">
-                <span
-                  className="input-icon"
-                  style={{
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: '14px',
-                    fontWeight: 600,
-                  }}
-                >
-                  +593
-                </span>
+            <div>
+              <label className="sl-label" htmlFor="phone_number">Teléfono (opcional)</label>
+              <div className="sl-field">
                 <input
                   id="phone_number"
                   name="phone_number"
                   type="tel"
-                  className="form-input"
-                  placeholder="999999999"
-                  // Handle phone_number from formData if it existed, for now let's just use national_id as placeholder since it's not in state
+                  placeholder="+593 999 999 999"
+                  inputMode="tel"
                   onChange={handleChange}
-                  style={{ paddingLeft: '56px' }}
                 />
               </div>
             </div>
           </div>
-
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" htmlFor="faculty_institution">
-              Facultad / Institución
-            </label>
-            <div className="input-container">
-              <Building className="input-icon" size={18} />
-              <input
-                id="faculty_institution"
-                name="faculty_institution"
-                type="text"
-                className="form-input"
-                placeholder="Ej. Facultad de Ciencias Informáticas"
-                value={formData.faculty_institution}
-                onChange={handleChange}
-                required
-              />
+            <div>
+              <label className="sl-label" htmlFor="faculty_institution">Facultad / Institución</label>
+              <div className="sl-field">
+                <input
+                  id="faculty_institution"
+                  name="faculty_institution"
+                  type="text"
+                  placeholder="Ej. Facultad de Ciencias Informáticas"
+                  value={formData.faculty_institution}
+                  required
+                  onChange={handleChange}
+                />
+              </div>
             </div>
-          </div>
-
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" htmlFor="role_name">
-              Rol en el Sistema
-            </label>
-            <div className="input-container">
-              <Shield className="input-icon" size={18} />
-              <select
-                id="role_name"
-                name="role_name"
-                className="form-select"
-                value={formData.role_name}
-                onChange={handleChange}
-                style={{ paddingLeft: '48px' }}
-              >
-                <option value="docente">Docente</option>
-                <option value="estudiante">Estudiante</option>
-              </select>
+            <div>
+              <label className="sl-label" htmlFor="role_name">Rol</label>
+              <div className="sl-field">
+                <select
+                  id="role_name"
+                  name="role_name"
+                  value={formData.role_name}
+                  onChange={handleChange}
+                >
+                  <option value="docente">Docente</option>
+                  <option value="estudiante">Estudiante</option>
+                </select>
+              </div>
             </div>
-          </div>
-
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" htmlFor="email">
-              Correo Institucional
-            </label>
-            <div className="input-container">
-              <Mail className="input-icon" size={18} />
-              <input
-                id="email"
-                name="email"
-                type="email"
-                className="form-input"
-                placeholder="ejemplo@uleam.edu.ec"
-                value={formData.email}
-                onChange={handleChange}
-                required
-              />
+            <div>
+              <label className="sl-label" htmlFor="email">Correo institucional</label>
+              <div className="sl-field">
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  placeholder="nombre@uleam.edu.ec"
+                  value={formData.email}
+                  required
+                  autoComplete="email"
+                  onChange={handleChange}
+                />
+              </div>
             </div>
-          </div>
-
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" htmlFor="password">
-              Contraseña
-            </label>
-            <div className="input-container">
-              <Lock className="input-icon" size={18} />
-              <input
-                id="password"
-                name="password"
-                type="password"
-                className="form-input"
-                placeholder="••••••••"
-                value={formData.password}
-                onChange={handleChange}
-                required
-                minLength={12}
-                autoComplete="new-password"
-              />
+            <div>
+              <label className="sl-label" htmlFor="password">Contraseña</label>
+              <div className="sl-field">
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  placeholder=""
+                  value={formData.password}
+                  required
+                  minLength={12}
+                  autoComplete="new-password"
+                  onChange={handleChange}
+                />
+              </div>
+              <p className="sl-hint">Mínimo 12 caracteres.</p>
             </div>
-          </div>
 
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={isSubmitting}
-            style={{ marginTop: '24px' }}
-          >
-            {isSubmitting ? (
-              <>
-                <div
-                  className="spinner"
-                  style={{ width: '18px', height: '18px' }}
-                ></div>
-                <span>Creando cuenta...</span>
-              </>
-            ) : (
-              <>
-                <UserCheck size={18} />
-                <span>Registrarse</span>
-              </>
-            )}
-          </button>
-        </form>
+            <button type="submit" className="sl-go" disabled={isSubmitting}>
+              {isSubmitting ? 'Creando cuenta…' : 'Registrarse'}
+            </button>
+          </form>
 
-        <div className="auth-footer">
-          <span>¿Ya tienes una cuenta? </span>
-          <Link to="/login" className="auth-link">
-            Inicia sesión
-          </Link>
+          <p className="sl-new">
+            ¿Ya tienes una cuenta? <Link to="/login">Inicia sesión</Link>
+          </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

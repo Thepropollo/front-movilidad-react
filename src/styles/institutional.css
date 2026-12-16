@@ -3116,27 +3116,27 @@ table.sg-table td {
 .sl-brand small { display: block; font-size: 12px; color: #c9d8ee; }
 .sl-title { position: relative; z-index: 1; max-width: 620px; padding: 28px 40px 32px; background: var(--navy-700); }
 .sl-title .sl-cap { color: #a9c4ea; }
-.sl-title h1 { margin: 8px 0 0; color: #fff; font-size: clamp(24px, 2.4vw, 34px); font-weight: 600; line-height: 1.2; }
+.sl-title h1 { margin: 8px 0 0; color: #fff; font-size: clamp(20px, 2vw, 28px); font-weight: 600; line-height: 1.2; }
 .sl-main { display: grid; place-items: center; padding: 40px; }
-.sl-card { width: 100%; max-width: 400px; background: var(--n-0); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 32px; }
-.sl-card-logo { display: block; height: 72px; margin-bottom: 24px; }
+.sl-card { width: 100%; max-width: 380px; background: var(--n-0); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 24px 28px; }
+.sl-card-logo { display: block; height: 56px; margin-bottom: 16px; }
 .sl-cap-teal { color: var(--sky-600); }
-.sl-card h2 { margin: 6px 0 28px; font-size: 24px; font-weight: 600; }
+.sl-card h2 { margin: 4px 0 18px; font-size: 20px; font-weight: 600; }
 .sl-card .alert { margin-bottom: 16px; }
-.sl-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
-.sl-field { position: relative; margin-bottom: 20px; }
-.sl-field input { width: 100%; height: 46px; padding: 0 72px 0 14px; border: 1px solid var(--border-strong, var(--n-300)); border-radius: 6px; font: inherit; font-size: 15px; background: #fff; }
+.sl-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; }
+.sl-field { position: relative; margin-bottom: 14px; }
+.sl-field input { width: 100%; height: 40px; padding: 0 64px 0 12px; border: 1px solid var(--border-strong, var(--n-300)); border-radius: 6px; font: inherit; font-size: 14px; background: #fff; }
 .sl-field input:focus { outline: 2px solid var(--navy-700); outline-offset: -1px; }
-.sl-show { position: absolute; right: 6px; top: 6px; height: 34px; padding: 0 10px; border: 0; background: none; color: var(--n-500); font: 600 12px var(--font-sans, inherit); cursor: pointer; }
-.sl-go { width: 100%; height: 48px; margin-top: 4px; border: 0; border-radius: 6px; background: var(--navy-700); color: #fff; font: 600 15px var(--font-sans, inherit); cursor: pointer; }
+.sl-show { position: absolute; right: 4px; top: 4px; height: 32px; padding: 0 10px; border: 0; background: none; color: var(--n-500); font: 600 12px var(--font-sans, inherit); cursor: pointer; }
+.sl-go { width: 100%; height: 42px; margin-top: 4px; border: 0; border-radius: 6px; background: var(--navy-700); color: #fff; font: 600 14px var(--font-sans, inherit); cursor: pointer; }
 .sl-go:hover:not(:disabled) { background: var(--navy-800); }
 .sl-go:disabled { opacity: .7; cursor: progress; }
-.sl-demo { margin-top: 24px; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--surface-page); font-size: 13px; }
+.sl-demo { margin-top: 16px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--surface-page); font-size: 13px; }
 .sl-demo summary { cursor: pointer; font-weight: 600; }
 .sl-demo p { margin: 8px 0; color: var(--n-500); }
-.sl-new { margin-top: 20px; text-align: center; font-size: 14px; color: var(--n-500); }
+.sl-new { margin-top: 14px; text-align: center; font-size: 13px; color: var(--n-500); }
 .sl-new a { color: var(--navy-700); font-weight: 600; }
-.sl-foot { margin-top: 24px; text-align: center; font-size: 12px; color: var(--n-500); }
+.sl-foot { margin-top: 16px; text-align: center; font-size: 12px; color: var(--n-500); }
 
 @media (max-width: 900px) {
   .sl-page { grid-template-columns: 1fr; background: #fff; }
@@ -3150,7 +3150,25 @@ table.sg-table td {
   .sl-title .sl-cap { display: none; }
   .sl-title h1 { font-size: 20px; margin: 0; }
   .sl-main { position: relative; z-index: 2; margin-top: -20px; padding: 0; place-items: stretch; }
-  .sl-card { max-width: none; border: 0; border-radius: 20px 20px 0 0; padding: 28px 20px 36px; }
+  .sl-card { max-width: none; border: 0; border-radius: 20px 20px 0 0; padding: 22px 20px 28px; }
   .sl-card-logo { display: none; }
-  .sl-field input, .sl-go { height: 52px; font-size: 16px; }
+  .sl-field input, .sl-go { height: 40px; }
+}
+
+/* Registro: mismas piezas sl-* que el login */
+.sl-card-wide { max-width: 440px; }
+.sl-back { display: block; width: fit-content; margin-bottom: 14px; font-size: 12px; font-weight: 600; color: var(--navy-700); text-decoration: none; }
+.sl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.sl-field select { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--border-strong, var(--n-300)); border-radius: 6px; font: inherit; font-size: 14px; background: #fff; }
+.sl-field select:focus { outline: 2px solid var(--navy-700); outline-offset: -1px; }
+.sl-hint { margin: -10px 0 14px; font-size: 12px; color: var(--n-500); }
+@media (max-width: 900px) {
+  .sl-field select { height: 40px; }
+}
+@media (max-width: 480px) {
+  .sl-row { grid-template-columns: 1fr; }
+}
+/* Solo en pantallas táctiles: 16px evita el zoom automático al escribir */
+@media (pointer: coarse) {
+  .sl-field input, .sl-field select { font-size: 16px; }
 }
