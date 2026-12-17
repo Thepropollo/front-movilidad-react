@@ -1,6 +1,33 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { isValidEcuadorianId, isValidEmail } from '@/lib/validation';
+
+type FormFields = {
+  national_id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  password: string;
+  faculty_institution: string;
+  role_name: string;
+};
+type FieldErrors = Partial<Record<keyof FormFields, string>>;
+
+const validate = (f: FormFields): FieldErrors => {
+  const errors: FieldErrors = {};
+  const id = f.national_id.trim();
+  if (!id) errors.national_id = 'Ingrese su cédula';
+  else if (!isValidEcuadorianId(id)) errors.national_id = 'Ingrese una cédula válida (10 dígitos)';
+  if (!f.first_name.trim()) errors.first_name = 'Ingrese sus nombres';
+  if (!f.last_name.trim()) errors.last_name = 'Ingrese sus apellidos';
+  if (!f.email.trim()) errors.email = 'Ingrese su correo institucional';
+  else if (!isValidEmail(f.email.trim())) errors.email = 'Ingrese un correo válido';
+  if (!f.password) errors.password = 'Ingrese una contraseña';
+  else if (f.password.length < 12) errors.password = 'La contraseña debe tener al menos 12 caracteres';
+  if (!f.faculty_institution.trim()) errors.faculty_institution = 'Ingrese su facultad o institución';
+  return errors;
+};
 
 const Register: React.FC = () => {
   const { register } = useAuth();
@@ -17,26 +44,55 @@ const Register: React.FC = () => {
   });
 
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
+    const { name, value } = e.target;
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+      [name]: value,
     });
+    setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
   };
+
+  // Error por campo de Laravel (err.response.data.errors), que AuthContext deja en `cause`.
+  const serverFieldErrors = (err: unknown): FieldErrors => {
+    const errors = (err as { cause?: { response?: { data?: { errors?: Record<string, string[]> } } } })
+      .cause?.response?.data?.errors;
+    if (!errors) return {};
+    return Object.fromEntries(
+      Object.entries(errors).map(([field, messages]) => [field, messages[0]])
+    ) as FieldErrors;
+  };
+
+  const fieldError = (name: keyof FormFields) =>
+    fieldErrors[name] ? (
+      <p id={`${name}-error`} className="form-error" role="alert">
+        {fieldErrors[name]}
+      </p>
+    ) : null;
+
+  const fieldProps = (name: keyof FormFields) => ({
+    'aria-invalid': fieldErrors[name] ? true : undefined,
+    'aria-describedby': fieldErrors[name] ? `${name}-error` : undefined,
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const errors = validate(formData);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
     setIsSubmitting(true);
 
     try {
       await register(formData);
       navigate('/app');
     } catch (err: unknown) {
+      setFieldErrors(serverFieldErrors(err));
       setError(
         err instanceof Error
           ? err.message
@@ -80,7 +136,7 @@ const Register: React.FC = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} aria-labelledby="register-title">
+          <form onSubmit={handleSubmit} noValidate aria-labelledby="register-title">
           <div className="sl-row">
             <div>
               <label className="sl-label" htmlFor="first_name">Nombres</label>
@@ -93,8 +149,10 @@ const Register: React.FC = () => {
                   value={formData.first_name}
                   required
                   onChange={handleChange}
+                  {...fieldProps('first_name')}
                 />
               </div>
+              {fieldError('first_name')}
             </div>
             <div>
               <label className="sl-label" htmlFor="last_name">Apellidos</label>
@@ -107,8 +165,10 @@ const Register: React.FC = () => {
                   value={formData.last_name}
                   required
                   onChange={handleChange}
+                  {...fieldProps('last_name')}
                 />
               </div>
+              {fieldError('last_name')}
             </div>
           </div>
           <div className="sl-row">
@@ -124,8 +184,10 @@ const Register: React.FC = () => {
                   required
                   inputMode="numeric"
                   onChange={handleChange}
+                  {...fieldProps('national_id')}
                 />
               </div>
+              {fieldError('national_id')}
             </div>
             <div>
               <label className="sl-label" htmlFor="phone_number">Teléfono (opcional)</label>
@@ -152,8 +214,10 @@ const Register: React.FC = () => {
                   value={formData.faculty_institution}
                   required
                   onChange={handleChange}
+                  {...fieldProps('faculty_institution')}
                 />
               </div>
+              {fieldError('faculty_institution')}
             </div>
             <div>
               <label className="sl-label" htmlFor="role_name">Rol</label>
@@ -181,8 +245,10 @@ const Register: React.FC = () => {
                   required
                   autoComplete="email"
                   onChange={handleChange}
+                  {...fieldProps('email')}
                 />
               </div>
+              {fieldError('email')}
             </div>
             <div>
               <label className="sl-label" htmlFor="password">Contraseña</label>
@@ -197,8 +263,10 @@ const Register: React.FC = () => {
                   minLength={12}
                   autoComplete="new-password"
                   onChange={handleChange}
+                  {...fieldProps('password')}
                 />
               </div>
+              {fieldError('password')}
               <p className="sl-hint">Mínimo 12 caracteres.</p>
             </div>
 

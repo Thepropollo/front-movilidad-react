@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { isValidEmail } from '@/lib/validation';
 
 const ENABLE_DEMO = import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
 const ALLOW_REGISTER = import.meta.env.VITE_ALLOW_REGISTER === 'true';
@@ -40,6 +41,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [authNotice] = useState(() => {
     try {
       const notice = sessionStorage.getItem('auth_notice');
@@ -54,6 +56,12 @@ export default function Login() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+    const errors: typeof fieldErrors = {};
+    if (!email.trim()) errors.email = 'Ingrese su correo institucional';
+    else if (!isValidEmail(email.trim())) errors.email = 'Ingrese un correo válido';
+    if (!password) errors.password = 'Ingrese su contraseña';
+    setFieldErrors(errors);
+    if (errors.email || errors.password) return;
     setIsSubmitting(true);
     try {
       await login(email, password);
@@ -141,13 +149,21 @@ export default function Login() {
                 autoComplete="username"
                 inputMode="email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                }}
                 required
                 disabled={isSubmitting}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? 'login-error' : undefined}
+                aria-invalid={fieldErrors.email || error ? true : undefined}
+                aria-describedby={fieldErrors.email ? 'email-error' : error ? 'login-error' : undefined}
               />
             </div>
+            {fieldErrors.email && (
+              <p id="email-error" className="form-error" role="alert">
+                {fieldErrors.email}
+              </p>
+            )}
 
             <label className="sl-label" htmlFor="password">
               Contraseña
@@ -158,11 +174,14 @@ export default function Login() {
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }}
                 required
                 disabled={isSubmitting}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? 'login-error' : undefined}
+                aria-invalid={fieldErrors.password || error ? true : undefined}
+                aria-describedby={fieldErrors.password ? 'password-error' : error ? 'login-error' : undefined}
               />
               <button
                 type="button"
@@ -173,6 +192,11 @@ export default function Login() {
                 {showPassword ? 'Ocultar' : 'Ver'}
               </button>
             </div>
+            {fieldErrors.password && (
+              <p id="password-error" className="form-error" role="alert">
+                {fieldErrors.password}
+              </p>
+            )}
 
             <button type="submit" className="sl-go" disabled={isSubmitting}>
               {isSubmitting ? 'Verificando…' : 'Ingresar'}
