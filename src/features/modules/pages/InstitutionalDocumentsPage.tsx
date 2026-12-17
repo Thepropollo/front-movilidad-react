@@ -78,6 +78,11 @@ export default function InstitutionalDocumentsPage() {
   const [file, setFile] = useState<File | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [genMsg, setGenMsg] = useState<string | null>(null);
+  const [genError, setGenError] = useState<string | null>(null);
+  const [attachMsg, setAttachMsg] = useState<string | null>(null);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<DocRow | null>(null);
   const [mode, setMode] = useState<'view' | 'sign'>('view');
@@ -142,6 +147,9 @@ export default function InstitutionalDocumentsPage() {
       })
       .catch(() => {
         if (!ignore) setError('No se pudieron cargar documentos.');
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
       });
 
     return () => {
@@ -208,8 +216,8 @@ export default function InstitutionalDocumentsPage() {
 
   const generate = async () => {
     setBusy(true);
-    setMsg(null);
-    setError(null);
+    setGenMsg(null);
+    setGenError(null);
     try {
       const { data } = await api.post('/documentos/generar', {
         type,
@@ -217,7 +225,7 @@ export default function InstitutionalDocumentsPage() {
         work_order_id: workOrderId || undefined,
         issue_log_id: issueLogId || undefined,
       });
-      setMsg('Documento listo. Revíselo y firme encima si le corresponde.');
+      setGenMsg('Documento listo. Revíselo y firme encima si le corresponde.');
       await load();
       if (data.document) {
         const canSign = (data.document.signature_slots || []).some(
@@ -227,7 +235,7 @@ export default function InstitutionalDocumentsPage() {
       }
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } };
-      setError(
+      setGenError(
         err.response?.data?.message ||
           Object.values(err.response?.data?.errors || {}).flat()[0] ||
           'No se pudo generar el PDF.'
@@ -238,13 +246,13 @@ export default function InstitutionalDocumentsPage() {
   };
 
   const upload = async () => {
+    setAttachMsg(null);
+    setAttachError(null);
     if (!file) {
-      setError('Seleccione el PDF o imagen escaneada.');
+      setAttachError('Seleccione el PDF o imagen escaneada.');
       return;
     }
     setBusy(true);
-    setMsg(null);
-    setError(null);
     try {
       const body = new FormData();
       body.append('type', type);
@@ -255,12 +263,12 @@ export default function InstitutionalDocumentsPage() {
       const { data } = await api.post('/documentos/adjuntar', body, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      setMsg(data.message);
+      setAttachMsg(data.message);
       setFile(null);
       await load();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
-      setError(err.response?.data?.message || 'No se pudo adjuntar.');
+      setAttachError(err.response?.data?.message || 'No se pudo adjuntar.');
     } finally {
       setBusy(false);
     }
@@ -340,27 +348,21 @@ export default function InstitutionalDocumentsPage() {
             subtitle={DOCUMENT_HELP[key] || 'Formato institucional'}
             icon={<FileText size={18} />}
             badge={catalog[key]?.code}
-            className={type === key ? 'border-primary bg-slate-50/70 ring-1 ring-primary' : ''}
+            className={type === key ? 'border-2 border-primary bg-primary/5 ring-1 ring-primary' : ''}
             onClick={() => setType(key)}
           />
         ))}
       </div>
 
       <div className="module-panel report-filters">
-        <label htmlFor="doc-type">
-          Formato
-          <SearchableSelect
-            id="doc-type"
-            value={type}
-            onChange={setType}
-            options={allowedTypes.map((key) => ({
-              value: key,
-              label: `${catalog[key]?.code ?? ''} · ${catalog[key]?.label ?? ''}`,
-            }))}
-          />
-        </label>
+        {catalog[type] && (
+          <p className="font-semibold" style={{ flexBasis: '100%' }}>
+            Formato: {catalog[type].label}
+          </p>
+        )}
         <label htmlFor="doc-request">
           Solicitud
+          <p className="ops-muted text-xs">Opcional. Solo se usa si el formato lo necesita.</p>
           <SearchableSelect
             id="doc-request"
             value={requestId}
@@ -382,6 +384,7 @@ export default function InstitutionalDocumentsPage() {
           <>
             <label htmlFor="doc-ot">
               Orden de taller
+              <p className="ops-muted text-xs">Opcional. Solo se usa si el formato lo necesita.</p>
               <SearchableSelect
                 id="doc-ot"
                 value={workOrderId}
@@ -396,6 +399,7 @@ export default function InstitutionalDocumentsPage() {
             </label>
             <label htmlFor="doc-issue">
               Novedad
+              <p className="ops-muted text-xs">Opcional. Solo se usa si el formato lo necesita.</p>
               <SearchableSelect
                 id="doc-issue"
                 value={issueLogId}
@@ -410,8 +414,19 @@ export default function InstitutionalDocumentsPage() {
             </label>
           </>
         )}
+        {genMsg && (
+          <div className="alert alert-success" role="status" style={{ flexBasis: '100%' }}>
+            {genMsg}
+          </div>
+        )}
+        {genError && (
+          <div className="alert alert-danger" role="alert" style={{ flexBasis: '100%' }}>
+            {genError}
+          </div>
+        )}
         <button type="button" className="btn btn-primary" onClick={() => void generate()} disabled={busy}>
-          <FileText size={16} /> {busy ? 'Generando…' : 'Generar y revisar'}
+          <FileText size={16} />{' '}
+          {busy ? 'Generando…' : catalog[type] ? `Generar ${catalog[type].label}` : 'Generar y revisar'}
         </button>
       </div>
 
@@ -430,6 +445,16 @@ export default function InstitutionalDocumentsPage() {
             accept="application/pdf,image/*"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
+          {attachMsg && (
+            <div className="alert alert-success" role="status" style={{ flexBasis: '100%' }}>
+              {attachMsg}
+            </div>
+          )}
+          {attachError && (
+            <div className="alert alert-danger" role="alert" style={{ flexBasis: '100%' }}>
+              {attachError}
+            </div>
+          )}
           <button type="button" className="btn btn-uleam-sso" onClick={() => void upload()} disabled={busy}>
             <FileUp size={16} /> Archivar
           </button>
@@ -437,7 +462,9 @@ export default function InstitutionalDocumentsPage() {
       </div>
 
       <div className="sgv-table-card" style={{ marginTop: 20 }}>
-        {docs.length === 0 ? (
+        {loading ? (
+          <Skeleton label="Cargando documentos…" rows={5} />
+        ) : docs.length === 0 ? (
           <div className="p-8 text-center text-slate-500 text-sm">
             Aún no hay documentos emitidos o archivados en el repositorio.
           </div>
@@ -530,6 +557,7 @@ export default function InstitutionalDocumentsPage() {
                               type="button"
                               className="btn btn-secondary"
                               style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
+                              aria-label={`Ver ${d.original_filename}`}
                               onClick={() => void openDocument(d, 'view')}
                             >
                               <Eye size={13} aria-hidden /> Ver
@@ -540,6 +568,7 @@ export default function InstitutionalDocumentsPage() {
                               type="button"
                               className="btn btn-gold"
                               style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
+                              aria-label={`Firmar ${d.original_filename}`}
                               onClick={() => void openDocument(d, 'sign')}
                             >
                               <PenLine size={13} aria-hidden /> Firmar
@@ -550,6 +579,7 @@ export default function InstitutionalDocumentsPage() {
                               type="button"
                               className="btn btn-secondary"
                               style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
+                              aria-label={`Descargar PDF de ${d.original_filename}`}
                               onClick={() =>
                                 void downloadById(d.id, d.original_filename).catch(() =>
                                   setError('No se pudo descargar el documento.')
@@ -564,6 +594,7 @@ export default function InstitutionalDocumentsPage() {
                               type="button"
                               className="btn btn-secondary"
                               style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
+                              aria-label={`Constancia de firmas de ${d.original_filename}`}
                               onClick={() =>
                                 void downloadApiFile(
                                   `/documentos/${d.id}/constancia-firmas`,
@@ -579,6 +610,7 @@ export default function InstitutionalDocumentsPage() {
                               type="button"
                               className="btn btn-secondary"
                               style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
+                              aria-label={`PDF firmado para imprimir de ${d.original_filename}`}
                               onClick={() =>
                                 void downloadApiFile(
                                   `/documentos/${d.id}/paquete-firmado`,
@@ -642,7 +674,7 @@ export default function InstitutionalDocumentsPage() {
               </>
             )}
             {mode === 'sign' && (
-              <button type="button" className="btn btn-primary" onClick={() => void submitSign()} disabled={busy || !signOk}>
+              <button type="button" className="btn btn-primary" onClick={() => void submitSign()} disabled={busy}>
                 <PenLine size={16} /> Aceptar y firmar
               </button>
             )}
@@ -676,6 +708,11 @@ export default function InstitutionalDocumentsPage() {
             </ul>
             {mode === 'sign' && (
               <>
+                {error && (
+                  <div className="alert alert-danger" role="alert">
+                    {error}
+                  </div>
+                )}
                 <label className="form-label" htmlFor="sign-slot">
                   Firmar como
                   <SearchableSelect

@@ -3176,6 +3176,13 @@ table.sg-table td {
 @media (min-width: 901px) {
   .sl-main { position: relative; }
   .sl-foot { position: absolute; left: 0; right: 0; bottom: 24px; margin: 0; }
+  .sl-page { grid-template-columns: minmax(0, 1fr) 600px; }
+  .sl-card { max-width: 460px; }
+  .sl-card-logo { height: 72px; margin-bottom: 20px; }
+  .sl-card h2 { font-size: 26px; margin-bottom: 22px; }
+  .sl-label { font-size: 14px; }
+  .sl-field input, .sl-field select { height: 46px; font-size: 16px; }
+  .sl-go { height: 48px; font-size: 16px; }
 }
 /* Móvil: el formulario centrado en el espacio bajo la foto */
 @media (max-width: 900px) {

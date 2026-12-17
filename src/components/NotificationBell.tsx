@@ -164,7 +164,9 @@ export default function NotificationBell({
 
   const label =
     unreadCount > 0
-      ? `Notificaciones, ${unreadCount} sin leer`
+      ? `Notificaciones, ${unreadCount} sin leer${
+          importantUnreadCount > 0 ? `, ${importantUnreadCount} importantes` : ''
+        }`
       : 'Notificaciones, no hay avisos nuevos';
 
   return (
