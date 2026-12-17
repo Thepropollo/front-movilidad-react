@@ -13,6 +13,7 @@ import {
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import Modal from '@/components/Modal';
+import ConfirmModal from '@/components/ConfirmModal';
 import { StatCard } from '@/components/Cards';
 import {
   fetchWorkshopData,
@@ -39,6 +40,8 @@ const WorkshopPanelPage: React.FC = () => {
 
   // UI states
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadFailed, setLoadFailed] = useState<boolean>(false);
+  const [pendingRemoveId, setPendingRemoveId] = useState<number | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -77,8 +80,10 @@ const WorkshopPanelPage: React.FC = () => {
       setIssues(workshopData.issues);
       setWorkOrders(workshopData.work_orders);
       setMechanics(mechanicsData);
+      setLoadFailed(false);
     } catch (err: unknown) {
       console.error(err);
+      setLoadFailed(true);
       setErrorMsg('Error al conectar con el taller. Por favor, recarga.');
     } finally {
       setLoading(false);
@@ -93,10 +98,12 @@ const WorkshopPanelPage: React.FC = () => {
           setIssues(workshopData.issues);
           setWorkOrders(workshopData.work_orders);
           setMechanics(mechanicsData);
+          setLoadFailed(false);
         }
       })
       .catch((err: unknown) => {
         if (!ignore) {
+          setLoadFailed(true);
           console.error(err);
           setErrorMsg('Error al conectar con el taller. Por favor, recarga.');
         }
@@ -289,7 +296,7 @@ const WorkshopPanelPage: React.FC = () => {
         </div>
       )}
 
-      {!loading && (
+      {!loading && !loadFailed && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
           <StatCard
             label="Novedades Abiertas"
@@ -317,6 +324,15 @@ const WorkshopPanelPage: React.FC = () => {
 
       {loading ? (
         <Skeleton label="Cargando datos del taller…" rows={8} />
+      ) : loadFailed ? (
+        <div className="glass-panel p-8 flex flex-col items-center gap-3 text-center">
+          <AlertTriangle className="text-danger" size={36} />
+          <p className="font-semibold text-gray-700">No se pudo cargar el taller.</p>
+          <p className="text-muted text-xs">Revisa tu conexión e inténtalo de nuevo.</p>
+          <Button variant="secondary" fullWidth={false} onClick={() => void loadData()}>
+            Reintentar
+          </Button>
+        </div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
           {/* Panel Izquierdo: Libro de Novedades (Alertas de Inspección) */}
@@ -627,7 +643,9 @@ const WorkshopPanelPage: React.FC = () => {
       {/* MODAL 2: Cerrar Orden de Trabajo (Insumos) */}
       <Modal
         isOpen={isCloseModalOpen}
-        onClose={() => setIsCloseModalOpen(false)}
+        onClose={() => {
+          if (pendingRemoveId === null) setIsCloseModalOpen(false);
+        }}
         title="Firmar Egreso Técnico de Vehículo"
         size="lg"
         footer={
@@ -715,6 +733,7 @@ const WorkshopPanelPage: React.FC = () => {
               {/* Autocomplete Input */}
               <div className="relative">
                 <Input
+                  aria-label="Buscar repuesto o insumo"
                   placeholder="Buscar repuesto (ej: Aceite, Pastillas, Filtros)..."
                   value={suppliesSearch}
                   onChange={(e) => setSuppliesSearch(e.target.value)}
@@ -778,6 +797,7 @@ const WorkshopPanelPage: React.FC = () => {
                               type="number"
                               min="1"
                               value={item.quantity}
+                              aria-label={`Cantidad utilizada de ${item.supply.supply_name}`}
                               onChange={(e) =>
                                 handleQtyChange(
                                   item.supply.id,
@@ -802,7 +822,8 @@ const WorkshopPanelPage: React.FC = () => {
                           <td className="p-3 text-center">
                             <button
                               type="button"
-                              onClick={() => handleRemoveSupply(item.supply.id)}
+                              aria-label={`Quitar ${item.supply.supply_name}`}
+                              onClick={() => setPendingRemoveId(item.supply.id)}
                               className="text-gray-400 hover:text-danger p-1 rounded-md"
                             >
                               <Trash2 size={16} />
@@ -818,6 +839,20 @@ const WorkshopPanelPage: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      <ConfirmModal
+        isOpen={pendingRemoveId !== null}
+        title="Quitar insumo"
+        message="¿Quitar este insumo de la orden? Podrás volver a agregarlo después."
+        confirmLabel="Quitar"
+        variant="danger"
+        onConfirm={() => {
+          if (pendingRemoveId !== null) handleRemoveSupply(pendingRemoveId);
+          setPendingRemoveId(null);
+        }}
+        onCancel={() => setPendingRemoveId(null)}
+      />
+
     </div>
   );
 };

@@ -19,7 +19,7 @@ import {
   UserRound,
   Clock,
 } from 'lucide-react';
-import { geocodePlace, getCurrentPosition, isLikelyEcuadorCoordinate } from '@/lib/geo';
+import { geocodePlace, isLikelyEcuadorCoordinate } from '@/lib/geo';
 import { formatDateTimeReadable, formatTripMoment } from '@/lib/datetime';
 import RouteMapView, { type MapMarker } from '@/components/RouteMapView';
 import {
@@ -33,10 +33,8 @@ import {
 import {
   modulesApi,
   type DriverCompensationRecord,
-  type DriverTripRecord,
   type DriverVehicleResponse,
   type MobilizationRequestSummary,
-  type RouteStopRecord,
   type SupplyInventoryRecord,
   type WorkOrderRecord,
 } from '../api';
@@ -45,258 +43,7 @@ import SearchableSelect from '@/components/SearchableSelect';
 import { distinctFilterOptions } from '@/lib/selectFilters';
 import { isActiveRequestStatus } from '@/lib/requestStatus';
 import Skeleton from '@/components/Skeleton';
-
-export function ConductorStopsPage() {
-  const [trips, setTrips] = useState<DriverTripRecord[]>([]);
-  const [selected, setSelected] = useState<number | ''>('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [destinationFilter, setDestinationFilter] = useState('');
-  const statusOptions = useMemo(
-    () =>
-      distinctFilterOptions(trips, (t) => t.trip_status, (v) =>
-        labelOf(TRIP_STATUS_LABEL, v)
-      ),
-    [trips]
-  );
-  const destinationOptions = useMemo(
-    () => distinctFilterOptions(trips, (t) => t.request?.destination),
-    [trips]
-  );
-  const [stops, setStops] = useState<RouteStopRecord[]>([]);
-  const [form, setForm] = useState({
-    location: '',
-    odometer_km: '',
-    notes: '',
-    latitude: '' as string,
-    longitude: '' as string,
-  });
-  const [msg, setMsg] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    void modulesApi
-      .myTrips()
-      .then((r) =>
-        setTrips(
-          (r.data || []).filter((t) => t.driver_response === 'aceptado')
-        )
-      );
-  }, []);
-
-  const loadStops = async (id: number) => {
-    const { data } = await modulesApi.stops(id);
-    setStops(data || []);
-  };
-
-  const captureGps = async () => {
-    setError(null);
-    try {
-      const pos = await getCurrentPosition();
-      setForm((f) => ({
-        ...f,
-        latitude: String(pos.lat),
-        longitude: String(pos.lng),
-        location:
-          f.location ||
-          `Punto GPS ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`,
-      }));
-      setMsg('Ubicacion GPS capturada.');
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'No se pudo capturar GPS.');
-    }
-  };
-
-  const add = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selected) return;
-    setError(null);
-    const { data } = await modulesApi.addStop(Number(selected), {
-      location: form.location,
-      odometer_km: form.odometer_km ? Number(form.odometer_km) : undefined,
-      notes: form.notes,
-      arrival_time: new Date().toISOString(),
-      latitude: form.latitude ? Number(form.latitude) : undefined,
-      longitude: form.longitude ? Number(form.longitude) : undefined,
-    });
-    setMsg(data.message);
-    setForm({
-      location: '',
-      odometer_km: '',
-      notes: '',
-      latitude: '',
-      longitude: '',
-    });
-    await loadStops(Number(selected));
-  };
-
-  return (
-    <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
-      <HeroMetricCard
-        badge="Mis Viajes"
-        badgeVariant="indigo"
-        title="Registrar Paradas de Hoja de Ruta"
-        description="Registro de hitos y coordenadas GPS del dispositivo durante el trayecto. Esas coordenadas alimentan la trazabilidad y el mapa cartográfico oficial."
-        metricValue={selected ? String(stops.length) : String(trips.length)}
-        metricLabel={selected ? 'PARADAS REGISTRADAS' : 'VIAJES ASIGNADOS'}
-      />
-      {msg && <div className="alert alert-info" role="status">{msg}</div>}
-      {error && <div className="alert alert-danger" role="alert">{error}</div>}
-      <div className="module-panel" style={{ marginBottom: 16 }}>
-        <SearchableSelect
-          label="Viaje"
-          value={selected}
-          placeholder="Seleccione viaje…"
-          clearable
-          onChange={(next) => {
-            setSelected(next);
-            if (next) void loadStops(next);
-          }}
-          filters={[
-            { key: 'estado', label: 'Estado', options: statusOptions, value: statusFilter, onChange: setStatusFilter },
-            { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
-          ]}
-          options={trips.map((t) => ({
-            value: t.id,
-            label: `#${t.id} · ${t.request?.destination ?? ''}`,
-            filterValues: {
-              estado: t.trip_status,
-              destino: t.request?.destination,
-            },
-          }))}
-        />
-      </div>
-      {selected && (
-        <form
-          className="module-panel"
-          onSubmit={(e) => void add(e)}
-          style={{ marginBottom: 16, display: 'grid', gap: 12 }}
-        >
-          <div className="form-group">
-            <label className="form-label" htmlFor="stop-location">
-              Ubicación o cantón visitado <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="stop-location"
-              className="form-input"
-              placeholder="Ej. Cantón Chone, Campus El Carmen, Bahía de Caráquez"
-              value={form.location}
-              onChange={(e) => setForm({ ...form, location: e.target.value })}
-              required
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div className="form-group">
-              <label className="form-label" htmlFor="stop-odometer">
-                Odómetro (km)
-              </label>
-              <input
-                id="stop-odometer"
-                className="form-input"
-                type="number"
-                placeholder="Ej. 124500"
-                value={form.odometer_km}
-                onChange={(e) =>
-                  setForm({ ...form, odometer_km: e.target.value })
-                }
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="stop-lat">
-                Latitud
-              </label>
-              <input
-                id="stop-lat"
-                className="form-input"
-                placeholder="-0.9537"
-                value={form.latitude}
-                onChange={(e) => setForm({ ...form, latitude: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="stop-lng">
-                Longitud
-              </label>
-              <input
-                id="stop-lng"
-                className="form-input"
-                placeholder="-80.7189"
-                value={form.longitude}
-                onChange={(e) => setForm({ ...form, longitude: e.target.value })}
-              />
-            </div>
-            <div className="form-group flex flex-col justify-end">
-              <button
-                type="button"
-                className="btn btn-uleam-sso w-full justify-center"
-                onClick={() => void captureGps()}
-              >
-                <MapPin size={16} aria-hidden /> Capturar GPS
-              </button>
-            </div>
-          </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="stop-notes">
-              Notas u observaciones de la parada
-            </label>
-            <input
-              id="stop-notes"
-              className="form-input"
-              placeholder="Ej. Descenso de estudiantes para práctica de campo"
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            />
-          </div>
-          <div className="flex justify-end">
-            <button className="btn btn-primary" type="submit">
-              Registrar parada en ruta
-            </button>
-          </div>
-        </form>
-      )}
-      <div className="module-panel">
-        <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
-          <MapPin size={16} className="text-secondary" />
-          Hito de paradas registradas ({stops.length})
-        </h3>
-        {stops.length === 0 ? (
-          <p className="ops-muted text-xs">No se han registrado paradas intermedias aún.</p>
-        ) : (
-          <div className="space-y-2">
-            {stops.map((s) => (
-              <div
-                key={s.id}
-                className="p-3 rounded-lg border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center text-[11px] shrink-0">
-                    {s.sequence}
-                  </span>
-                  <strong className="text-slate-900 text-sm">
-                    {s.location || s.visited_canton}
-                  </strong>
-                </div>
-                <div className="flex items-center gap-3 text-slate-500 font-mono">
-                  {s.odometer_km !== null && s.odometer_km !== undefined && (
-                    <span className="bg-slate-100 px-2 py-0.5 rounded text-slate-700">
-                      {s.odometer_km} km
-                    </span>
-                  )}
-                  {s.latitude && s.longitude ? (
-                    <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                      <MapPin size={12} /> {s.latitude}, {s.longitude}
-                    </span>
-                  ) : (
-                    <span className="text-slate-400">Sin GPS</span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
+import ConfirmModal from '@/components/ConfirmModal';
 
 export function ConductorPaymentsPage() {
   const [rows, setRows] = useState<DriverCompensationRecord[]>([]);
@@ -305,7 +52,8 @@ export function ConductorPaymentsPage() {
   const [obs, setObs] = useState<Record<number, string>>({});
   const [disputing, setDisputing] = useState<Record<number, boolean>>({});
   const [busy, setBusy] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [pendingConfirm, setPendingConfirm] = useState<DriverCompensationRecord | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -321,7 +69,8 @@ export function ConductorPaymentsPage() {
     void modulesApi
       .myCompensations()
       .then((r) => setRows(r.data || []))
-      .catch(() => setError('No se pudieron cargar los pagos.'));
+      .catch(() => setError('No se pudieron cargar los pagos.'))
+      .finally(() => setLoading(false));
   }, []);
 
   const act = async (id: number, action: 'confirm' | 'dispute') => {
@@ -395,7 +144,25 @@ export function ConductorPaymentsPage() {
       {msg && <div className="alert alert-info" role="status">{msg}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
-      {rows.length === 0 ? (
+      <ConfirmModal
+        isOpen={pendingConfirm !== null}
+        title="Confirmar monto liquidado"
+        message={`¿Confirma que recibió el monto liquidado de ${money(pendingConfirm?.total_payout)}? Esta acción queda registrada.`}
+        confirmLabel="Confirmar monto"
+        isLoading={busy !== null}
+        onConfirm={() => {
+          const target = pendingConfirm;
+          setPendingConfirm(null);
+          if (target) void act(target.id, 'confirm');
+        }}
+        onCancel={() => setPendingConfirm(null)}
+      />
+
+      {loading ? (
+        <div className="module-panel pay-empty">
+          <span>Cargando pagos…</span>
+        </div>
+      ) : rows.length === 0 ? (
         <div className="module-panel pay-empty">
           <Wallet size={44} />
           <p>Sin pagos registrados.</p>
@@ -486,7 +253,7 @@ export function ConductorPaymentsPage() {
                           <button
                             className="btn btn-primary"
                             disabled={busy === r.id}
-                            onClick={() => void act(r.id, 'confirm')}
+                            onClick={() => setPendingConfirm(r)}
                           >
                             {busy === r.id ? 'Confirmando…' : 'Confirmar'}
                           </button>
@@ -650,10 +417,11 @@ export function ConductorNoveltyPage() {
             </label>
           </div>
 
-          <label className="form-label" style={{ marginTop: 14 }}>
+          <label htmlFor="novelty-description" className="form-label" style={{ marginTop: 14 }}>
             Descripción
           </label>
           <textarea
+            id="novelty-description"
             className="form-input"
             rows={4}
             placeholder="Describa el problema con el mayor detalle posible…"
@@ -684,8 +452,12 @@ export function ConductorNoveltyPage() {
 
 export function ConductorVehiclePage() {
   const [data, setData] = useState<DriverVehicleResponse | null>(null);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
-    void modulesApi.myVehicle().then((r) => setData(r.data));
+    void modulesApi
+      .myVehicle()
+      .then((r) => setData(r.data))
+      .finally(() => setLoading(false));
   }, []);
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
@@ -699,7 +471,7 @@ export function ConductorVehiclePage() {
       />
       <div className="module-panel">
         {!data?.vehicle ? (
-          <p>{data?.message || 'Sin asignación activa.'}</p>
+          <p>{loading ? 'Cargando asignación…' : data?.message || 'Sin asignación activa.'}</p>
         ) : (
           <>
             <p>
@@ -727,9 +499,13 @@ export function MechanicHistoryPage() {
   const [q, setQ] = useState('');
   const [type, setType] = useState('todos');
   const [status, setStatus] = useState('abierta');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    void modulesApi.workOrders().then((r) => setRows(r.data || []));
+    void modulesApi
+      .workOrders()
+      .then((r) => setRows(r.data || []))
+      .finally(() => setLoading(false));
   }, []);
 
   const filtered = rows.filter((r) => {
@@ -821,7 +597,7 @@ export function MechanicHistoryPage() {
 
         {filtered.length === 0 ? (
           <p className="ops-muted" style={{ textAlign: 'center', padding: 24 }}>
-            No hay órdenes de trabajo con esos filtros.
+            {loading ? 'Cargando órdenes…' : 'No hay órdenes de trabajo con esos filtros.'}
           </p>
         ) : (
           <div className="table-scroll">
@@ -924,9 +700,13 @@ export function LubricantsPage() {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('todos');
   const [status, setStatus] = useState('todos');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    void modulesApi.insumos().then((r) => setRows(r.data.data));
+    void modulesApi
+      .insumos()
+      .then((r) => setRows(r.data.data))
+      .finally(() => setLoading(false));
   }, []);
 
   const filtered = rows.filter((r) => {
@@ -1021,7 +801,7 @@ export function LubricantsPage() {
 
         {filtered.length === 0 ? (
           <p className="ops-muted" style={{ textAlign: 'center', padding: 24 }}>
-            No se encontraron insumos con esos filtros.
+            {loading ? 'Cargando insumos…' : 'No se encontraron insumos con esos filtros.'}
           </p>
         ) : (
           <div className="supply-grid">

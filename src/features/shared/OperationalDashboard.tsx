@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import api from '@/services/api';
 import { downloadApiFile } from '@/services/download';
-import { REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { MOBILIZATION_TYPE_LABEL, REQUEST_STATUS_LABEL, TRIP_STATUS_LABEL, labelOf } from '@/lib/labels';
 import type { RoleId } from '@/config/roles';
 import { useAlerts } from '@/context/AlertsContext';
 import ProcessPhaseLine, { type ProcessPhase } from './ProcessPhaseLine';
@@ -78,8 +78,17 @@ const TONE_HEX: Record<Tone, string> = {
   danger: '#dc3b3b',
 };
 
-function chartLabel(raw: string): string {
-  return labelOf(REQUEST_STATUS_LABEL, raw);
+const CHART_ITEM_LABEL: Record<string, string> = {
+  ...REQUEST_STATUS_LABEL,
+  ...TRIP_STATUS_LABEL,
+  aceptadas: 'Aceptadas',
+  aceptado: 'Aceptado',
+  ok: 'Al día',
+  vencido: 'Vencido',
+};
+
+function chartLabel(chartId: string, raw: string): string {
+  return labelOf(chartId === 'por_tipo' ? MOBILIZATION_TYPE_LABEL : CHART_ITEM_LABEL, raw);
 }
 
 function barTone(label: string): Tone {
@@ -120,11 +129,11 @@ function BarsChart({ chart }: { chart: Chart }) {
         const tone = barTone(item.label);
         return (
           <div key={item.label} className="ops-bar-row" role="listitem">
-            <span title={chartLabel(item.label)}>{chartLabel(item.label)}</span>
+            <span title={chartLabel(chart.id, item.label)}>{chartLabel(chart.id, item.label)}</span>
             <div
               className="ops-bar-track"
               role="img"
-              aria-label={`${chartLabel(item.label)}: ${item.value}`}
+              aria-label={`${chartLabel(chart.id, item.label)}: ${item.value}`}
             >
               <div
                 className={`ops-bar-fill is-${tone}`}
@@ -165,7 +174,7 @@ function DonutChart({ chart }: { chart: Chart }) {
     return acc;
   }, []);
 
-  const summary = slices.map((s) => `${chartLabel(s.label)} ${s.value} (${s.pct}%)`).join(', ');
+  const summary = slices.map((s) => `${chartLabel(chart.id, s.label)} ${s.value} (${s.pct}%)`).join(', ');
 
   return (
     <div className="ops-donut">
@@ -195,7 +204,7 @@ function DonutChart({ chart }: { chart: Chart }) {
         {slices.map((slice) => (
           <li key={slice.label}>
             <i className={`is-${slice.tone}`} />
-            <span>{chartLabel(slice.label)}</span>
+            <span>{chartLabel(chart.id, slice.label)}</span>
             <strong>{slice.value}</strong>
             <em>{slice.pct}%</em>
           </li>
@@ -307,14 +316,21 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
           <ul>
             {pendingAlerts.map((alert) => (
               <li key={alert.id}>
-                <Link
-                  to={alert.route || '#'}
-                  className={`ops-alert-chip is-${alert.severity}`}
-                  onClick={() => void markRead(alert.id)}
-                >
-                  <span>{alert.title}</span>
-                  <em>{alert.message}</em>
-                </Link>
+                {alert.route ? (
+                  <Link
+                    to={alert.route}
+                    className={`ops-alert-chip is-${alert.severity}`}
+                    onClick={() => void markRead(alert.id)}
+                  >
+                    <span>{alert.title}</span>
+                    <em>{alert.message}</em>
+                  </Link>
+                ) : (
+                  <div className={`ops-alert-chip is-${alert.severity}`}>
+                    <span>{alert.title}</span>
+                    <em>{alert.message}</em>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -352,7 +368,7 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
               <p className="ops-muted">No hay pendientes. El flujo está al día.</p>
             ) : (
               <ul>
-                {data.queue.slice(0, 5).map((item) => (
+                {data.queue.map((item) => (
                   <li key={item.id}>
                     <Link to={item.href} className={item.count === 0 ? 'is-zero' : undefined}>
                       <span className="ops-queue-count">{item.count}</span>
@@ -397,7 +413,7 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
                   <li key={row.id}>
                     <Link to={row.href}>
                       <strong>{row.label}</strong>
-                      <span>{chartLabel(row.meta)}</span>
+                      <span>{labelOf(CHART_ITEM_LABEL, row.meta)}</span>
                     </Link>
                     {row.phases && row.phases.length > 0 && (
                       <ProcessPhaseLine phases={row.phases} compact />

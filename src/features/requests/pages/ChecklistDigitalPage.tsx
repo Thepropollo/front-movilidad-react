@@ -23,6 +23,7 @@ import {
 } from '../api/inspection';
 import { revealOnMount } from '@/lib/reveal';
 import Skeleton from '@/components/Skeleton';
+import ConfirmModal from '@/components/ConfirmModal';
 
 const ChecklistDigitalPage: React.FC = () => {
   const { roleIds } = useAuth();
@@ -64,6 +65,7 @@ const ChecklistDigitalPage: React.FC = () => {
   const [fetching, setFetching] = useState<boolean>(true);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirmArrival, setConfirmArrival] = useState<boolean>(false);
 
   // Fetch initial data
   const loadData = async () => {
@@ -158,8 +160,8 @@ const ChecklistDigitalPage: React.FC = () => {
   // Group components by category
   const categories = Array.from(new Set(components.map((c) => c.category)));
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!selectedSheet) return;
 
     const numMileage = Number(mileage);
@@ -460,7 +462,19 @@ const ChecklistDigitalPage: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!selectedSheet) return;
+                  // Cerrar el viaje es irreversible: confirmar antes si no hay novedades.
+                  if (isArrivalInspection && !hasMaloComponent) {
+                    setConfirmArrival(true);
+                    return;
+                  }
+                  void handleSubmit(e);
+                }}
+                className="flex flex-col gap-6"
+              >
                 <div className="sgv-dark-form-card p-6 sm:p-8">
                   <div className="sgv-dark-form-header">
                     <h2 className="sgv-dark-form-title flex items-center gap-2">
@@ -628,6 +642,19 @@ const ChecklistDigitalPage: React.FC = () => {
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={confirmArrival}
+        title="Registrar llegada y cerrar viaje"
+        message="¿Registrar la llegada y cerrar este viaje? Ya no podrá modificarse el checklist."
+        confirmLabel="Cerrar viaje"
+        variant="danger"
+        isLoading={loading}
+        onConfirm={() => {
+          setConfirmArrival(false);
+          void handleSubmit();
+        }}
+        onCancel={() => setConfirmArrival(false)}
+      />
     </div>
   );
 };

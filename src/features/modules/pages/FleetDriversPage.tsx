@@ -3,6 +3,7 @@ import { Search, User, UserCheck, UserX, ShieldCheck } from 'lucide-react';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
 import Modal from '@/components/Modal';
+import ConfirmModal from '@/components/ConfirmModal';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import Skeleton from '@/components/Skeleton';
@@ -49,6 +50,7 @@ export default function FleetDriversPage() {
   const [error, setError] = useState<string | null>(null);
   const [driverSearch, setDriverSearch] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [pendingToggle, setPendingToggle] = useState<DriverRecord | null>(null);
 
   const [loading, setLoading] = useState(true);
 
@@ -168,6 +170,8 @@ export default function FleetDriversPage() {
     } catch (err: unknown) {
       const er = err as { response?: { data?: { message?: string } } };
       setError(er.response?.data?.message || 'Error al actualizar.');
+    } finally {
+      setPendingToggle(null);
     }
   };
 
@@ -393,6 +397,22 @@ export default function FleetDriversPage() {
       </form>
       </Modal>
 
+      <ConfirmModal
+        isOpen={pendingToggle !== null}
+        title={pendingToggle?.is_available ? 'Desactivar conductor' : 'Activar conductor'}
+        message={
+          pendingToggle?.is_available
+            ? '¿Desactivar a este conductor? Dejará de poder ser asignado a viajes.'
+            : '¿Activar a este conductor? Volverá a estar disponible para asignaciones.'
+        }
+        confirmLabel={pendingToggle?.is_available ? 'Desactivar' : 'Activar'}
+        variant={pendingToggle?.is_available ? 'danger' : 'primary'}
+        onConfirm={() => {
+          if (pendingToggle) void toggleAvailability(pendingToggle);
+        }}
+        onCancel={() => setPendingToggle(null)}
+      />
+
       <div className="sgv-dark-table-card p-6">
         <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-200">
           <div>
@@ -479,7 +499,7 @@ export default function FleetDriversPage() {
                               : 'btn-dark-submit text-xs cursor-pointer'
                           }
                           style={{ padding: '6px 12px' }}
-                          onClick={() => void toggleAvailability(d)}
+                          onClick={() => setPendingToggle(d)}
                         >
                           {d.is_available ? 'Desactivar' : 'Activar'}
                         </button>

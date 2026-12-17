@@ -9,6 +9,7 @@ import { formatTripMoment } from '@/lib/datetime';
 import { MOBILIZATION_TYPE_LABEL, labelOf } from '@/lib/labels';
 import { distinctFilterOptions } from '@/lib/selectFilters';
 import { modulesApi } from '../api';
+import ConfirmModal from '@/components/ConfirmModal';
 import { useAlerts } from '@/context/AlertsContext';
 import ProcessPhaseLine, {
   type ProcessPhase,
@@ -43,6 +44,7 @@ export default function AuthorizePage() {
   const [observation, setObservation] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<number | null>(null);
+  const [pendingReject, setPendingReject] = useState<number | null>(null);
   const [destinationFilter, setDestinationFilter] = useState('');
 
   const load = async () => {
@@ -261,7 +263,7 @@ export default function AuthorizePage() {
                     type="button"
                     className="btn btn-danger text-xs uppercase tracking-wider px-5 py-2.5"
                     disabled={processingId !== null}
-                    onClick={() => void act(r.id, 'reject')}
+                    onClick={() => setPendingReject(r.id)}
                   >
                     Rechazar
                   </button>
@@ -271,6 +273,19 @@ export default function AuthorizePage() {
           </ul>
         )}
       </div>
+      <ConfirmModal
+        isOpen={pendingReject !== null}
+        title="Rechazar solicitud"
+        message="¿Rechazar esta solicitud? Se usará la observación ingresada y no podrá revertirse desde aquí."
+        confirmLabel="Rechazar"
+        variant="danger"
+        onConfirm={() => {
+          const id = pendingReject;
+          setPendingReject(null);
+          if (id !== null) void act(id, 'reject');
+        }}
+        onCancel={() => setPendingReject(null)}
+      />
     </section>
   );
 }

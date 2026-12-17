@@ -329,15 +329,22 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
       setOdometer('');
       setNote('');
 
-      const { data: refreshed } = await api.get(`/mapas/viajes/${selectedId}`);
-       setDetail(refreshed);
-       const refreshedMarkers = await buildMarkers(refreshed);
-       setMarkers(refreshedMarkers);
-       setNavigationStart(null);
-       setRoutePlan(await fetchRouteDetails(refreshedMarkers));
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
       setError(err.response?.data?.message || 'No se pudo registrar la parada.');
+      setRegistering(false);
+      return;
+    }
+    // La parada ya está guardada: un fallo aquí no es un fallo de registro.
+    try {
+      const { data: refreshed } = await api.get(`/mapas/viajes/${selectedId}`);
+      setDetail(refreshed);
+      const refreshedMarkers = await buildMarkers(refreshed);
+      setMarkers(refreshedMarkers);
+      setNavigationStart(null);
+      setRoutePlan(await fetchRouteDetails(refreshedMarkers));
+    } catch {
+      setError('La parada se guardó, pero no se pudo refrescar el mapa. Recargue la página.');
     } finally {
       setRegistering(false);
     }

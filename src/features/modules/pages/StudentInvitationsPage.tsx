@@ -3,6 +3,8 @@ import { UserCheck, UserX, Clock } from 'lucide-react';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import Skeleton from '@/components/Skeleton';
+import ConfirmModal from '@/components/ConfirmModal';
+import { REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
 
 interface InvitationRecord {
   id: number;
@@ -42,6 +44,7 @@ export default function StudentInvitationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<number | null>(null);
+  const [pendingAccept, setPendingAccept] = useState<number | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -169,7 +172,7 @@ export default function StudentInvitationsPage() {
               </p>
               <p className="ops-muted">
                 Estado: {INVITATION_STATUS_LABEL[r.invitation_status ?? r.status ?? 'invitado'] ?? (r.invitation_status ?? r.status ?? 'invitado')} · Solicitud:{' '}
-                {r.request?.status}
+                {labelOf(REQUEST_STATUS_LABEL, r.request?.status)}
               </p>
               {(r.invitation_status === 'invitado' || r.status === 'invitado') && (
                 <>
@@ -195,7 +198,7 @@ export default function StudentInvitationsPage() {
                   type="button"
                   className="btn btn-primary"
                   disabled={processingId !== null}
-                  onClick={() => void respond(r.id, 'accept')}
+                  onClick={() => setPendingAccept(r.id)}
                 >
                   Aceptar
                 </button>
@@ -213,6 +216,19 @@ export default function StudentInvitationsPage() {
         ))}
         </ul>
       )}
+      <ConfirmModal
+        isOpen={pendingAccept !== null}
+        title="Aceptar invitación"
+        message="¿Aceptar esta invitación? Quedará registrada como tu confirmación de participación."
+        confirmLabel="Aceptar"
+        isLoading={processingId !== null}
+        onConfirm={() => {
+          const id = pendingAccept;
+          setPendingAccept(null);
+          if (id !== null) void respond(id, 'accept');
+        }}
+        onCancel={() => setPendingAccept(null)}
+      />
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { Search, Fuel, CheckCircle2, DollarSign } from 'lucide-react';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
 import Modal from '@/components/Modal';
+import ConfirmModal from '@/components/ConfirmModal';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import Skeleton from '@/components/Skeleton';
@@ -44,6 +45,7 @@ export default function GasStationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [stationSearch, setStationSearch] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [pendingToggle, setPendingToggle] = useState<StationRecord | null>(null);
 
   const [loading, setLoading] = useState(true);
 
@@ -159,6 +161,8 @@ export default function GasStationsPage() {
     } catch (err: unknown) {
       const er = err as { response?: { data?: { message?: string } } };
       setError(er.response?.data?.message || 'Error al actualizar.');
+    } finally {
+      setPendingToggle(null);
     }
   };
 
@@ -362,6 +366,22 @@ export default function GasStationsPage() {
       </form>
       </Modal>
 
+      <ConfirmModal
+        isOpen={pendingToggle !== null}
+        title={pendingToggle?.active_agreement ? 'Desactivar convenio' : 'Activar convenio'}
+        message={
+          pendingToggle?.active_agreement
+            ? '¿Desactivar este convenio? La estación dejará de aceptar cargas institucionales.'
+            : '¿Activar este convenio? La estación volverá a aceptar cargas institucionales.'
+        }
+        confirmLabel={pendingToggle?.active_agreement ? 'Desactivar' : 'Activar'}
+        variant={pendingToggle?.active_agreement ? 'danger' : 'primary'}
+        onConfirm={() => {
+          if (pendingToggle) void toggle(pendingToggle);
+        }}
+        onCancel={() => setPendingToggle(null)}
+      />
+
       <div className="sgv-dark-table-card p-6">
         <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-200">
           <div>
@@ -459,7 +479,7 @@ export default function GasStationsPage() {
                               : 'btn-dark-submit text-xs cursor-pointer'
                           }
                           style={{ padding: '6px 12px' }}
-                          onClick={() => void toggle(s)}
+                          onClick={() => setPendingToggle(s)}
                         >
                           {s.active_agreement ? 'Desactivar' : 'Activar'}
                         </button>

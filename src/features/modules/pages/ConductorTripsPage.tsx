@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { formatTripMoment } from '@/lib/datetime';
+import ConfirmModal from '@/components/ConfirmModal';
 import { DRIVER_RESPONSE_LABEL, TRIP_STATUS_LABEL, labelOf } from '@/lib/labels';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
@@ -46,6 +47,7 @@ export default function ConductorTripsPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<number | null>(null);
+  const [pendingReject, setPendingReject] = useState<number | null>(null);
   const [showFinished, setShowFinished] = useState(false);
   // Activo: viaje no finalizado y sin rechazo del conductor (los rechazados se reasignan en otra pantalla).
   const visibleTrips = showFinished
@@ -230,7 +232,7 @@ export default function ConductorTripsPage() {
                           <span>Docente: <strong className="text-slate-800">{t.request.requester.first_name} {t.request.requester.last_name}</strong> {t.request.requester.faculty_institution ? `(${t.request.requester.faculty_institution})` : ''}</span>
                         </p>
                       )}
-                      {t.request?.occupant_count && (
+                      {!!t.request?.occupant_count && (
                         <p className="m-0 flex items-center gap-1.5">
                           <Users size={14} className="text-secondary shrink-0" />
                           <span>Pasajeros: <strong className="text-slate-800">{t.request.occupant_count} persona(s)</strong></span>
@@ -271,7 +273,7 @@ export default function ConductorTripsPage() {
                         type="button"
                         className="btn btn-danger text-xs uppercase tracking-wider px-5 py-2.5"
                         disabled={processingId !== null}
-                        onClick={() => void respond(t.id, 'reject')}
+                        onClick={() => setPendingReject(t.id)}
                       >
                         Rechazar
                       </button>
@@ -283,6 +285,19 @@ export default function ConductorTripsPage() {
           </ul>
         )}
       </div>
+      <ConfirmModal
+        isOpen={pendingReject !== null}
+        title="Rechazar viaje"
+        message="¿Rechazar este viaje? La solicitud volverá a Dirección de Transporte con la razón ingresada."
+        confirmLabel="Rechazar viaje"
+        variant="danger"
+        onConfirm={() => {
+          const id = pendingReject;
+          setPendingReject(null);
+          if (id !== null) void respond(id, 'reject');
+        }}
+        onCancel={() => setPendingReject(null)}
+      />
     </section>
   );
 }

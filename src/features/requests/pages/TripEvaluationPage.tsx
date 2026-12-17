@@ -267,7 +267,7 @@ export default function TripEvaluationPage() {
                 <div className="evaluation-trip-meta text-xs text-slate-500 mt-3 flex flex-wrap gap-4">
                   <span className="flex items-center gap-1.5"><CalendarDays size={14} className="text-secondary" aria-hidden />{formatTripMoment(selected.request.departure_date, selected.request.departure_time)}</span>
                   <span className="flex items-center gap-1.5"><UserRound size={14} className="text-secondary" aria-hidden />{selected.driver.user.first_name} {selected.driver.user.last_name}</span>
-                  <span className="flex items-center gap-1.5"><CarFront size={14} className="text-secondary" aria-hidden />{selected.vehicle.brand} {selected.vehicle.model} · {selected.vehicle.plate}</span>
+                  <span className="flex items-center gap-1.5"><CarFront size={14} className="text-secondary" aria-hidden />{selected.vehicle.brand ?? 'Sin dato'} {selected.vehicle.model ?? 'Sin dato'} · {selected.vehicle.plate}</span>
                 </div>
               </div>
 

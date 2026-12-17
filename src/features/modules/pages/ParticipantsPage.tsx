@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UserCheck, UserX, Clock } from 'lucide-react';
 import Button from '@/components/Button';
+import ConfirmModal from '@/components/ConfirmModal';
 import { formatDateReadable, formatDateTimeReadable } from '@/lib/datetime';
 import { INVITATION_STATUS_LABEL, REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
 import { distinctFilterOptions } from '@/lib/selectFilters';
@@ -59,6 +60,7 @@ interface StudentPagination {
 export default function ParticipantsPage() {
   const [solicitudes, setSolicitudes] = useState<SolicitudOption[]>([]);
   const [selected, setSelected] = useState<number | ''>('');
+  const [pendingInvite, setPendingInvite] = useState<{ id: number; name: string } | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [destinationFilter, setDestinationFilter] = useState('');
   const statusOptions = useMemo(
@@ -293,7 +295,9 @@ export default function ParticipantsPage() {
                         <Button
                           type="button"
                           fullWidth={false}
-                          onClick={() => void invite(s.id)}
+                          onClick={() =>
+                            setPendingInvite({ id: s.id, name: `${s.first_name} ${s.last_name}` })
+                          }
                         >
                           Invitar
                         </Button>
@@ -435,6 +439,18 @@ export default function ParticipantsPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={pendingInvite !== null}
+        title="Invitar participante"
+        message={`¿Invitar a ${pendingInvite?.name ?? 'este estudiante'} a la movilización?`}
+        confirmLabel="Invitar"
+        onConfirm={() => {
+          const target = pendingInvite;
+          setPendingInvite(null);
+          if (target) void invite(target.id);
+        }}
+        onCancel={() => setPendingInvite(null)}
+      />
     </section>
   );
 }

@@ -114,7 +114,7 @@ export default function Login() {
           <h2 id="login-title">Iniciar sesión</h2>
 
           {error && (
-            <div className="alert alert-danger" role="alert">
+            <div id="login-error" className="alert alert-danger" role="alert">
               {error}
             </div>
           )}
@@ -145,6 +145,7 @@ export default function Login() {
                 required
                 disabled={isSubmitting}
                 aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'login-error' : undefined}
               />
             </div>
 
@@ -160,6 +161,8 @@ export default function Login() {
                 onChange={(event) => setPassword(event.target.value)}
                 required
                 disabled={isSubmitting}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'login-error' : undefined}
               />
               <button
                 type="button"

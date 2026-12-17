@@ -17,7 +17,6 @@ export { default as DisponibilidadPage } from './pages/DisponibilidadPage';
 export { default as ReportsPage } from './pages/ReportsPage';
 export { default as InstitutionalDocumentsPage } from './pages/InstitutionalDocumentsPage';
 export {
-  ConductorStopsPage,
   ConductorPaymentsPage,
   ConductorNoveltyPage,
   ConductorVehiclePage,

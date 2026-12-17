@@ -3,6 +3,7 @@ import { Search, Car, Wrench, AlertTriangle } from 'lucide-react';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
 import Modal from '@/components/Modal';
+import ConfirmModal from '@/components/ConfirmModal';
 import { modulesApi } from '../api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import {
@@ -57,6 +58,7 @@ export default function FleetVehiclesPage() {
   const [documents, setDocuments] = useState(EMPTY_VEHICLE_DOCUMENTS);
   const [vehicleSearch, setVehicleSearch] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [pendingDeactivate, setPendingDeactivate] = useState<VehicleRecord | null>(null);
 
   const [loading, setLoading] = useState(true);
 
@@ -220,6 +222,8 @@ export default function FleetVehiclesPage() {
     } catch (err: unknown) {
       const er = err as { response?: { data?: { message?: string } } };
       setError(er.response?.data?.message || 'Error al actualizar.');
+    } finally {
+      setPendingDeactivate(null);
     }
   };
 
@@ -483,6 +487,18 @@ export default function FleetVehiclesPage() {
       </form>
       </Modal>
 
+      <ConfirmModal
+        isOpen={pendingDeactivate !== null}
+        title="Desactivar vehículo"
+        message="¿Desactivar este vehículo? No podrá ser asignado a viajes hasta reactivarlo."
+        confirmLabel="Desactivar"
+        variant="danger"
+        onConfirm={() => {
+          if (pendingDeactivate) void toggleStatus(pendingDeactivate);
+        }}
+        onCancel={() => setPendingDeactivate(null)}
+      />
+
       <div className="sgv-dark-table-card p-6">
         <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-200">
           <div>
@@ -581,7 +597,11 @@ export default function FleetVehiclesPage() {
                               : 'btn-dark-cancel text-xs cursor-pointer'
                           }
                           style={{ padding: '6px 12px' }}
-                          onClick={() => void toggleStatus(v)}
+                          onClick={() =>
+                            v.operational_status === 'inactivo'
+                              ? void toggleStatus(v)
+                              : setPendingDeactivate(v)
+                          }
                         >
                           {v.operational_status === 'inactivo'
                             ? 'Activar'

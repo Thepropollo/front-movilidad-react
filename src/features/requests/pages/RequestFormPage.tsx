@@ -382,8 +382,8 @@ const RequestForm: React.FC = () => {
 
           <form onSubmit={handleSimulate} className="space-y-4">
             <div className="form-group">
-              <label className="form-label">Tipo de movilización</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <span id="mobilization-type-label" className="form-label">Tipo de movilización</span>
+              <div role="group" aria-labelledby="mobilization-type-label" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => setMobilizationType('interna')}
@@ -555,8 +555,9 @@ const RequestForm: React.FC = () => {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Motivo del Viaje</label>
+              <label htmlFor="travel-reason" className="form-label">Motivo del Viaje</label>
               <textarea
+                id="travel-reason"
                 rows={3}
                 placeholder="Describa el propósito académico o administrativo de la comisión..."
                 value={travelReason}
@@ -610,8 +611,9 @@ const RequestForm: React.FC = () => {
               />
             </div>
             <div className="form-group">
-              <label className="form-label">Tipo de actividad (PST-01)</label>
+              <label htmlFor="activity-type" className="form-label">Tipo de actividad (PST-01)</label>
               <select
+                id="activity-type"
                 className="form-select"
                 value={activityType}
                 onChange={(e) => setActivityType(e.target.value)}

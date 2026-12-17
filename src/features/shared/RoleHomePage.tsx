@@ -41,7 +41,7 @@ export default function RoleHomePage({ focusRoles, title }: Props) {
       <header className="sg-page-head">
         <div>
           <p className="sg-kicker">
-            {greeting()}, {user?.first_name || 'bienvenido/a'}
+            {greeting()}{user?.first_name ? `, ${user.first_name}` : ''}
           </p>
           <h1 id="role-home-title">{title}</h1>
           {experience && <p className="sg-lead">{experience.promise}</p>}

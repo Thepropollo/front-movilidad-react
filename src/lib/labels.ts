@@ -52,8 +52,13 @@ export const REQUEST_STATUS_LABEL: Record<string, string> = {
   autorizada_secretaria: 'Autorizada por Secretaría',
   aprobado_rectorado: 'Aprobado por Rectorado',
   aprobada: 'Aprobada',
+  en_ruta: 'En ruta',
+  finalizada: 'Finalizada',
   rechazada: 'Rechazada',
   rechazado: 'Rechazado',
+  rechazada_rectorado: 'Rechazada por Rectorado',
+  rechazado_rectorado: 'Rechazado por Rectorado',
+  cancelada: 'Cancelada',
 };
 
 export const COMPENSATION_STATUS_LABEL: Record<string, string> = {

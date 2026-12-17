@@ -36,7 +36,7 @@ export default function ProcessPhaseLine({ phases, compact = false }: Props) {
           <span className="phase-line-copy">
             <strong>{compact ? phase.short || phase.label : phase.label}</strong>
             {!compact && (
-              <em>{STATE_LABEL[phase.state] || phase.state}</em>
+              <em>{STATE_LABEL[phase.state] ?? 'Sin estado'}</em>
             )}
           </span>
         </li>

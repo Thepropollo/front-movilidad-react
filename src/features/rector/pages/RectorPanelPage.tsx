@@ -4,6 +4,7 @@ import api from '@/services/api';
 import HeroMetricCard from '@/components/HeroMetricCard';
 import Button from '@/components/Button';
 import Modal from '@/components/Modal';
+import ConfirmModal from '@/components/ConfirmModal';
 import ProcessPhaseLine, {
   type ProcessPhase,
 } from '@/features/shared/ProcessPhaseLine';
@@ -43,7 +44,7 @@ interface RequestData {
 const RectorPanel: React.FC = () => {
   const { refresh } = useAlerts();
   const [requests, setRequests] = useState<RequestData[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
   const [errors, setErrors] = useState<string | null>(null);
 
   // Approval modal state
@@ -53,6 +54,7 @@ const RectorPanel: React.FC = () => {
   // Rejection state
   const [rejectingId, setRejectingId] = useState<number | null>(null);
   const [justification, setJustification] = useState<string>('');
+  const [confirmRejectId, setConfirmRejectId] = useState<number | null>(null);
 
   const fetchRequests = async () => {
     setLoading(true);
@@ -119,12 +121,19 @@ const RectorPanel: React.FC = () => {
     }
   };
 
-  const handleRejectSubmit = async (e: React.FormEvent, id: number) => {
+  const requestRejectConfirm = (e: React.FormEvent, id: number) => {
     e.preventDefault();
     if (!justification.trim()) {
       setActionError('Debe ingresar una justificación para rechazar la solicitud.');
       return;
     }
+    setActionError(null);
+    setConfirmRejectId(id);
+  };
+
+  const executeReject = async () => {
+    const id = confirmRejectId;
+    if (id === null) return;
     setLoading(true);
     setActionError(null);
     try {
@@ -132,6 +141,7 @@ const RectorPanel: React.FC = () => {
         action: 'reject',
         justification,
       });
+      setConfirmRejectId(null);
       setRejectingId(null);
       setJustification('');
       await fetchRequests();
@@ -144,7 +154,8 @@ const RectorPanel: React.FC = () => {
   };
 
   const pendingRequests = requests.filter(
-    (r: RequestData) => r.status === 'pendiente_rectorado'
+    (r: RequestData) =>
+      r.status === 'pendiente_rectorado' && r.mobilization_type === 'externa'
   );
   const processedRequests = useMemo(
     () =>
@@ -224,7 +235,20 @@ const RectorPanel: React.FC = () => {
             Solicitudes Pendientes ({pendingRequests.length})
           </h2>
 
-          {pendingRequests.length === 0 ? (
+          {pendingRequests.length === 0 && loading ? (
+            <div className="bg-white border rounded-xl p-8 text-center shadow-sm">
+              <p className="text-gray-500 font-semibold">Cargando solicitudes…</p>
+            </div>
+          ) : pendingRequests.length === 0 && errors ? (
+            <div className="bg-white border rounded-xl p-8 text-center shadow-sm">
+              <p className="text-gray-700 font-bold">No se pudieron cargar las solicitudes.</p>
+              <div className="mt-4">
+                <Button variant="secondary" fullWidth={false} onClick={() => void fetchRequests()}>
+                  Reintentar
+                </Button>
+              </div>
+            </div>
+          ) : pendingRequests.length === 0 ? (
             <div className="bg-white border rounded-xl p-8 text-center shadow-sm">
               <Check
                 className="mx-auto text-green-500 mb-3 bg-green-100 p-2.5 rounded-full"
@@ -319,10 +343,14 @@ const RectorPanel: React.FC = () => {
                   {/* Actions */}
                   {rejectingId === req.id ? (
                     <form
-                      onSubmit={(e) => handleRejectSubmit(e, req.id)}
+                      onSubmit={(e) => requestRejectConfirm(e, req.id)}
                       className="space-y-3 pt-3 border-t"
                     >
+                      <label htmlFor={`rejection-justification-${req.id}`} className="sr-only">
+                        Justificación del rechazo
+                      </label>
                       <textarea
+                        id={`rejection-justification-${req.id}`}
                         value={justification}
                         onChange={(e) => setJustification(e.target.value)}
                         placeholder="Ingrese la justificación técnica del rechazo..."
@@ -504,6 +532,22 @@ const RectorPanel: React.FC = () => {
           )}
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={confirmRejectId !== null}
+        title="Rechazar comisión"
+        message={
+          <>
+            ¿Rechazar esta solicitud de movilización? Se notificará el rechazo con la justificación ingresada.
+            {actionError && <span className="block mt-3 text-red-700 font-semibold">{actionError}</span>}
+          </>
+        }
+        confirmLabel="Rechazar solicitud"
+        variant="danger"
+        isLoading={loading}
+        onConfirm={() => void executeReject()}
+        onCancel={() => setConfirmRejectId(null)}
+      />
 
       {/* Modal de confirmación para aprobación */}
       <Modal
