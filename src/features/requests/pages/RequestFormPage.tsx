@@ -4,6 +4,7 @@ import {
   MapPin,
   Calendar,
   FileCheck2,
+  Building2,
   AlertTriangle,
   CheckCircle,
   RefreshCw,
@@ -15,11 +16,11 @@ import {
 import api from '@/services/api';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
-import LocationPicker, { type SelectedLocation } from '@/components/LocationPicker';
+import LocationPicker, { LOCATING_LABEL, type SelectedLocation } from '@/components/LocationPicker';
 import Modal from '@/components/Modal';
 import ShowFinishedToggle from '@/components/ShowFinishedToggle';
 import { formatDateReadable } from '@/lib/datetime';
-import { geocodePlace } from '@/lib/geo';
+import { geocodePlace, movilizacionPorUbicacion } from '@/lib/geo';
 import { isActiveRequestStatus } from '@/lib/requestStatus';
 import { MOBILIZATION_TYPE_LABEL, REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
 import ProcessPhaseLine, {
@@ -136,13 +137,18 @@ const RequestForm: React.FC = () => {
     };
   }, []);
 
-  const requestPayload = (fundsAccepted: boolean) => ({
-    mobilization_type: mobilizationType,
+  const requestPayload = (
+    fundsAccepted: boolean,
+    point: SelectedLocation = destinationPoint,
+    address: string = destinationAddress,
+    tipo: string = mobilizationType,
+  ) => ({
+    mobilization_type: tipo,
     origin,
     destination,
-    destination_address: destinationAddress.trim() || null,
-    destination_latitude: destinationPoint.lat,
-    destination_longitude: destinationPoint.lng,
+    destination_address: address.trim() || null,
+    destination_latitude: point.lat,
+    destination_longitude: point.lng,
     travel_reason: travelReason,
     occupant_count: Number(occupantCount) || 1,
     public_servants_count: Number(publicServantsCount) || 0,
@@ -159,6 +165,11 @@ const RequestForm: React.FC = () => {
   const handleDestinationLocation = (location: SelectedLocation) => {
     setDestinationPoint(location);
     setDestinationAddress(location.address);
+    // Solo dirección final; reemplaza el destino si está vacío o tiene el texto provisional.
+    const isFinal = !!location.address && location.address !== LOCATING_LABEL;
+    const destinationIsPlaceholder = !destination.trim() || destination === LOCATING_LABEL;
+    if (isFinal && destinationIsPlaceholder) setDestination(location.address);
+    if (isFinal) setMobilizationType(movilizacionPorUbicacion(location.address));
     setLocationError(null);
   };
 
@@ -182,6 +193,7 @@ const RequestForm: React.FC = () => {
         lng: location.lng,
         address: location.label || query,
       });
+      setMobilizationType(movilizacionPorUbicacion(location.label || query));
       setShowDestinationMap(true);
     } catch {
       setLocationError('No se pudo buscar la dirección. Puede marcar el punto manualmente.');
@@ -196,8 +208,28 @@ const RequestForm: React.FC = () => {
     setErrors(null);
     setSuccessMsg(null);
 
+    // Sin punto en el mapa: geocodifica el texto del destino (no bloquea si falla).
+    let point = destinationPoint;
+    let address = destinationAddress;
+    let tipo = mobilizationType;
+    if (point.lat === null && point.lng === null && destination.trim()) {
+      try {
+        const location = await geocodePlace(destination);
+        if (location) {
+          point = { lat: location.lat, lng: location.lng, address: location.label || destination };
+          address = point.address;
+          setDestinationPoint(point);
+          setDestinationAddress(address);
+          tipo = movilizacionPorUbicacion(address);
+          setMobilizationType(tipo);
+        }
+      } catch {
+        // Sigue sin coordenadas.
+      }
+    }
+
     try {
-      const response = await api.post('/solicitudes', requestPayload(false));
+      const response = await api.post('/solicitudes', requestPayload(false, point, address, tipo));
 
       if (response.data.requires_confirmation) {
         setPreCalcData(response.data);
@@ -420,7 +452,7 @@ const RequestForm: React.FC = () => {
             <div className="grid grid-cols-2 gap-4">
               <Input
                 label="Origen"
-                icon={<MapPin size={16} />}
+                icon={<Building2 size={16} />}
                 value={origin}
                 onChange={(e) => setOrigin(e.target.value)}
                 required

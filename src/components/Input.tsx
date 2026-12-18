@@ -46,7 +46,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             ref={ref}
             className={`form-input ${className}`.trim()}
-            style={icon ? undefined : { paddingLeft: '16px' }}
+            style={{ paddingLeft: icon ? '44px' : '16px' }}
             {...props}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${inputId}-error` : undefined}

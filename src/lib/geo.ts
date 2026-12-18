@@ -46,6 +46,12 @@ export function isLikelyEcuadorCoordinate(lat: number, lng: number): boolean {
   );
 }
 
+/** Tipo de movilización según la provincia del label de Nominatim: 'interna' si es Manabí, 'externa' si no. */
+export function movilizacionPorUbicacion(label: string): 'interna' | 'externa' {
+  const normalizado = label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return normalizado.includes('manabi') ? 'interna' : 'externa';
+}
+
 /** Geocodifica un lugar en Ecuador (OpenStreetMap Nominatim). */
 export async function geocodePlace(query: string): Promise<LatLng | null> {
   const q = query.trim();

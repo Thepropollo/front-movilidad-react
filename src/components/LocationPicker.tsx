@@ -3,6 +3,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { reverseGeocode, ULEAM_CENTER } from '@/lib/geo';
 
+export const LOCATING_LABEL = 'Buscando dirección…';
+
 export type SelectedLocation = {
   lat: number | null;
   lng: number | null;
@@ -61,7 +63,7 @@ export default function LocationPicker({ value, onChange, height = 250 }: Props)
       const { lat, lng } = event.latlng;
       markerRef.current?.remove();
       markerRef.current = L.marker([lat, lng], { icon: selectedIcon }).addTo(map);
-      onChangeRef.current({ lat, lng, address: 'Buscando dirección…' });
+      onChangeRef.current({ lat, lng, address: LOCATING_LABEL });
 
       void reverseGeocode(lat, lng)
         .then((location) => {
