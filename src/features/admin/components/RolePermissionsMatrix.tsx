@@ -100,6 +100,7 @@ export default function RolePermissionsMatrix({
     return () => {
       ignore = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo se carga al montar
   }, []);
 
   const retry = () => {

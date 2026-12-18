@@ -16,60 +16,60 @@ import { homeForRoles, type RoleId } from './config/roles';
 
 const LoginPage = lazy(() => import('@features/auth/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@features/auth/pages/RegisterPage'));
-const ChecklistDigitalPage = lazy(() => import('@features/requests/pages/ChecklistDigitalPage'));
-const DriverFuelTicketsPage = lazy(() => import('@features/requests/pages/DriverFuelTicketsPage'));
-const GasStationDispatcherPage = lazy(() => import('@features/requests/pages/GasStationDispatcherPage'));
-const PendingFeedbackBanner = lazy(() => import('@features/requests/components/PendingFeedbackBanner'));
-const RequestFormPage = lazy(() => import('@features/requests/pages/RequestFormPage'));
-const TripEvaluationPage = lazy(() => import('@features/requests/pages/TripEvaluationPage'));
-const TeacherLiquidationPage = lazy(() => import('@features/requests/pages/TeacherLiquidationPage'));
-const TransportAuditPanelPage = lazy(() => import('@features/requests/pages/TransportAuditPanelPage'));
+const ChecklistDigitalPage = lazy(() => import('@features/workshop/pages/ChecklistDigitalPage'));
+const DriverFuelTicketsPage = lazy(() => import('@features/fuel/pages/DriverFuelTicketsPage'));
+const GasStationDispatcherPage = lazy(() => import('@features/fuel/pages/GasStationDispatcherPage'));
+const PendingFeedbackBanner = lazy(() => import('@features/trips/components/PendingFeedbackBanner'));
+const RequestFormPage = lazy(() => import('@features/solicitudes/pages/RequestFormPage'));
+const TripEvaluationPage = lazy(() => import('@features/trips/pages/TripEvaluationPage'));
+const TeacherLiquidationPage = lazy(() => import('@features/compensations/pages/TeacherLiquidationPage'));
+const TransportAuditPanelPage = lazy(() => import('@features/compensations/pages/TransportAuditPanelPage'));
 const RectorPanelPage = lazy(() => import('@features/rector/pages/RectorPanelPage'));
 const TransportPanelPage = lazy(() => import('@features/transport/pages/TransportPanelPage'));
 const WorkshopPanelPage = lazy(() => import('@features/workshop/pages/WorkshopPanelPage'));
-const AgendaPage = lazy(() => import('@features/modules/pages/AgendaPage'));
-const AuthorizePage = lazy(() => import('@features/modules/pages/AuthorizePage'));
-const ConductorTripsPage = lazy(() => import('@features/modules/pages/ConductorTripsPage'));
-const ConductorRouteMapPage = lazy(() => import('@features/modules/pages/ConductorRouteMapPage'));
+const AgendaPage = lazy(() => import('@features/trips/pages/AgendaPage'));
+const AuthorizePage = lazy(() => import('@features/solicitudes/pages/AuthorizePage'));
+const ConductorTripsPage = lazy(() => import('@features/trips/pages/ConductorTripsPage'));
+const ConductorRouteMapPage = lazy(() => import('@features/trips/pages/ConductorRouteMapPage'));
 const UsersRolesPage = lazy(() =>
   import('@features/admin/pages/UsersRolesPage')
 );
 const AuditRequestsPage = lazy(() =>
   import('@features/admin/pages/AuditRequestsPage')
 );
-const DisponibilidadPage = lazy(() => import('@features/modules/pages/DisponibilidadPage'));
-const FleetDriversPage = lazy(() => import('@features/modules/pages/FleetDriversPage'));
-const FleetStatusPage = lazy(() => import('@features/modules/pages/FleetStatusPage'));
-const FleetVehiclesPage = lazy(() => import('@features/modules/pages/FleetVehiclesPage'));
-const FlujoPage = lazy(() => import('@features/modules/pages/FlujoPage'));
-const GasStationsPage = lazy(() => import('@features/modules/pages/GasStationsPage'));
-const MapPage = lazy(() => import('@features/modules/pages/MapPage'));
-const ParticipantsPage = lazy(() => import('@features/modules/pages/ParticipantsPage'));
-const ReassignPage = lazy(() => import('@features/modules/pages/ReassignPage'));
-const ReportsPage = lazy(() => import('@features/modules/pages/ReportsPage'));
-const InstitutionalDocumentsPage = lazy(() => import('@features/modules/pages/InstitutionalDocumentsPage'));
-const RateConfigurationPage = lazy(() => import('@features/modules/pages/RateConfigurationPage'));
-const StudentInvitationsPage = lazy(() => import('@features/modules/pages/StudentInvitationsPage'));
+const DisponibilidadPage = lazy(() => import('@features/vehicles/pages/DisponibilidadPage'));
+const FleetDriversPage = lazy(() => import('@features/vehicles/pages/FleetDriversPage'));
+const FleetStatusPage = lazy(() => import('@features/vehicles/pages/FleetStatusPage'));
+const FleetVehiclesPage = lazy(() => import('@features/vehicles/pages/FleetVehiclesPage'));
+const FlujoPage = lazy(() => import('@features/solicitudes/pages/FlujoPage'));
+const GasStationsPage = lazy(() => import('@features/fuel/pages/GasStationsPage'));
+const MapPage = lazy(() => import('@features/trips/pages/MapPage'));
+const ParticipantsPage = lazy(() => import('@features/solicitudes/pages/ParticipantsPage'));
+const ReassignPage = lazy(() => import('@features/trips/pages/ReassignPage'));
+const ReportsPage = lazy(() => import('@features/reports/pages/ReportsPage'));
+const InstitutionalDocumentsPage = lazy(() => import('@features/documents/pages/InstitutionalDocumentsPage'));
+const RateConfigurationPage = lazy(() => import('@features/admin/pages/RateConfigurationPage'));
+const StudentInvitationsPage = lazy(() => import('@features/solicitudes/pages/StudentInvitationsPage'));
 const ConductorNoveltyPage = lazy(() =>
-  import('@features/modules/pages/ConductorOpsPages').then((module) => ({ default: module.ConductorNoveltyPage }))
+  import('@features/trips/pages/ConductorOpsPages').then((module) => ({ default: module.ConductorNoveltyPage }))
 );
 const ConductorPaymentsPage = lazy(() =>
-  import('@features/modules/pages/ConductorOpsPages').then((module) => ({ default: module.ConductorPaymentsPage }))
+  import('@features/trips/pages/ConductorOpsPages').then((module) => ({ default: module.ConductorPaymentsPage }))
 );
 const ConductorVehiclePage = lazy(() =>
-  import('@features/modules/pages/ConductorOpsPages').then((module) => ({ default: module.ConductorVehiclePage }))
+  import('@features/trips/pages/ConductorOpsPages').then((module) => ({ default: module.ConductorVehiclePage }))
 );
 const DocumentsHistoryPage = lazy(() =>
-  import('@features/modules/pages/ConductorOpsPages').then((module) => ({ default: module.DocumentsHistoryPage }))
+  import('@features/trips/pages/ConductorOpsPages').then((module) => ({ default: module.DocumentsHistoryPage }))
 );
 const LubricantsPage = lazy(() =>
-  import('@features/modules/pages/ConductorOpsPages').then((module) => ({ default: module.LubricantsPage }))
+  import('@features/trips/pages/ConductorOpsPages').then((module) => ({ default: module.LubricantsPage }))
 );
 const MechanicHistoryPage = lazy(() =>
-  import('@features/modules/pages/ConductorOpsPages').then((module) => ({ default: module.MechanicHistoryPage }))
+  import('@features/trips/pages/ConductorOpsPages').then((module) => ({ default: module.MechanicHistoryPage }))
 );
 const TripDetailPage = lazy(() =>
-  import('@features/modules/pages/ConductorOpsPages').then((module) => ({ default: module.TripDetailPage }))
+  import('@features/trips/pages/ConductorOpsPages').then((module) => ({ default: module.TripDetailPage }))
 );
 
 const allowRegister = import.meta.env.VITE_ALLOW_REGISTER === 'true';

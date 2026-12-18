@@ -707,14 +707,6 @@ export function navForRoles(roles: RoleId[]): NavItem[] {
   return NAV_ITEMS.filter((item) => item.roles.some((r) => roles.includes(r)));
 }
 
-export function primaryNav(items: NavItem[]): NavItem[] {
-  return items.filter((item) => item.priority === 'primary');
-}
-
-export function secondaryNav(items: NavItem[]): NavItem[] {
-  return items.filter((item) => item.priority === 'secondary');
-}
-
 export function groupNavByModule(items: NavItem[]): Record<string, NavItem[]> {
   return items.reduce<Record<string, NavItem[]>>((acc, item) => {
     acc[item.module] = acc[item.module] ?? [];

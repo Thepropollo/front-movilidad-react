@@ -1,10 +1,3 @@
-export const OPERATIONAL_STATUS_LABEL: Record<string, string> = {
-  disponible: 'Disponible',
-  en_viaje: 'En viaje',
-  en_taller: 'En taller',
-  inactivo: 'Inactivo',
-};
-
 export const FUEL_TYPE_LABEL: Record<string, string> = {
   diesel: 'Diésel',
   extra: 'Extra',
@@ -88,8 +81,4 @@ export function labelOf(
 ): string {
   if (value === null || value === undefined || value === '') return '—';
   return map[value] ?? value;
-}
-
-export function yesNo(value: unknown): string {
-  return value ? 'Sí' : 'No';
 }
