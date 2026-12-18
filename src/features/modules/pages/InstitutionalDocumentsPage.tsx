@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Eye, FileUp, FileText, PenLine } from 'lucide-react';
+import { Download, Eye, FileUp, FileText } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { downloadApiFile, fetchApiBlob } from '@/services/download';
@@ -14,17 +14,6 @@ import Skeleton from '@/components/Skeleton';
 
 type Catalog = Record<string, { code: string; label: string }>;
 
-type SignatureSlot = {
-  slot: string;
-  label: string;
-  signed: boolean;
-  signer?: string | null;
-  signed_at?: string | null;
-  can_sign: boolean;
-  valid?: boolean | null;
-  fingerprint?: string | null;
-};
-
 type DocRow = {
   id: number;
   document_type: string;
@@ -37,7 +26,18 @@ type DocRow = {
   author?: { first_name: string; last_name: string };
   request?: { destination?: string };
   can_download?: boolean;
-  signature_slots?: SignatureSlot[];
+};
+
+// Qué vínculo necesita cada formato (espejo de GenerateInstitutionalDocumentAction).
+const VINCULOS_POR_FORMATO: Record<string, Array<'request' | 'work' | 'issue'>> = {
+  orden_movilizacion: ['request'],
+  hoja_ruta: ['request'],
+  acta_entrega: ['request'],
+  orden_taller: ['work'],
+  provision_lubricantes: ['work'],
+  libro_novedades: ['issue'],
+  informe_mensual: [],
+  control_aceite: [],
 };
 
 const DOCUMENT_HELP: Record<string, string> = {
@@ -85,14 +85,16 @@ export default function InstitutionalDocumentsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<DocRow | null>(null);
-  const [mode, setMode] = useState<'view' | 'sign'>('view');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [signSlot, setSignSlot] = useState('');
-  const [signOk, setSignOk] = useState(false);
 
   const isSecretaria = roleIds.includes('secretaria');
   const isMechanic = roleIds.includes('mecanico');
   const isDriver = roleIds.includes('conductor');
+
+  const vinculos = VINCULOS_POR_FORMATO[type] ?? [];
+  const usaSolicitud = vinculos.includes('request');
+  const usaOrdenTaller = vinculos.includes('work');
+  const usaNovedad = vinculos.includes('issue');
 
   const allowedTypes = useMemo(() => {
     const keys = Object.keys(catalog);
@@ -167,7 +169,7 @@ export default function InstitutionalDocumentsPage() {
     return fetchApiBlob(`/documentos/${id}/archivo`);
   };
 
-  const openDocument = async (doc: DocRow, nextMode: 'view' | 'sign') => {
+  const openDocument = async (doc: DocRow) => {
     if (!doc.can_download) return;
     setError(null);
     setBusy(true);
@@ -176,10 +178,6 @@ export default function InstitutionalDocumentsPage() {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(URL.createObjectURL(blob));
       setActive(doc);
-      setMode(nextMode);
-      const first = (doc.signature_slots || []).find((s) => s.can_sign);
-      setSignSlot(first?.slot || '');
-      setSignOk(false);
     } catch (err: unknown) {
       // responseType blob: el mensaje JSON del backend (422) llega como Blob
       const data = (err as { response?: { data?: unknown } }).response?.data;
@@ -221,18 +219,13 @@ export default function InstitutionalDocumentsPage() {
     try {
       const { data } = await api.post('/documentos/generar', {
         type,
-        request_id: requestId || undefined,
-        work_order_id: workOrderId || undefined,
-        issue_log_id: issueLogId || undefined,
+        request_id: usaSolicitud ? requestId || undefined : undefined,
+        work_order_id: usaOrdenTaller ? workOrderId || undefined : undefined,
+        issue_log_id: usaNovedad ? issueLogId || undefined : undefined,
       });
-      setGenMsg('Documento listo. Revíselo y firme encima si le corresponde.');
+      setGenMsg('Documento listo para revisar.');
       await load();
-      if (data.document) {
-        const canSign = (data.document.signature_slots || []).some(
-          (s: SignatureSlot) => s.can_sign
-        );
-        await openDocument(data.document, canSign ? 'sign' : 'view');
-      }
+      if (data.document) await openDocument(data.document);
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } };
       setGenError(
@@ -257,9 +250,9 @@ export default function InstitutionalDocumentsPage() {
       const body = new FormData();
       body.append('type', type);
       body.append('file', file);
-      if (requestId) body.append('request_id', String(requestId));
-      if (workOrderId) body.append('work_order_id', String(workOrderId));
-      if (issueLogId) body.append('issue_log_id', String(issueLogId));
+      if (usaSolicitud && requestId) body.append('request_id', String(requestId));
+      if (usaOrdenTaller && workOrderId) body.append('work_order_id', String(workOrderId));
+      if (usaNovedad && issueLogId) body.append('issue_log_id', String(issueLogId));
       const { data } = await api.post('/documentos/adjuntar', body, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
@@ -280,50 +273,13 @@ export default function InstitutionalDocumentsPage() {
     setPreviewUrl(null);
   };
 
-  const submitSign = async () => {
-    if (!active) return;
-    if (!signSlot) {
-      setError('Seleccione el espacio de firma.');
-      return;
-    }
-    if (!signOk) {
-      setError('Debe aceptar que revisó el documento.');
-      return;
-    }
-    setBusy(true);
-    setMsg(null);
-    setError(null);
-    try {
-      const { data } = await api.post(`/documentos/${active.id}/firmar`, {
-        slot: signSlot,
-        declaration: true,
-      });
-      setMsg(data.message);
-      closePreview();
-      await load();
-    } catch (e: unknown) {
-      const err = e as {
-        response?: { data?: { message?: string; errors?: Record<string, string[]> } };
-      };
-      setError(
-        err.response?.data?.message ||
-          Object.values(err.response?.data?.errors || {}).flat()[0] ||
-          'No se pudo firmar el documento.'
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const canSignActive = (active?.signature_slots || []).some((s) => s.can_sign);
-
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6" aria-labelledby="docs-title">
       <HeroMetricCard
         badge="Documentos"
         badgeVariant="indigo"
-        title="Documentos oficiales y firmas"
-        description="Elija un formato, genérelo con los datos de la solicitud y fírmelo. Los documentos firmados quedan registrados para verificación."
+        title="Documentos oficiales"
+        description="Elija un formato, genérelo con los datos de la solicitud y descárguelo. Los documentos generados quedan registrados para verificación."
         metricValue={String(docs.length)}
         metricLabel="DOCUMENTOS ARCHIVADOS"
       />
@@ -360,14 +316,17 @@ export default function InstitutionalDocumentsPage() {
             Formato: {catalog[type].label}
           </p>
         )}
-        <label htmlFor="doc-request">
+        <label htmlFor="doc-request" style={{ flex: '1 1 260px', maxWidth: 420 }}>
           Solicitud
-          <p className="ops-muted text-xs">Opcional. Solo se usa si el formato lo necesita.</p>
+          <p className="ops-muted text-xs">
+            {usaSolicitud ? 'Requerida para este formato.' : 'No aplica a este formato.'}
+          </p>
           <SearchableSelect
             id="doc-request"
             value={requestId}
             placeholder="—"
             clearable
+            disabled={!usaSolicitud}
             filters={[
               { key: 'estado', label: 'Estado', options: requestStatusOptions, value: requestStatusFilter, onChange: setRequestStatusFilter },
               { key: 'destino', label: 'Destino', options: requestDestinationOptions, value: requestDestinationFilter, onChange: setRequestDestinationFilter },
@@ -382,14 +341,17 @@ export default function InstitutionalDocumentsPage() {
         </label>
         {(isMechanic || isSecretaria) && (
           <>
-            <label htmlFor="doc-ot">
+            <label htmlFor="doc-ot" style={{ flex: '1 1 260px', maxWidth: 420 }}>
               Orden de taller
-              <p className="ops-muted text-xs">Opcional. Solo se usa si el formato lo necesita.</p>
+              <p className="ops-muted text-xs">
+                {usaOrdenTaller ? 'Requerida para este formato.' : 'No aplica a este formato.'}
+              </p>
               <SearchableSelect
                 id="doc-ot"
                 value={workOrderId}
                 placeholder="—"
                 clearable
+                disabled={!usaOrdenTaller}
                 onChange={setWorkOrderId}
                 options={orders.map((o) => ({
                   value: o.id,
@@ -397,14 +359,17 @@ export default function InstitutionalDocumentsPage() {
                 }))}
               />
             </label>
-            <label htmlFor="doc-issue">
+            <label htmlFor="doc-issue" style={{ flex: '1 1 260px', maxWidth: 420 }}>
               Novedad
-              <p className="ops-muted text-xs">Opcional. Solo se usa si el formato lo necesita.</p>
+              <p className="ops-muted text-xs">
+                {usaNovedad ? 'Requerida para este formato.' : 'No aplica a este formato.'}
+              </p>
               <SearchableSelect
                 id="doc-issue"
                 value={issueLogId}
                 placeholder="—"
                 clearable
+                disabled={!usaNovedad}
                 onChange={setIssueLogId}
                 options={issues.map((i) => ({
                   value: i.id,
@@ -431,9 +396,9 @@ export default function InstitutionalDocumentsPage() {
       </div>
 
       <div className="module-panel" style={{ marginTop: 16 }}>
-        <h2 style={{ fontSize: 16, marginBottom: 8 }}>Adjuntar escaneado</h2>
+        <h2 style={{ fontSize: 16, marginBottom: 8 }}>Adjuntar documento escaneado</h2>
         <p className="ops-muted" style={{ marginBottom: 12 }}>
-          Si ya está firmado en papel o con certificado ULEAM, súbalo aquí.
+          Suba el documento escaneado o imagen del formato.
         </p>
         <div className="report-filters">
           <label htmlFor="doc-scan">
@@ -479,15 +444,11 @@ export default function InstitutionalDocumentsPage() {
                   <th scope="col">ID</th>
                   <th scope="col">Formato Institucional</th>
                   <th scope="col">Solicitud Vinculada</th>
-                  <th scope="col">Firmas Digitales</th>
                   <th scope="col" className="text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {docs.map((d) => {
-                  const slots = d.signature_slots || [];
-                  const signedCount = slots.filter((s) => s.signed).length;
-                  const canSign = slots.some((s) => s.can_sign);
                   return (
                     <tr key={d.id}>
                       <td className="font-semibold text-slate-800">#{d.id}</td>
@@ -515,41 +476,6 @@ export default function InstitutionalDocumentsPage() {
                           <span className="text-slate-500">—</span>
                         )}
                       </td>
-                      <td>
-                        {slots.length === 0 ? (
-                          <span className="text-slate-500">—</span>
-                        ) : (
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-slate-700">
-                                {signedCount}/{slots.length}
-                              </span>
-                              <span
-                                className={`sgv-badge ${
-                                  signedCount === slots.length
-                                    ? 'is-ok'
-                                    : signedCount > 0
-                                    ? 'is-gold'
-                                    : 'is-warn'
-                                }`}
-                              >
-                                {signedCount === slots.length
-                                  ? 'Completado'
-                                  : 'Firmas pendientes'}
-                              </span>
-                            </div>
-                            <span className="text-xs text-slate-500 break-words">
-                              {slots
-                                .map((s) =>
-                                  s.signed
-                                    ? `${s.label}: ${s.signer ?? 'firmado'}${s.valid ? ' ✓' : ''}`
-                                    : `${s.label}: pendiente`
-                                )
-                                .join(' · ')}
-                            </span>
-                          </div>
-                        )}
-                      </td>
                       <td className="text-right">
                         <div className="inline-flex items-center gap-1.5 justify-end">
                           {d.can_download && (
@@ -558,20 +484,9 @@ export default function InstitutionalDocumentsPage() {
                               className="btn btn-secondary"
                               style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
                               aria-label={`Ver ${d.original_filename}`}
-                              onClick={() => void openDocument(d, 'view')}
+                              onClick={() => void openDocument(d)}
                             >
                               <Eye size={13} aria-hidden /> Ver
-                            </button>
-                          )}
-                          {canSign && (
-                            <button
-                              type="button"
-                              className="btn btn-gold"
-                              style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
-                              aria-label={`Firmar ${d.original_filename}`}
-                              onClick={() => void openDocument(d, 'sign')}
-                            >
-                              <PenLine size={13} aria-hidden /> Firmar
                             </button>
                           )}
                           {d.can_download && (
@@ -589,38 +504,6 @@ export default function InstitutionalDocumentsPage() {
                               <Download size={13} aria-hidden /> PDF
                             </button>
                           )}
-                          {d.can_download && (d.signature_slots || []).some((s) => s.signed) && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary"
-                              style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
-                              aria-label={`Constancia de firmas de ${d.original_filename}`}
-                              onClick={() =>
-                                void downloadApiFile(
-                                  `/documentos/${d.id}/constancia-firmas`,
-                                  `constancia-firmas-${d.id}.pdf`
-                                ).catch(() => setError('No se pudo descargar la constancia de firmas.'))
-                              }
-                            >
-                              <Download size={13} aria-hidden /> Constancia de firmas
-                            </button>
-                          )}
-                          {d.can_download && (d.signature_slots || []).some((s) => s.signed) && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary"
-                              style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
-                              aria-label={`PDF firmado para imprimir de ${d.original_filename}`}
-                              onClick={() =>
-                                void downloadApiFile(
-                                  `/documentos/${d.id}/paquete-firmado`,
-                                  `paquete-firmado-${d.id}.pdf`
-                                ).catch(() => setError('No se pudo descargar el PDF firmado para imprimir.'))
-                              }
-                            >
-                              <Download size={13} aria-hidden /> PDF firmado para imprimir
-                            </button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -635,18 +518,13 @@ export default function InstitutionalDocumentsPage() {
       <Modal
         isOpen={!!active}
         onClose={closePreview}
-        title={mode === 'sign' ? 'Revisar y firmar' : 'Vista del documento'}
+        title="Vista del documento"
         size="xl"
         footer={
           <>
             <button type="button" className="btn btn-outline" onClick={closePreview}>
               Cerrar
             </button>
-            {canSignActive && mode !== 'sign' && (
-              <button type="button" className="btn btn-uleam-sso" onClick={() => setMode('sign')}>
-                <PenLine size={16} /> Pasar a firmar
-              </button>
-            )}
             {active && (
               <>
                 <button
@@ -673,11 +551,6 @@ export default function InstitutionalDocumentsPage() {
                 </button>
               </>
             )}
-            {mode === 'sign' && (
-              <button type="button" className="btn btn-primary" onClick={() => void submitSign()} disabled={busy}>
-                <PenLine size={16} /> Aceptar y firmar
-              </button>
-            )}
           </>
         }
       >
@@ -698,47 +571,6 @@ export default function InstitutionalDocumentsPage() {
               {catalog[active?.document_type || '']?.label || 'Documento'} ·{' '}
               {active?.request?.destination || 'Sin solicitud'}
             </p>
-            <ul className="sign-slots">
-              {(active?.signature_slots || []).map((slot) => (
-                <li key={slot.slot} className={slot.signed ? 'is-signed' : ''}>
-                  <strong>{slot.label}</strong>
-                  <span>{slot.signed ? slot.signer : 'Pendiente'}</span>
-                </li>
-              ))}
-            </ul>
-            {mode === 'sign' && (
-              <>
-                {error && (
-                  <div className="alert alert-danger" role="alert">
-                    {error}
-                  </div>
-                )}
-                <label className="form-label" htmlFor="sign-slot">
-                  Firmar como
-                  <SearchableSelect
-                    id="sign-slot"
-                    value={signSlot}
-                    placeholder="Seleccione…"
-                    onChange={setSignSlot}
-                    options={(active?.signature_slots || [])
-                      .filter((s) => s.can_sign)
-                      .map((s) => ({ value: s.slot, label: s.label }))}
-                  />
-                </label>
-                <p className="ops-muted">
-                  Al aceptar, el documento queda firmado con un código QR de esta cuenta.
-                  No hace falta dibujar ni volver a escribir la contraseña.
-                </p>
-                <label className="sign-check">
-                  <input
-                    type="checkbox"
-                    checked={signOk}
-                    onChange={(e) => setSignOk(e.target.checked)}
-                  />
-                  Revisé el documento y acepto firmarlo con mi cuenta.
-                </label>
-              </>
-            )}
           </aside>
         </div>
       </Modal>

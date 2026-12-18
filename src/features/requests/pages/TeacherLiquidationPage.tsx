@@ -132,7 +132,7 @@ const TeacherLiquidationPage: React.FC = () => {
 
   return (
     <div
-      className="glass-panel wide-container mx-auto"
+      className="wide-container mx-auto"
       style={{ textAlign: 'left' }}
     >
       {/* Header */}
@@ -181,7 +181,8 @@ const TeacherLiquidationPage: React.FC = () => {
         />
       </div>
 
-      {/* Statistics Cards */}
+      {/* Statistics Cards: solo con comisión seleccionada */}
+      {selectedSheet && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
         <StatCard
           label="Comisión Seleccionada"
@@ -204,15 +205,16 @@ const TeacherLiquidationPage: React.FC = () => {
           tone={selectedSheet ? 'info' : 'ok'}
         />
       </div>
+      )}
 
       {loading ? (
         <Skeleton label="Cargando tus comisiones pendientes de cierre…" rows={6} />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Columna Izquierda: Listado de viajes retornados */}
-          <div className="lg:col-span-1 flex flex-col gap-6">
+        <div className="flex flex-col gap-6">
+          {/* Listado de viajes retornados (ancho completo) */}
+          <div className="flex flex-col gap-6">
             <div className="sgv-dark-form-card p-6">
-              <h2 className="sgv-dark-form-title text-lg flex items-center gap-2 mb-2">
+              <h2 className="section-title flex items-center gap-2 mb-2">
                 <ClipboardList size={18} className="text-secondary" />
                 Viajes Pendientes de Cierre
               </h2>
@@ -238,9 +240,8 @@ const TeacherLiquidationPage: React.FC = () => {
                     <button
                       key={sheet.id}
                       onClick={() => handleSelectSheet(sheet)}
-                      disabled={!canCalculate}
                       aria-label={`${canCalculate ? 'Calcular' : 'Consultar'} comisión ${sheet.id}: ${sheet.request.destination}`}
-                      className={`p-4 rounded-xl border text-left transition-all ${canCalculate ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'} ${
+                      className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
                         selectedSheet?.id === sheet.id
                           ? 'border-primary bg-slate-50 shadow-xs'
                           : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
@@ -272,9 +273,9 @@ const TeacherLiquidationPage: React.FC = () => {
           </div>
 
           {/* Columna Derecha: Detalle de liquidación y carga de archivo */}
-          <div className="lg:col-span-2">
+          <div>
             {!selectedSheet ? (
-              <div className="h-full flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center bg-slate-50/50">
+              canCalculate && <div className="h-full flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center bg-slate-50/50">
                 <Calculator className="text-slate-500 mb-4" size={48} />
                 <p className="font-semibold text-slate-700">
                   Cálculo de haberes

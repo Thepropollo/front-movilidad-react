@@ -8,7 +8,7 @@ import {
 } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, Search, X } from 'lucide-react';
 import { matchesSearchTerms, normalizeSearchText } from '@/lib/search';
 import type { FilterOption } from '@/lib/selectFilters';
 
@@ -475,22 +475,29 @@ export default function SearchableSelect<T extends SearchableSelectValue>({
             onKeyDown={handlePanelKeyDown}
             onClick={(event) => event.stopPropagation()}
           >
-            <input
-              ref={searchRef}
-              type="search"
-              className="form-input searchable-select-search"
-              value={query}
-              placeholder={searchPlaceholder}
-              aria-label={label ? `Buscar: ${label}` : searchPlaceholder}
-              aria-controls={listId}
-              aria-autocomplete="list"
-              aria-activedescendant={
-                highlightedOption ? `${optionPrefix}${highlighted}` : undefined
-              }
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => handleQueryChange(event.target.value)}
-            />
+            <div className="searchable-select-search-wrap">
+              <Search
+                size={14}
+                aria-hidden="true"
+                className="searchable-select-search-icon"
+              />
+              <input
+                ref={searchRef}
+                type="search"
+                className="form-input searchable-select-search"
+                value={query}
+                placeholder={searchPlaceholder}
+                aria-label={label ? `Buscar: ${label}` : searchPlaceholder}
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={
+                  highlightedOption ? `${optionPrefix}${highlighted}` : undefined
+                }
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => handleQueryChange(event.target.value)}
+              />
+            </div>
             {filters.length > 0 && (
               <div className="searchable-select-filters">
                 {filters.map((filter) => (

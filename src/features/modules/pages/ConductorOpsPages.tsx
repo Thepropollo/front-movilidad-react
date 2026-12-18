@@ -1139,31 +1139,17 @@ export function TripDetailPage() {
 
   return (
     <section className="module-page tracking-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
-      <HeroMetricCard
-        badge="Seguimiento Operativo"
-        badgeVariant="indigo"
-        title="Seguimiento del Viaje y Hoja de Ruta"
-        description="Consulte el estado, la ruta, las paradas registradas y los recursos asignados a cada comisión institucional."
-        metricValue={selectedId ? `#${selectedId}` : String(trips.length)}
-        metricLabel={selectedId ? 'VIAJE EN CONSULTA' : 'VIAJES ASIGNADOS'}
-      />
-
-      {error && <div className="alert alert-danger" role="alert">{error}</div>}
-
-      {loading ? (
-        <Skeleton className="module-panel" label="Cargando viajes disponibles…" />
-      ) : trips.length === 0 ? (
-        <div className="module-panel module-state" role="status">
-          <strong>No hay viajes disponibles para seguimiento</strong>
-          <p>Cuando exista una hoja de ruta asignada aparecerá aquí.</p>
-          <button type="button" className="btn btn-outline tracking-retry" onClick={() => void loadTrips()}>
-            <RefreshCw size={16} aria-hidden />
-            Reintentar
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="module-panel tracking-selector">
+      <div className="page-header-group">
+        <HeroMetricCard
+          badge="Seguimiento Operativo"
+          badgeVariant="indigo"
+          title="Seguimiento del Viaje y Hoja de Ruta"
+          description="Consulte el estado, la ruta, las paradas registradas y los recursos asignados a cada comisión institucional."
+          metricValue={selectedId ? `#${selectedId}` : String(trips.length)}
+          metricLabel={selectedId ? 'VIAJE EN CONSULTA' : 'VIAJES ASIGNADOS'}
+        />
+        {!loading && trips.length > 0 && (
+          <div className="page-select-row page-header-select page-header-select--row">
             <div>
               <label className="form-label" htmlFor="tracking-trip">
                 Seleccione un viaje
@@ -1198,7 +1184,24 @@ export function TripDetailPage() {
               Actualizar
             </button>
           </div>
+        )}
+      </div>
 
+      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+
+      {loading ? (
+        <Skeleton className="module-panel" label="Cargando viajes disponibles…" />
+      ) : trips.length === 0 ? (
+        <div className="module-panel module-state" role="status">
+          <strong>No hay viajes disponibles para seguimiento</strong>
+          <p>Cuando exista una hoja de ruta asignada aparecerá aquí.</p>
+          <button type="button" className="btn btn-outline tracking-retry" onClick={() => void loadTrips()}>
+            <RefreshCw size={16} aria-hidden />
+            Reintentar
+          </button>
+        </div>
+      ) : (
+        <>
           <div className="tracking-layout">
             <div className="module-panel tracking-map-panel">
               <div className="tracking-map-heading">

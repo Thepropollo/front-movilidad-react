@@ -705,7 +705,7 @@ const RequestForm: React.FC = () => {
         </div>
 
         {/* List panel */}
-        <div className="lg:col-span-6 sgv-dark-table-card p-6 sm:p-8 self-start">
+        <div className="lg:col-span-6 sgv-dark-table-card p-6 sm:p-8 self-start lg:sticky lg:top-6">
           <div className="flex justify-between items-center mb-6 pb-3 border-b border-slate-200">
             <div>
               <h2 className="text-xl font-bold text-slate-900 tracking-tight">
@@ -742,7 +742,7 @@ const RequestForm: React.FC = () => {
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3 lg:max-h-[calc(100vh-15rem)] lg:overflow-y-auto lg:pr-1">
               {visibleRequests.map((req, idx) => {
                 const squircleColors = ['is-mint', 'is-lavender', 'is-purple', 'is-amber', 'is-blue'];
                 const avatarVariant = squircleColors[idx % squircleColors.length];

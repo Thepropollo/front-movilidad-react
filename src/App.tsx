@@ -205,7 +205,7 @@ const router = createBrowserRouter(
                 destinations={{
                   secretaria: '/app/secretaria/solicitudes',
                   responsable_facultad: '/app/facultad/solicitudes',
-                  docente: '/app/docente/historial',
+                  docente: '/app/docente/reportes',
                 }}
               />
             }

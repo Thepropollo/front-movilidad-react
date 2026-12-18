@@ -518,7 +518,7 @@ const WorkshopPanelPage: React.FC = () => {
                         onClick={() => handleOpenCloseModal(order)}
                         className="py-1.5 px-3 text-xs"
                       >
-                        Firmar Egreso Técnico (Cerrar)
+                        Registrar egreso técnico
                       </Button>
                     </div>
                   </article>
@@ -646,7 +646,7 @@ const WorkshopPanelPage: React.FC = () => {
         onClose={() => {
           if (pendingRemoveId === null) setIsCloseModalOpen(false);
         }}
-        title="Firmar Egreso Técnico de Vehículo"
+        title="Cerrar orden de taller"
         size="lg"
         footer={
           <>
@@ -665,7 +665,7 @@ const WorkshopPanelPage: React.FC = () => {
               isLoading={closeSubmitting}
               onClick={handleCloseOrder}
             >
-              Firmar Egreso Técnico
+              Registrar egreso técnico
             </Button>
           </>
         }

@@ -175,6 +175,7 @@ export default function TripEvaluationPage() {
         actionLoading={loading || submitting}
       />
 
+      {rows.length > 0 && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
           label="Calificación Chofer"
@@ -198,6 +199,7 @@ export default function TripEvaluationPage() {
           hint="Requiere ambas puntuaciones"
         />
       </div>
+      )}
 
       {msg && (
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2" role="status">

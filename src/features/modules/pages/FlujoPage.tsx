@@ -4,11 +4,9 @@ import { formatDateReadable, formatDateTimeReadable } from '@/lib/datetime';
 import { MOBILIZATION_TYPE_LABEL, REQUEST_STATUS_LABEL, TRIP_STATUS_LABEL, DRIVER_RESPONSE_LABEL, INVITATION_STATUS_LABEL, labelOf } from '@/lib/labels';
 import { modulesApi } from '../api';
 import { useAuth } from '@/context/AuthContext';
-import ProcessPhaseLine, {
-  type ProcessPhase,
-} from '@/features/shared/ProcessPhaseLine';
+import type { ProcessPhase } from '@/features/shared/ProcessPhaseLine';
+import ProcessTimeline from '../components/ProcessTimeline';
 import HeroMetricCard from '@/components/HeroMetricCard';
-import { Compass, Users, Clock, DollarSign } from 'lucide-react';
 import SearchableSelect from '@/components/SearchableSelect';
 import { distinctFilterOptions } from '@/lib/selectFilters';
 import Skeleton from '@/components/Skeleton';
@@ -75,6 +73,14 @@ type RequestDetail = {
   }>;
 };
 
+type FlujoTab = 'solicitud' | 'asignacion' | 'historial';
+
+const FLUJO_TABS: Array<{ key: FlujoTab; label: string }> = [
+  { key: 'solicitud', label: 'Solicitud' },
+  { key: 'asignacion', label: 'Asignación' },
+  { key: 'historial', label: 'Historial' },
+];
+
 const STATUS_BADGE: Record<string, string> = {
   pendiente_secretaria: 'bg-amber-100 text-amber-900',
   pendiente_rectorado: 'bg-amber-100 text-amber-900',
@@ -108,6 +114,7 @@ export default function FlujoPage() {
   const [phases, setPhases] = useState<ProcessPhase[]>([]);
   const [detail, setDetail] = useState<RequestDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<FlujoTab>('solicitud');
 
   useEffect(() => {
     void modulesApi
@@ -184,39 +191,42 @@ export default function FlujoPage() {
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
-      <HeroMetricCard
-        badge="Trazabilidad"
-        badgeVariant="indigo"
-        title="Flujo Completo y Ciclo de Vida de Solicitudes"
-        description="Registro de auditoría y trazabilidad paso a paso: autorización, asignación vehicular, ejecución en ruta y cierre de la comisión."
-        metricValue={detail ? `#${detail.id}` : `${solicitudes.length}`}
-        metricLabel={detail ? 'SOLICITUD ACTIVA' : 'TOTAL DISPONIBLES'}
-      />
-      {error && <div className="alert alert-danger" role="alert">{error}</div>}
-      <div className="module-panel" style={{ marginBottom: 16 }}>
-        <label className="form-label" htmlFor="solicitud">
-          Solicitud
-        </label>
-        <SearchableSelect
-          id="solicitud"
-          value={activeId}
-          placeholder="Seleccione…"
-          clearable
-          filters={[
-            { key: 'estado', label: 'Estado', options: statusOptions, value: statusFilter, onChange: setStatusFilter },
-            { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
-          ]}
-          onChange={(next) => {
-            setSelected(next);
-            setError(null);
-          }}
-          options={solicitudes.map((s) => ({
-            value: s.id,
-            label: `#${s.id} · ${s.destination} · ${labelOf(REQUEST_STATUS_LABEL, s.status)}`,
-            filterValues: { estado: s.status, destino: s.destination },
-          }))}
+      <div className="page-header-group">
+        <HeroMetricCard
+          badge="Trazabilidad"
+          badgeVariant="indigo"
+          title="Flujo Completo y Ciclo de Vida de Solicitudes"
+          description="Registro de auditoría y trazabilidad paso a paso: autorización, asignación vehicular, ejecución en ruta y cierre de la comisión."
+          metricValue={`${solicitudes.length}`}
+          metricLabel="TOTAL DISPONIBLES"
         />
+        <div className="page-select-row page-header-select">
+          <label className="form-label" htmlFor="solicitud">
+            Solicitud
+          </label>
+          <SearchableSelect
+            id="solicitud"
+            className="page-select"
+            value={activeId}
+            placeholder="Seleccione…"
+            clearable
+            filters={[
+              { key: 'estado', label: 'Estado', options: statusOptions, value: statusFilter, onChange: setStatusFilter },
+              { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
+            ]}
+            onChange={(next) => {
+              setSelected(next);
+              setError(null);
+            }}
+            options={solicitudes.map((s) => ({
+              value: s.id,
+              label: `#${s.id} · ${s.destination} · ${labelOf(REQUEST_STATUS_LABEL, s.status)}`,
+              filterValues: { estado: s.status, destino: s.destination },
+            }))}
+          />
+        </div>
       </div>
+      {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
       {!!activeId && detail?.id !== Number(activeId) && !error && (
         <Skeleton className="module-panel" label="Cargando trazabilidad…" rows={8} />
@@ -224,31 +234,10 @@ export default function FlujoPage() {
 
       {detail && (
         <>
-          <div className="trace-head">
-            <div>
-              <p className="module-kicker">Estado actual</p>
-              <span
-                className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-bold ${
-                  STATUS_BADGE[detail.status] ?? 'bg-gray-100 text-gray-700'
-                }`}
-              >
-                {labelOf(REQUEST_STATUS_LABEL, detail.status)}
-              </span>
-              <p style={{ marginTop: 6 }}>
-                {detail.origin} → {detail.destination}
-              </p>
-            </div>
-            {detail.route_sheet?.id && (
-              <Link className="btn btn-primary" to={mapPath}>
-                Ver en mapa
-              </Link>
-            )}
-          </div>
-
           {detail.status === 'rechazada' && rejectEvent && (
             <div
               className="alert alert-danger"
-              style={{ marginBottom: 16, display: 'block' }}
+              style={{ display: 'block' }}
               role="alert"
             >
               <strong>Solicitud rechazada.</strong>
@@ -256,210 +245,243 @@ export default function FlujoPage() {
             </div>
           )}
 
-          {/* Hero Banner Card for Selected Request */}
-          <div className="mb-5">
-            <HeroMetricCard
-              headline={`${detail.origin} → ${detail.destination}`}
-              author={`Solicitud #${detail.id} · ${labelOf(REQUEST_STATUS_LABEL, detail.status)}`}
-              tag={{
-                icon: <Compass size={13} />,
-                label: labelOf(MOBILIZATION_TYPE_LABEL, detail.mobilization_type),
-              }}
-              metricValue={projectedCost}
-              metricLabel="Costo Proyectado"
-              gradientClass="from-slate-900 via-slate-900 to-slate-800"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-            <div className="group p-4 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col justify-between gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Tipo Movilización
-                </span>
-                <Compass size={15} className="text-slate-500" />
-              </div>
-              <strong className="font-bold text-base text-slate-900 leading-snug">
-                {labelOf(MOBILIZATION_TYPE_LABEL, detail.mobilization_type)}
-              </strong>
-            </div>
-
-            <div className="group p-4 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col justify-between gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Días Estimados
-                </span>
-                <Clock size={15} className="text-slate-500" />
-              </div>
-              <strong className="font-bold text-2xl text-slate-900 leading-none">
-                {detail.estimated_days ?? '—'}
-              </strong>
-            </div>
-
-            <div className="group p-4 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col justify-between gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Participantes
-                </span>
-                <Users size={15} className="text-slate-500" />
-              </div>
-              <strong className="font-bold text-2xl text-slate-900 leading-none">
-                {participantsSummary.total}
-              </strong>
-            </div>
-
-            <div className="group p-4 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col justify-between gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">
-                  Confirmados
-                </span>
-                <DollarSign size={15} className="text-emerald-500" />
-              </div>
-              <strong className="font-bold text-2xl text-emerald-600 leading-none">
-                {participantsSummary.aceptados + participantsSummary.rechazados}
-              </strong>
-            </div>
-          </div>
-
-          {phases.length > 0 && (
-            <div className="module-panel flow-panel">
+          <div className="flujo-layout">
+            <aside className="module-panel flujo-timeline-panel">
               <div className="flow-head">
                 <h3>Línea del proceso</h3>
-                <span className="flow-progress">
-                  {phases.filter((p) => p.state === 'done').length} de{' '}
-                  {phases.length} fases
-                </span>
+                {phases.length > 0 && (
+                  <span className="flow-progress">
+                    {phases.filter((p) => p.state === 'done').length} de{' '}
+                    {phases.length} fases
+                  </span>
+                )}
               </div>
-              <ProcessPhaseLine phases={phases} />
-              {timeline.length > 0 && (
-                <ul className="phase-bitacora">
-                  {timeline.map((ev) => (
-                    <li key={ev.id}>
-                      <strong>{ev.action.replace(/_/g, ' ')}</strong>
-                      <span>
-                        {ev.user
-                          ? `${ev.user.first_name} ${ev.user.last_name}`
-                          : 'Sistema'}
-                        {ev.created_at
-                          ? ` · ${formatDateTimeReadable(ev.created_at)}`
-                          : ''}
-                      </span>
-                      {ev.observation && <em>{ev.observation}</em>}
-                    </li>
-                  ))}
-                </ul>
+              {phases.length > 0 ? (
+                <ProcessTimeline phases={phases} />
+              ) : (
+                <p className="ops-muted">Sin fases registradas.</p>
               )}
-            </div>
-          )}
+            </aside>
 
-          <div className="trace-grid">
-            <section className="module-panel">
-              <h3>Datos de la solicitud</h3>
-              <dl className="trace-meta-grid">
-                <div>
-                  <dt>Solicitante</dt>
-                  <dd>
-                    {detail.requester
-                      ? `${detail.requester.first_name} ${detail.requester.last_name}`
-                      : '—'}
-                  </dd>
+            <div className="flujo-main">
+              <div className="module-panel flujo-summary">
+                <div className="flujo-summary-main">
+                  <p className="module-kicker">Estado actual</p>
+                  <div className="flujo-summary-title">
+                    <span
+                      className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-bold ${
+                        STATUS_BADGE[detail.status] ?? 'bg-gray-100 text-gray-700'
+                      }`}
+                    >
+                      {labelOf(REQUEST_STATUS_LABEL, detail.status)}
+                    </span>
+                    <strong>
+                      {detail.origin} → {detail.destination}
+                    </strong>
+                  </div>
+                  <dl className="flujo-summary-meta">
+                    <div>
+                      <dt>Número</dt>
+                      <dd>#{detail.id}</dd>
+                    </div>
+                    <div>
+                      <dt>Tipo</dt>
+                      <dd>{labelOf(MOBILIZATION_TYPE_LABEL, detail.mobilization_type)}</dd>
+                    </div>
+                    <div>
+                      <dt>Costo proyectado</dt>
+                      <dd>{projectedCost}</dd>
+                    </div>
+                  </dl>
                 </div>
-                <div>
-                  <dt>Facultad</dt>
-                  <dd>{detail.requester?.faculty_institution || '—'}</dd>
-                </div>
-                <div>
-                  <dt>Salida</dt>
-                  <dd>{formatDateReadable(detail.departure_date)}</dd>
-                </div>
-                <div>
-                  <dt>Retorno</dt>
-                  <dd>{formatDateReadable(detail.return_date)}</dd>
-                </div>
-                <div>
-                  <dt>Creada</dt>
-                  <dd>{formatDateTimeReadable(detail.created_at)}</dd>
-                </div>
-                <div>
-                  <dt>Límite confirmación</dt>
-                  <dd>{formatDateTimeReadable(detail.confirmation_deadline)}</dd>
-                </div>
-                <div>
-                  <dt>Secretaría</dt>
-                  <dd>
-                    {detail.secretaria_approver
-                      ? `${detail.secretaria_approver.first_name} ${detail.secretaria_approver.last_name}`
-                      : 'Pendiente'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Vicerrectorado</dt>
-                  <dd>
-                    {detail.rectorate_approver
-                      ? `${detail.rectorate_approver.first_name} ${detail.rectorate_approver.last_name}`
-                      : 'Pendiente'}
-                  </dd>
-                </div>
-              </dl>
-              <p className="ops-muted" style={{ marginTop: 10 }}>
-                Motivo: {cleanReason(detail.travel_reason)}
-              </p>
-            </section>
-
-            <section className="module-panel">
-              <h3>Asignación operativa</h3>
-              <dl className="trace-meta-grid">
-                <div>
-                  <dt>Hoja de ruta</dt>
-                  <dd>{detail.route_sheet?.id ? `#${detail.route_sheet.id}` : '—'}</dd>
-                </div>
-                <div>
-                  <dt>Estado de viaje</dt>
-                  <dd>{labelOf(TRIP_STATUS_LABEL, detail.route_sheet?.trip_status)}</dd>
-                </div>
-                <div>
-                  <dt>Respuesta conductor</dt>
-                  <dd>{labelOf(DRIVER_RESPONSE_LABEL, detail.route_sheet?.driver_response)}</dd>
-                </div>
-                <div>
-                  <dt>Conductor</dt>
-                  <dd>
-                    {detail.route_sheet?.driver?.user
-                      ? `${detail.route_sheet.driver.user.first_name} ${detail.route_sheet.driver.user.last_name}`
-                      : 'No asignado'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Vehículo</dt>
-                  <dd>
-                    {detail.route_sheet?.vehicle?.plate
-                      ? `${detail.route_sheet.vehicle.plate} · ${detail.route_sheet.vehicle.brand ?? ''} ${detail.route_sheet.vehicle.model ?? ''}`.trim()
-                      : 'No asignado'}
-                  </dd>
-                </div>
-              </dl>
-
-              <div className="trace-participants">
-                <p className="module-kicker">Participantes</p>
-                <ul>
-                  {(detail.passengers || []).slice(0, 6).map((p) => (
-                    <li key={p.id}>
-                      <span>
-                        {p.user
-                          ? `${p.user.first_name} ${p.user.last_name}`
-                          : `Usuario #${p.id}`}
-                      </span>
-                      <small>{labelOf(INVITATION_STATUS_LABEL, p.invitation_status)}</small>
-                    </li>
-                  ))}
-                  {(detail.passengers || []).length === 0 && (
-                    <li>
-                      <span className="ops-muted">Sin participantes registrados.</span>
-                    </li>
-                  )}
-                </ul>
+                {detail.route_sheet?.id && (
+                  <Link className="btn btn-primary" to={mapPath}>
+                    Ver en mapa
+                  </Link>
+                )}
+                <dl className="flujo-summary-stats">
+                  <div>
+                    <dt>Tipo movilización</dt>
+                    <dd>{labelOf(MOBILIZATION_TYPE_LABEL, detail.mobilization_type)}</dd>
+                  </div>
+                  <div>
+                    <dt>Días estimados</dt>
+                    <dd>{detail.estimated_days ?? '—'}</dd>
+                  </div>
+                  <div>
+                    <dt>Participantes</dt>
+                    <dd>{participantsSummary.total}</dd>
+                  </div>
+                  <div>
+                    <dt>Confirmados</dt>
+                    <dd>{participantsSummary.aceptados + participantsSummary.rechazados}</dd>
+                  </div>
+                </dl>
               </div>
-            </section>
+
+              <section className="module-panel flujo-tabs-panel">
+                <div role="tablist" aria-label="Detalle de la trazabilidad" className="flujo-tablist">
+                  {FLUJO_TABS.map((t) => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      role="tab"
+                      id={`flujo-tab-${t.key}`}
+                      aria-controls={`flujo-panel-${t.key}`}
+                      aria-selected={tab === t.key}
+                      className="flujo-tab"
+                      onClick={() => setTab(t.key)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div
+                  role="tabpanel"
+                  id="flujo-panel-solicitud"
+                  aria-labelledby="flujo-tab-solicitud"
+                  hidden={tab !== 'solicitud'}
+                >
+                  <dl className="trace-meta-grid">
+                    <div>
+                      <dt>Solicitante</dt>
+                      <dd>
+                        {detail.requester
+                          ? `${detail.requester.first_name} ${detail.requester.last_name}`
+                          : '—'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Facultad</dt>
+                      <dd>{detail.requester?.faculty_institution || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Salida</dt>
+                      <dd>{formatDateReadable(detail.departure_date)}</dd>
+                    </div>
+                    <div>
+                      <dt>Retorno</dt>
+                      <dd>{formatDateReadable(detail.return_date)}</dd>
+                    </div>
+                    <div>
+                      <dt>Creada</dt>
+                      <dd>{formatDateTimeReadable(detail.created_at)}</dd>
+                    </div>
+                    <div>
+                      <dt>Límite confirmación</dt>
+                      <dd>{formatDateTimeReadable(detail.confirmation_deadline)}</dd>
+                    </div>
+                    <div>
+                      <dt>Secretaría</dt>
+                      <dd>
+                        {detail.secretaria_approver
+                          ? `${detail.secretaria_approver.first_name} ${detail.secretaria_approver.last_name}`
+                          : 'Pendiente'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Vicerrectorado</dt>
+                      <dd>
+                        {detail.rectorate_approver
+                          ? `${detail.rectorate_approver.first_name} ${detail.rectorate_approver.last_name}`
+                          : 'Pendiente'}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="ops-muted" style={{ marginTop: 10 }}>
+                    Motivo: {cleanReason(detail.travel_reason)}
+                  </p>
+                </div>
+
+                <div
+                  role="tabpanel"
+                  id="flujo-panel-asignacion"
+                  aria-labelledby="flujo-tab-asignacion"
+                  hidden={tab !== 'asignacion'}
+                >
+                  <dl className="trace-meta-grid">
+                    <div>
+                      <dt>Hoja de ruta</dt>
+                      <dd>{detail.route_sheet?.id ? `#${detail.route_sheet.id}` : '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Estado de viaje</dt>
+                      <dd>{labelOf(TRIP_STATUS_LABEL, detail.route_sheet?.trip_status)}</dd>
+                    </div>
+                    <div>
+                      <dt>Respuesta conductor</dt>
+                      <dd>{labelOf(DRIVER_RESPONSE_LABEL, detail.route_sheet?.driver_response)}</dd>
+                    </div>
+                    <div>
+                      <dt>Conductor</dt>
+                      <dd>
+                        {detail.route_sheet?.driver?.user
+                          ? `${detail.route_sheet.driver.user.first_name} ${detail.route_sheet.driver.user.last_name}`
+                          : 'No asignado'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Vehículo</dt>
+                      <dd>
+                        {detail.route_sheet?.vehicle?.plate
+                          ? `${detail.route_sheet.vehicle.plate} · ${detail.route_sheet.vehicle.brand ?? ''} ${detail.route_sheet.vehicle.model ?? ''}`.trim()
+                          : 'No asignado'}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="trace-participants">
+                    <p className="module-kicker">Participantes</p>
+                    <ul>
+                      {(detail.passengers || []).slice(0, 6).map((p) => (
+                        <li key={p.id}>
+                          <span>
+                            {p.user
+                              ? `${p.user.first_name} ${p.user.last_name}`
+                              : `Usuario #${p.id}`}
+                          </span>
+                          <small>{labelOf(INVITATION_STATUS_LABEL, p.invitation_status)}</small>
+                        </li>
+                      ))}
+                      {(detail.passengers || []).length === 0 && (
+                        <li>
+                          <span className="ops-muted">Sin participantes registrados.</span>
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+                </div>
+
+                <div
+                  role="tabpanel"
+                  id="flujo-panel-historial"
+                  aria-labelledby="flujo-tab-historial"
+                  hidden={tab !== 'historial'}
+                >
+                  {timeline.length > 0 ? (
+                    <ul className="phase-bitacora">
+                      {timeline.map((ev) => (
+                        <li key={ev.id}>
+                          <strong>{ev.action.replace(/_/g, ' ')}</strong>
+                          <span>
+                            {ev.user
+                              ? `${ev.user.first_name} ${ev.user.last_name}`
+                              : 'Sistema'}
+                            {ev.created_at
+                              ? ` · ${formatDateTimeReadable(ev.created_at)}`
+                              : ''}
+                          </span>
+                          {ev.observation && <em>{ev.observation}</em>}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="ops-muted">Sin eventos registrados.</p>
+                  )}
+                </div>
+              </section>
+            </div>
           </div>
         </>
       )}

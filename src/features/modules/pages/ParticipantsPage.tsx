@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { UserCheck, UserX, Clock } from 'lucide-react';
+import { UserCheck, UserX, Clock, Users } from 'lucide-react';
 import Button from '@/components/Button';
 import ConfirmModal from '@/components/ConfirmModal';
 import { formatDateReadable, formatDateTimeReadable } from '@/lib/datetime';
@@ -161,49 +161,60 @@ export default function ParticipantsPage() {
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
-      <HeroMetricCard
-        title="Gestión de Participantes del Viaje"
-        description="Convoque estudiantes, valide cupos y revise confirmaciones de asistencia para comisiones académicas institucionales."
-        metricValue={summary ? `${summary.total}` : `${solicitudes.length}`}
-        metricLabel={summary ? 'ESTUDIANTES CONVOCADOS' : 'SOLICITUDES DISPONIBLES'}
-      />
+      <div className="page-header-group">
+        <HeroMetricCard
+          title="Gestión de Participantes del Viaje"
+          description="Convoque estudiantes, valide cupos y revise confirmaciones de asistencia para comisiones académicas institucionales."
+          metricValue={summary ? `${summary.total}` : `${solicitudes.length}`}
+          metricLabel={summary ? 'ESTUDIANTES CONVOCADOS' : 'SOLICITUDES DISPONIBLES'}
+        />
+        <div className="page-select-row page-header-select">
+          <label className="form-label" htmlFor="sol">
+            Solicitud
+          </label>
+          <SearchableSelect
+            id="sol"
+            className="page-select"
+            value={selected}
+            placeholder="Seleccione…"
+            searchPlaceholder="Buscar por destino, origen o número…"
+            clearable
+            filters={[
+              { key: 'estado', label: 'Estado', options: statusOptions, value: statusFilter, onChange: setStatusFilter },
+              { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
+            ]}
+            options={solicitudes.map((s) => ({
+              value: s.id,
+              label: `#${s.id} · ${s.destination}`,
+              hint:
+                [s.origin, s.departure_date && formatDateReadable(s.departure_date)]
+                  .filter(Boolean)
+                  .join(' · ') || undefined,
+              filterValues: { estado: s.status, destino: s.destination },
+            }))}
+            onChange={(next) => {
+              setSelected(next);
+              setStudents([]);
+              setStudentsPagination(null);
+              setQuery('');
+              setSummary(null);
+              setParticipants([]);
+              setError(null);
+              if (next) void load(next);
+            }}
+          />
+        </div>
+      </div>
       {msg && <div className="alert alert-info" role="status">{msg}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
-      <div className="module-panel" style={{ marginBottom: 16 }}>
-        <label className="form-label" htmlFor="sol">
-          Solicitud
-        </label>
-        <SearchableSelect
-          id="sol"
-          value={selected}
-          placeholder="Seleccione…"
-          searchPlaceholder="Buscar por destino, origen o número…"
-          clearable
-          filters={[
-            { key: 'estado', label: 'Estado', options: statusOptions, value: statusFilter, onChange: setStatusFilter },
-            { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
-          ]}
-          options={solicitudes.map((s) => ({
-            value: s.id,
-            label: `#${s.id} · ${s.destination}`,
-            hint:
-              [s.origin, s.departure_date && formatDateReadable(s.departure_date)]
-                .filter(Boolean)
-                .join(' · ') || undefined,
-            filterValues: { estado: s.status, destino: s.destination },
-          }))}
-          onChange={(next) => {
-            setSelected(next);
-            setStudents([]);
-            setStudentsPagination(null);
-            setQuery('');
-            setSummary(null);
-            setParticipants([]);
-            setError(null);
-            if (next) void load(next);
-          }}
-        />
-      </div>
+      {!selected && (
+        <div className="module-panel participants-empty">
+          <div className="guide-empty">
+            <Users className="guide-empty-icon" size={48} aria-hidden="true" />
+            <p className="guide-empty-title">Seleccione una solicitud para ver sus participantes</p>
+          </div>
+        </div>
+      )}
       {selected && !summary && !error && (
         <Skeleton label="Cargando participantes…" cards={3} rows={0} className="mb-6" />
       )}

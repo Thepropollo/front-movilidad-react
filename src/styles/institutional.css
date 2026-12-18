@@ -1450,6 +1450,270 @@ textarea:focus-visible {
   color: var(--sky-700);
 }
 
+/* Trazabilidad y participantes: selector de solicitud acotado en la cabecera */
+.page-select-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 520px;
+}
+
+.page-select {
+  width: 100%;
+}
+
+/* Selector de solicitud/viaje como barra pegada bajo la cabecera (sin tarjeta propia) */
+.page-header-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.page-header-group > .sg-hero {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.page-header-select {
+  padding: 14px 24px;
+  border: 1px solid var(--border-subtle);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--surface-card);
+}
+
+.page-header-select--row {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.page-header-select--row > div {
+  min-width: 0;
+  flex: 1;
+}
+
+/* Trazabilidad: resumen único (estado, ruta, tipo, número, costo) */
+.flujo-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.flujo-summary-main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.flujo-summary-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 1.05rem;
+}
+
+.flujo-summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin: 4px 0 0;
+}
+
+.flujo-summary-meta dt {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+}
+
+.flujo-summary-meta dd {
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+}
+
+/* Trazabilidad: fila compacta de cifras al pie de la tarjeta de estado */
+.flujo-summary-stats {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+.flujo-summary-stats dt {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.flujo-summary-stats dd {
+  margin: 2px 0 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-strong);
+}
+
+.participants-empty {
+  position: relative;
+  min-height: 240px;
+}
+
+@media (max-width: 768px) {
+  .flujo-summary-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Trazabilidad: dos columnas (línea del proceso | detalle con pestañas) */
+.flujo-layout {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.flujo-main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (max-width: 1023px) {
+  .flujo-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Línea del proceso vertical */
+.process-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.process-timeline-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 0 18px;
+}
+
+.process-timeline-item:last-child {
+  padding-bottom: 0;
+}
+
+.process-timeline-item::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 16px;
+  bottom: 0;
+  width: 2px;
+  background: var(--border-color);
+}
+
+.process-timeline-item:last-child::before {
+  display: none;
+}
+
+.process-timeline-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid var(--border-color);
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.process-timeline-item.is-done .process-timeline-dot {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.process-timeline-item.is-current .process-timeline-dot {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px var(--border-color);
+}
+
+.process-timeline-item.is-blocked .process-timeline-dot {
+  border-color: var(--text-strong);
+  background: var(--text-strong);
+}
+
+.process-timeline-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.process-timeline-copy strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.process-timeline-copy em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.process-timeline-item.is-current .process-timeline-copy strong,
+.process-timeline-item.is-current .process-timeline-copy em {
+  color: var(--color-primary);
+}
+
+/* Pestañas de la trazabilidad */
+.flujo-tablist {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+
+.flujo-tab {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.flujo-tab[aria-selected='true'] {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
+
+.flujo-tab:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.flujo-tabs-panel [role='tabpanel'][hidden] {
+  display: none;
+}
+
 /* ---------- 5. Tablero operativo ---------- */
 .ops-dashboard {
   display: flex;
@@ -2323,12 +2587,28 @@ form.module-panel textarea:focus {
   box-shadow: var(--shadow-md);
   overflow: hidden;
   font-family: var(--font-sans);
+  /* El ancho inline sale del disparador; este tope evita el ancho de pantalla. */
+  max-width: min(420px, calc(100vw - 16px));
+}
+
+.searchable-select-search-wrap {
+  position: relative;
+  margin-bottom: 8px;
+}
+
+.searchable-select-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
 }
 
 .searchable-select-search {
   width: 100%;
-  margin-bottom: 6px;
-  padding-left: 12px;
+  height: 38px;
+  padding: 8px 12px 8px 34px;
 }
 
 .searchable-select-count {
@@ -2379,34 +2659,33 @@ form.module-panel textarea:focus {
 
 /* Filtros del panel (estado, destino…) junto al buscador */
 .searchable-select-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .searchable-select-filter {
   display: flex;
-  flex: 1 1 130px;
-  align-items: center;
+  flex-direction: column;
   gap: 4px;
   min-width: 0;
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  font-weight: 600;
+  color: var(--text-strong);
 }
 
 .searchable-select-filter-name {
-  flex-shrink: 0;
+  display: block;
 }
 
 .searchable-select-panel .searchable-select-filter-select {
-  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
-  width: auto;
-  height: 32px;
-  padding: 4px 26px 4px 8px;
-  font-size: var(--fs-xs);
+  height: 38px;
+  min-height: 38px;
+  padding: 8px 28px 8px 12px;
+  font-size: var(--fs-sm);
 }
 
 .searchable-select-reset {
