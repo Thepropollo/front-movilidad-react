@@ -1,3 +1,5 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Car,
@@ -122,11 +124,13 @@ export default function AuthorizePage() {
   const internasCount = rows.filter((r) => r.mobilization_type === 'interna').length;
   const externasCount = rows.filter((r) => r.mobilization_type === 'externa').length;
 
+  const visibleRowsPage = usePaged(visibleRows);
+
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
         title="Bandeja de Autorización de Solicitudes"
-        description="Revisión y validación oficial de comisiones institucionales. Las solicitudes internas quedan listas para asignación vehicular; las externas pasan a Vicerrectorado/Rectorado."
+        description="Revisión y validación oficial de comisiones institucionales. Las solicitudes internas quedan listas para asignación vehicular; las externas pasan a la Gerencia Administrativa."
         metricValue={String(rows.length)}
         metricLabel="SOLICITUDES PENDIENTES"
         actionLabel="Actualizar"
@@ -147,7 +151,7 @@ export default function AuthorizePage() {
           value={externasCount}
           tone={externasCount > 0 ? 'warn' : 'neutral'}
           icon={<Plane size={18} />}
-          hint="Requieren aval de Vicerrectorado"
+          hint="Requieren aval de la Gerencia Administrativa"
         />
       </div>
 
@@ -204,7 +208,7 @@ export default function AuthorizePage() {
           </div>
         ) : (
           <ul className="ops-list divide-y divide-slate-100">
-            {visibleRows.map((r) => (
+            {visibleRowsPage.rows.map((r) => (
               <li key={r.id} className="ops-item py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="flex-1 space-y-2">
                   <div className="flex items-center gap-2">
@@ -272,6 +276,7 @@ export default function AuthorizePage() {
             ))}
           </ul>
         )}
+        <Pagination meta={visibleRowsPage.meta} onPageChange={visibleRowsPage.setPage} />
       </div>
       <ConfirmModal
         isOpen={pendingReject !== null}

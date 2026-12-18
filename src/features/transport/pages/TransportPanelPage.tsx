@@ -1,3 +1,5 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Car,
@@ -131,13 +133,13 @@ const TransportPanel: React.FC = () => {
         api.get('/drivers'),
       ]);
 
-      // Internas autorizadas por Secretaría; externas aprobadas por Vicerrectorado
+      // Internas autorizadas por Secretaría; externas aprobadas por la Gerencia Administrativa
       const filterable = reqRes.data.data.filter(
         (r: RequestData) =>
           (r.mobilization_type === 'interna' &&
             ['autorizada_secretaria', 'pendiente'].includes(r.status)) ||
           (r.mobilization_type === 'externa' &&
-            r.status === 'aprobado_rectorado')
+            r.status === 'aprobado_gerencia')
       );
 
       setRequests(filterable);
@@ -179,7 +181,7 @@ const TransportPanel: React.FC = () => {
               (r.mobilization_type === 'interna' &&
                 ['autorizada_secretaria', 'pendiente'].includes(r.status)) ||
               (r.mobilization_type === 'externa' &&
-                r.status === 'aprobado_rectorado')
+                r.status === 'aprobado_gerencia')
           );
           setRequests(filterable);
           setVehicles(vehRes.data);
@@ -253,6 +255,8 @@ const TransportPanel: React.FC = () => {
       setLoading(false);
     }
   };
+
+  const visibleRequestsPage = usePaged(visibleRequests);
 
   return (
     <div className="operational-page transport-page max-w-6xl w-full mx-auto px-4 py-8">
@@ -389,7 +393,7 @@ const TransportPanel: React.FC = () => {
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto space-y-3.5 pr-1">
-              {visibleRequests.map((req) => (
+              {visibleRequestsPage.rows.map((req) => (
                 <div
                   key={req.id}
                   onClick={() => {
@@ -446,6 +450,7 @@ const TransportPanel: React.FC = () => {
               ))}
             </div>
           )}
+          <Pagination meta={visibleRequestsPage.meta} onPageChange={visibleRequestsPage.setPage} />
         </div>
 
         {/* Right Side: Assignment Process */}

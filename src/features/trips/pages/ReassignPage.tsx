@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useFetch } from '@/lib/usePaged';
+import Pagination from '@/components/Pagination';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -65,7 +67,13 @@ interface VehicleRecord {
 }
 
 export default function ReassignPage() {
-  const [trips, setTrips] = useState<TripRecord[]>([]);
+  const [page, setPage] = useState(1);
+  const fetchTrips = useCallback(
+    () => modulesApi.myTrips<TripRecord>({ page, por_reasignar: 1 }),
+    [page]
+  );
+  const { data: result, loading: tripsLoading, failed, reload: loadTrips } = useFetch(fetchTrips);
+  const trips = result?.data ?? [];
   const [drivers, setDrivers] = useState<DriverRecord[]>([]);
   const [vehicles, setVehicles] = useState<VehicleRecord[]>([]);
   const [form, setForm] = useState<
@@ -76,29 +84,11 @@ export default function ReassignPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const loadTrips = async () => {
-    const { data } = await modulesApi.myTrips();
-    setTrips(
-      ((data || []) as TripRecord[]).filter((x) =>
-        ['rechazado', 'pendiente'].includes(x.driver_response)
-      )
-    );
-  };
-
   useEffect(() => {
     let ignore = false;
-    Promise.all([
-      modulesApi.myTrips(),
-      modulesApi.drivers(),
-      modulesApi.vehicles(),
-    ])
-      .then(([t, d, v]) => {
+    Promise.all([modulesApi.drivers(), modulesApi.vehicles()])
+      .then(([d, v]) => {
         if (!ignore) {
-          setTrips(
-            ((t.data || []) as TripRecord[]).filter((x) =>
-              ['rechazado', 'pendiente'].includes(x.driver_response)
-            )
-          );
           setDrivers((d.data || []) as DriverRecord[]);
           setVehicles((v.data || []) as VehicleRecord[]);
         }
@@ -131,7 +121,8 @@ export default function ReassignPage() {
         delete next[id];
         return next;
       });
-      await loadTrips();
+      setPage(1);
+      loadTrips();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
       setError(err.response?.data?.message || 'Error al reasignar.');
@@ -140,8 +131,9 @@ export default function ReassignPage() {
     }
   };
 
-  const rechazadosCount = trips.filter((t) => t.driver_response === 'rechazado').length;
-  const pendientesCount = trips.filter((t) => t.driver_response === 'pendiente').length;
+  const rechazadosCount = result?.summary.rechazados ?? 0;
+  const pendientesCount = result?.summary.pendientes ?? 0;
+  const porReasignar = rechazadosCount + pendientesCount;
   const availableDriversCount = drivers.filter((d) => d.is_selectable).length;
   const availableVehiclesCount = vehicles.filter((v) => v.is_selectable).length;
 
@@ -150,12 +142,12 @@ export default function ReassignPage() {
       <HeroMetricCard
         title="Reasignación Operativa de Choferes y Flota"
         description="Gestión inmediata de comisiones con rechazo o pendientes de confirmación. Reasigne un chofer disponible o reemplace la unidad vehicular para asegurar el cumplimiento oportuno de la agenda."
-        metricValue={String(trips.length)}
+        metricValue={String(porReasignar)}
         metricLabel="COMISIONES POR REASIGNAR"
-        metricHint={trips.length > 0 ? `${pendientesCount} pendientes` : undefined}
+        metricHint={porReasignar > 0 ? `${pendientesCount} pendientes` : undefined}
         actionLabel="Actualizar"
-        onAction={() => void loadTrips()}
-        actionLoading={loading}
+        onAction={loadTrips}
+        actionLoading={loading || tripsLoading}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -195,7 +187,12 @@ export default function ReassignPage() {
         </div>
       )}
 
-      {loading ? (
+      {failed && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm" role="alert">
+          No se pudieron cargar los viajes. Use «Actualizar».
+        </div>
+      )}
+      {loading || (tripsLoading && !result) ? (
         <Skeleton className="module-panel" label="Cargando viajes por reasignar…" />
       ) : trips.length === 0 ? (
         <div className="module-panel flex flex-col items-center justify-center py-16 text-center">
@@ -349,6 +346,7 @@ export default function ReassignPage() {
           );
         })
       )}
+      {result && <Pagination meta={result} loading={tripsLoading} onPageChange={setPage} />}
     </section>
   );
 }

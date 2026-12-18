@@ -1,3 +1,5 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Eye, FileUp, FileText } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -104,7 +106,7 @@ export default function InstitutionalDocumentsPage() {
       if (['acta_entrega', 'orden_taller', 'provision_lubricantes', 'control_aceite'].includes(key))
         return isMechanic;
       if (key === 'libro_novedades') return isMechanic || isDriver;
-      if (key === 'informe_mensual') return roleIds.includes('vicerrector');
+      if (key === 'informe_mensual') return roleIds.includes('gerencia_administrativa');
       return false;
     });
   }, [catalog, isSecretaria, isMechanic, isDriver, roleIds]);
@@ -273,6 +275,8 @@ export default function InstitutionalDocumentsPage() {
     setPreviewUrl(null);
   };
 
+  const docsPage = usePaged(docs);
+
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6" aria-labelledby="docs-title">
       <HeroMetricCard
@@ -434,6 +438,7 @@ export default function InstitutionalDocumentsPage() {
             Aún no hay documentos emitidos o archivados en el repositorio.
           </div>
         ) : (
+          <>
           <div className="table-scroll">
             <table className="sgv-table">
               <caption className="sr-only">
@@ -448,7 +453,7 @@ export default function InstitutionalDocumentsPage() {
                 </tr>
               </thead>
               <tbody>
-                {docs.map((d) => {
+                {docsPage.rows.map((d) => {
                   return (
                     <tr key={d.id}>
                       <td className="font-semibold text-slate-800">#{d.id}</td>
@@ -512,6 +517,8 @@ export default function InstitutionalDocumentsPage() {
               </tbody>
             </table>
           </div>
+          <Pagination meta={docsPage.meta} onPageChange={docsPage.setPage} />
+          </>
         )}
       </div>
 

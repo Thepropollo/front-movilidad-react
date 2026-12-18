@@ -89,11 +89,12 @@ const GasStationDispatcherPage: React.FC = () => {
       } else {
         setOrder(details);
         setDispatchedGallons(details.authorized_gallons.toString());
-        // Auto-calculate approximate cost if fuel type is known
-        // Diésel: ~$1.80/gal, Gasoline: ~$2.40/gal
-        const pricePerGal =
-          details.dispatched_fuel_type === 'diesel' ? 1.8 : 2.4;
-        setTotalPaid((details.authorized_gallons * pricePerGal).toFixed(2));
+        // Costo aproximado con la tarifa vigente; sin tarifa, se ingresa a mano.
+        setTotalPaid(
+          details.price_per_gallon
+            ? (details.authorized_gallons * details.price_per_gallon).toFixed(2)
+            : ''
+        );
       }
     } catch (err: unknown) {
       console.error(err);

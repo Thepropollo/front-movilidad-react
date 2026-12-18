@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useFetch } from '@/lib/usePaged';
+import Pagination from '@/components/Pagination';
+import { useCallback, useState } from 'react';
 import {
   CalendarDays,
   Car,
@@ -41,50 +43,22 @@ type Trip = {
 };
 
 export default function ConductorTripsPage() {
-  const [trips, setTrips] = useState<Trip[]>([]);
   const [reason, setReason] = useState<Record<number, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [actionError, setError] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [pendingReject, setPendingReject] = useState<number | null>(null);
   const [showFinished, setShowFinished] = useState(false);
+  const [page, setPage] = useState(1);
   // Activo: viaje no finalizado y sin rechazo del conductor (los rechazados se reasignan en otra pantalla).
-  const visibleTrips = showFinished
-    ? trips
-    : trips.filter((t) => t.trip_status !== 'finalizado' && t.driver_response !== 'rechazado');
-
-  const load = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await modulesApi.myTrips();
-      setTrips(data);
-    } catch {
-      setError('No se pudieron cargar viajes. Intente actualizar nuevamente.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    let ignore = false;
-    modulesApi
-      .myTrips()
-      .then(({ data }) => {
-        if (!ignore) setTrips(data);
-      })
-      .catch(() => {
-        if (!ignore) setError('No se pudieron cargar viajes. Intente actualizar nuevamente.');
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, []);
+  const fetchTrips = useCallback(
+    () => modulesApi.myTrips<Trip>({ page, activos: showFinished ? undefined : 1 }),
+    [page, showFinished]
+  );
+  const { data: result, loading, failed, reload: load } = useFetch(fetchTrips);
+  const trips = result?.data ?? [];
+  const total = result?.summary.total ?? 0;
+  const error = actionError ?? (failed ? 'No se pudieron cargar viajes. Intente actualizar nuevamente.' : null);
 
   const respond = async (id: number, action: 'accept' | 'reject') => {
     if (action === 'reject' && !reason[id]?.trim()) {
@@ -102,7 +76,7 @@ export default function ConductorTripsPage() {
       });
       setMsg(data.message);
       setReason((current) => ({ ...current, [id]: '' }));
-      await load();
+      load();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
       setError(err.response?.data?.message || 'Error al responder.');
@@ -111,19 +85,19 @@ export default function ConductorTripsPage() {
     }
   };
 
-  const pendientesCount = trips.filter((t) => t.driver_response === 'pendiente').length;
-  const aceptadosCount = trips.filter((t) => t.driver_response === 'aceptado').length;
-  const enRutaCount = trips.filter((t) => t.trip_status === 'en_ruta').length;
+  const pendientesCount = result?.summary.pendientes ?? 0;
+  const aceptadosCount = result?.summary.aceptados ?? 0;
+  const enRutaCount = result?.summary.en_ruta ?? 0;
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
         title="Mis Asignaciones y Comisiones Institucionales"
         description="Gestione sus asignaciones de viaje emitidas por Secretaría General. Acepte o rechace comisiones oportunamente para habilitar el despacho vehicular e iniciar la navegación en ruta."
-        metricValue={String(trips.length)}
+        metricValue={String(total)}
         metricLabel="ASIGNACIONES TOTALES"
         actionLabel="Actualizar"
-        onAction={() => void load()}
+        onAction={load}
         actionLoading={loading || processingId !== null}
       />
 
@@ -167,7 +141,13 @@ export default function ConductorTripsPage() {
 
       <div className="module-panel shadow-sm border border-slate-200 rounded-xl p-5">
         <div className="flex justify-end mb-3">
-          <ShowFinishedToggle checked={showFinished} onChange={setShowFinished} />
+          <ShowFinishedToggle
+            checked={showFinished}
+            onChange={(next) => {
+              setShowFinished(next);
+              setPage(1);
+            }}
+          />
         </div>
         {loading ? (
           <Skeleton label="Cargando asignaciones del conductor…" />
@@ -176,21 +156,21 @@ export default function ConductorTripsPage() {
             <strong className="text-slate-900 block mb-1">No se pudieron cargar las asignaciones</strong>
             <p className="ops-muted text-xs ">Use «Actualizar» para intentarlo nuevamente.</p>
           </div>
-        ) : visibleTrips.length === 0 ? (
+        ) : trips.length === 0 ? (
           <div className="module-state text-center py-12" role="status">
             <CheckCircle2 size={40} className="text-emerald-500 mx-auto mb-2" />
             <strong className="text-slate-900 text-base block">
-              {trips.length === 0 ? 'No tienes viajes asignados' : 'No tienes viajes activos'}
+              {total === 0 ? 'No tienes viajes asignados' : 'No tienes viajes activos'}
             </strong>
             <p className="ops-muted text-xs mt-1">
-              {trips.length === 0
+              {total === 0
                 ? 'Las nuevas asignaciones emitidas por Secretaría aparecerán aquí.'
                 : 'Use «Mostrar finalizadas» para ver el historial.'}
             </p>
           </div>
         ) : (
           <ul className="ops-list divide-y divide-slate-100">
-            {visibleTrips.map((t) => {
+            {trips.map((t) => {
               const isPending = t.driver_response === 'pendiente';
               return (
                 <li key={t.id} className="ops-item py-4 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
@@ -284,6 +264,7 @@ export default function ConductorTripsPage() {
             })}
           </ul>
         )}
+        {result && <Pagination meta={result} loading={loading} onPageChange={setPage} />}
       </div>
       <ConfirmModal
         isOpen={pendingReject !== null}

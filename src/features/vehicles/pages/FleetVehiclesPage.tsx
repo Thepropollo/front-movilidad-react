@@ -1,10 +1,12 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import { useCallback, useEffect, useState } from 'react';
 import { Search, Car, Wrench, AlertTriangle } from 'lucide-react';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
 import Modal from '@/components/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
-import { modulesApi } from '../../shared/api';
+import { modulesApi, type ConsumptionCategory } from '../../shared/api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import {
   DOCUMENT_STATUS_META,
@@ -18,6 +20,7 @@ import {
 } from '../vehicleDocuments';
 import { formatDateReadable } from '@/lib/datetime';
 import Skeleton from '@/components/Skeleton';
+import { FUEL_TYPE_LABEL, labelOf } from '@/lib/labels';
 
 interface VehicleRecord {
   id: number;
@@ -28,6 +31,11 @@ interface VehicleRecord {
   color?: string;
   fuel_type?: string;
   seats?: number | null;
+  consumption_category_id?: number | null;
+  consumption_category?: string | null;
+  km_per_gallon: number;
+  gallons_per_100km: number;
+  cost_per_100km: number | null;
   current_mileage?: number;
   next_oil_change_mileage?: number;
   operational_status: string;
@@ -47,6 +55,7 @@ const empty = {
   operational_status: 'disponible',
   registration_number: '',
   seats: null as number | null,
+  consumption_category_id: null as number | null,
 };
 
 export default function FleetVehiclesPage() {
@@ -61,6 +70,22 @@ export default function FleetVehiclesPage() {
   const [pendingDeactivate, setPendingDeactivate] = useState<VehicleRecord | null>(null);
 
   const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState<ConsumptionCategory[]>([]);
+
+  useEffect(() => {
+    let ignore = false;
+    modulesApi
+      .consumptionCategories()
+      .then(({ data }) => {
+        if (!ignore) setCategories(data);
+      })
+      .catch(() => {
+        if (!ignore) setError('No se pudieron cargar las categorías de consumo.');
+      });
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const load = async () => {
     const { data } = await modulesApi.vehicles();
@@ -124,6 +149,7 @@ export default function FleetVehiclesPage() {
       operational_status: v.operational_status ?? 'disponible',
       registration_number: v.registration_number ?? '',
       seats: v.seats ?? null,
+      consumption_category_id: v.consumption_category_id ?? null,
     });
     setDocuments(
       Object.fromEntries(
@@ -175,6 +201,7 @@ export default function FleetVehiclesPage() {
           operational_status: form.operational_status,
           registration_number: form.registration_number,
           seats: form.seats,
+          consumption_category_id: form.consumption_category_id,
         });
         setMsg(data.message);
       } else {
@@ -190,6 +217,7 @@ export default function FleetVehiclesPage() {
           operational_status: form.operational_status,
           registration_number: form.registration_number,
           seats: form.seats,
+          consumption_category_id: form.consumption_category_id,
         });
         setMsg(data.message);
         vehicleId = data.vehicle?.id ?? null;
@@ -241,6 +269,8 @@ export default function FleetVehiclesPage() {
     ['en_taller', 'mantenimiento', 'bloqueado_aceite'].includes(v.operational_status)
   ).length;
   const inactiveCount = vehicles.filter((v) => v.operational_status === 'inactivo').length;
+
+  const filteredVehiclesPage = usePaged(filteredVehicles);
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
@@ -396,6 +426,29 @@ export default function FleetVehiclesPage() {
             </select>
           </div>
           <div className="form-group">
+            <label className="form-label" htmlFor="vehicle-category">
+              Categoría de consumo
+            </label>
+            <select
+              id="vehicle-category"
+              className="form-select"
+              value={form.consumption_category_id ?? ''}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  consumption_category_id: e.target.value === '' ? null : Number(e.target.value),
+                })
+              }
+            >
+              <option value="">Sin categoría (valor general)</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {c.km_per_gallon} km/gal
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group">
             <label className="form-label" htmlFor="vehicle-status">
               Estado operativo
             </label>
@@ -525,6 +578,7 @@ export default function FleetVehiclesPage() {
               <tr>
                 <th>Placa</th>
                 <th>Unidad</th>
+                <th>Consumo</th>
                 {VEHICLE_DOCUMENT_TYPES.map(({ type, shortLabel }) => (
                   <th key={type}>{shortLabel}</th>
                 ))}
@@ -533,7 +587,7 @@ export default function FleetVehiclesPage() {
             </thead>
             <tbody>
               {filteredVehicles.length > 0 ? (
-                filteredVehicles.map((v, idx) => (
+                filteredVehiclesPage.rows.map((v, idx) => (
                   <tr key={v.id}>
                     <td className="font-bold text-slate-900">{v.plate}</td>
                     <td>
@@ -557,6 +611,18 @@ export default function FleetVehiclesPage() {
                           </span>
                         </div>
                       </div>
+                    </td>
+                    <td className="min-w-36">
+                      <span className="font-semibold text-slate-900 block">
+                        {v.consumption_category ?? 'Sin categoría'}
+                      </span>
+                      <span className="text-xs text-slate-500 block">
+                        {labelOf(FUEL_TYPE_LABEL, v.fuel_type ?? '')} · {v.km_per_gallon} km/gal
+                      </span>
+                      <span className="text-xs text-slate-500 block">
+                        {v.gallons_per_100km} gal
+                        {v.cost_per_100km !== null && ` · $${v.cost_per_100km.toFixed(2)}`} / 100 km
+                      </span>
                     </td>
                     {VEHICLE_DOCUMENT_TYPES.map(({ type }) => {
                       const status = getDocumentStatus(v, type);
@@ -614,7 +680,7 @@ export default function FleetVehiclesPage() {
               ) : (
                 <tr>
                   <td
-                    colSpan={3 + VEHICLE_DOCUMENT_TYPES.length}
+                    colSpan={4 + VEHICLE_DOCUMENT_TYPES.length}
                     className="text-center py-8 text-slate-500 text-sm"
                   >
                     {loading ? (
@@ -628,6 +694,7 @@ export default function FleetVehiclesPage() {
             </tbody>
           </table>
         </div>
+        <Pagination meta={filteredVehiclesPage.meta} onPageChange={filteredVehiclesPage.setPage} />
       </div>
     </section>
   );

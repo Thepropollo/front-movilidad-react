@@ -5,14 +5,14 @@ export type RoleId =
   | 'mecanico'
   | 'docente'
   | 'responsable_facultad'
-  | 'vicerrector'
+  | 'gerencia_administrativa'
   | 'estudiante';
 
 export const ROLE_ALIASES: Record<string, RoleId> = {
   jefe_transporte: 'secretaria',
   chofer: 'conductor',
   solicitante: 'docente',
-  rector: 'vicerrector',
+  rector: 'gerencia_administrativa',
   pasajero: 'estudiante',
 };
 
@@ -23,7 +23,7 @@ export const ROLE_LABELS: Record<RoleId, string> = {
   mecanico: 'Mecánico',
   docente: 'Docente',
   responsable_facultad: 'Responsable de Facultad',
-  vicerrector: 'Vicerrector',
+  gerencia_administrativa: 'Gerencia Administrativa',
   estudiante: 'Estudiante',
 };
 
@@ -34,7 +34,7 @@ export const ROLE_HOMES: Record<RoleId, string> = {
   mecanico: '/app/mecanico',
   docente: '/app/docente',
   responsable_facultad: '/app/facultad',
-  vicerrector: '/app/vicerrector',
+  gerencia_administrativa: '/app/gerencia-administrativa',
   estudiante: '/app/estudiante',
 };
 
@@ -68,7 +68,7 @@ export function homeForRoles(roles: RoleId[]): string {
   const priority: RoleId[] = [
     'administrador',
     'secretaria',
-    'vicerrector',
+    'gerencia_administrativa',
     'responsable_facultad',
     'docente',
     'conductor',

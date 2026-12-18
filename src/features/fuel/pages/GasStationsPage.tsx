@@ -1,3 +1,5 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import { useCallback, useEffect, useState } from 'react';
 import { Search, Fuel, CheckCircle2, DollarSign } from 'lucide-react';
 import Input from '@/components/Input';
@@ -188,6 +190,8 @@ export default function GasStationsPage() {
         pricedStations.length
       ).toFixed(2)
     : null;
+
+  const filteredStationsPage = usePaged(filteredStations);
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
@@ -417,7 +421,7 @@ export default function GasStationsPage() {
             </thead>
             <tbody>
               {filteredStations.length > 0 ? (
-                filteredStations.map((s, idx) => (
+                filteredStationsPage.rows.map((s, idx) => (
                   <tr key={s.id}>
                     <td>
                       <div className="flex items-center gap-3">
@@ -504,6 +508,7 @@ export default function GasStationsPage() {
             </tbody>
           </table>
         </div>
+        <Pagination meta={filteredStationsPage.meta} onPageChange={filteredStationsPage.setPage} />
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import type { PaginationMeta } from '@/components/Pagination';
 import api from '@/services/api';
 
 export interface FuelOrder {
@@ -11,6 +12,8 @@ export interface FuelOrder {
   actual_dispatched_gallons: number | null;
   total_amount_paid: number | null;
   order_status: 'emitida' | 'despachada' | 'anulada';
+  /** Solo en la consulta de un vale; null si no hay tarifa activa. */
+  price_per_gallon?: number | null;
   dispatch_date: string | null;
   created_at: string;
   route_sheet: {
@@ -59,10 +62,13 @@ export interface FuelOrderCreateResult {
   fuel_order: FuelOrder;
 }
 
-export const fetchDriverFuelOrders = async (): Promise<FuelOrder[]> => {
-  const response = await api.get('/mis-ordenes-combustible');
-  return response.data;
-};
+export const fetchDriverFuelOrders = (params: { page: number; activos?: 1 }) =>
+  api.get<
+    PaginationMeta & {
+      data: FuelOrder[];
+      summary: Record<'total' | 'emitidas' | 'despachadas' | 'galones', number>;
+    }
+  >('/mis-ordenes-combustible', { params });
 
 export const fetchFuelOrderDetails = async (
   orderCode: string

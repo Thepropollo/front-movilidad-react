@@ -184,9 +184,10 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
   // Cargar viajes aceptados, auto-seleccionar el activo y arrancar GPS en vivo.
   useEffect(() => {
     void modulesApi
-      .myTrips()
+      // shortcut: el selector del mapa ofrece las 100 asignaciones más recientes; upgrade: búsqueda en servidor.
+      .myTrips<Trip>({ per_page: 100 })
       .then((r) => {
-        const list: Trip[] = r.data || [];
+        const list = r.data.data;
         setTrips(list);
         const acceptedList = list.filter((t) => t.driver_response === 'aceptado');
         const active =
@@ -213,6 +214,26 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
 
     return () => clearWatch(watcher);
   }, [gpsRetry]);
+
+  // Con el viaje en curso, Transporte ve la ubicación: se envía cada 20 s mientras la guía siga abierta.
+  const liveRef = useRef<LatLng | null>(null);
+  useEffect(() => {
+    liveRef.current = live;
+  }, [live]);
+  const sharingId =
+    trips.find((t) => t.id === selectedId && t.driver_response === 'aceptado' && t.trip_status === 'en_ruta')?.id;
+  const hasFix = live !== null;
+  useEffect(() => {
+    if (!sharingId || !hasFix) return;
+    const send = () => {
+      const p = liveRef.current;
+      // Sin señal se omite; el siguiente envío lo reintenta.
+      if (p) void modulesApi.sendPosition(sharingId, p.lat, p.lng).catch(() => {});
+    };
+    send();
+    const timer = window.setInterval(send, 20000);
+    return () => window.clearInterval(timer);
+  }, [sharingId, hasFix]);
 
   // Cargar detalle (origen, destino, paradas) cuando cambia la selección.
   useEffect(() => {
@@ -869,6 +890,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                   <p className="guide-gps-ok">
                     <LocateFixed size={14} /> GPS en vivo: {live.lat.toFixed(5)},{' '}
                     {live.lng.toFixed(5)}
+                    {sharingId && ' · Transporte ve su ubicación'}
                   </p>
                 ) : (
                   <p className="guide-gps-warn">

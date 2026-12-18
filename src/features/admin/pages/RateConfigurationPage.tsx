@@ -13,6 +13,7 @@ import { modulesApi } from '../../shared/api';
 import { HeroMetricCard } from '@/components/Cards';
 import Modal from '@/components/Modal';
 import Skeleton from '@/components/Skeleton';
+import ConsumptionCategories from '../components/ConsumptionCategories';
 
 type Rate = {
   id: number;
@@ -273,7 +274,8 @@ export default function RateConfigurationPage() {
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">$</span>
                     <input
                       id={`rate-${rate.id}`}
-                      className="form-input text-xs w-full pl-6"
+                      className="form-input text-xs w-full"
+                      style={{ paddingLeft: 28 }}
                       type="number"
                       min="0.01"
                       step="0.01"
@@ -422,7 +424,7 @@ export default function RateConfigurationPage() {
           </div>
           <div>
             <label className="text-xs font-semibold text-slate-700 block mb-1" htmlFor="new-rate-group">
-              Categoría
+              Grupo
             </label>
             <select
               id="new-rate-group"
@@ -467,6 +469,8 @@ export default function RateConfigurationPage() {
           {renderGroup('other')}
         </div>
       )}
+
+      <ConsumptionCategories />
     </section>
   );
 }

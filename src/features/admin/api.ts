@@ -39,7 +39,10 @@ export interface AdminUserUpdatePayload {
 }
 
 export const adminApi = {
-  listUsers: () => api.get<AdminUserRecord[]>('/admin/usuarios'),
+  listUsers: (params: { page: number; search?: string; role?: string; status?: string }) =>
+    api.get<
+      PaginationMeta & { data: AdminUserRecord[]; summary: { total: number; activos: number } }
+    >('/admin/usuarios', { params }),
   listRoles: () => api.get<AdminRoleRecord[]>('/admin/roles'),
   listPermissions: () => api.get<AdminPermissionRecord[]>('/admin/permisos'),
   createUser: (body: AdminUserPayload) =>

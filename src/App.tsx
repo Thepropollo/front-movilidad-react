@@ -24,9 +24,10 @@ const RequestFormPage = lazy(() => import('@features/solicitudes/pages/RequestFo
 const TripEvaluationPage = lazy(() => import('@features/trips/pages/TripEvaluationPage'));
 const TeacherLiquidationPage = lazy(() => import('@features/compensations/pages/TeacherLiquidationPage'));
 const TransportAuditPanelPage = lazy(() => import('@features/compensations/pages/TransportAuditPanelPage'));
-const RectorPanelPage = lazy(() => import('@features/rector/pages/RectorPanelPage'));
+const GerenciaPanelPage = lazy(() => import('@features/gerencia/pages/GerenciaPanelPage'));
 const TransportPanelPage = lazy(() => import('@features/transport/pages/TransportPanelPage'));
 const WorkshopPanelPage = lazy(() => import('@features/workshop/pages/WorkshopPanelPage'));
+const SuppliesPage = lazy(() => import('@features/workshop/pages/SuppliesPage'));
 const AgendaPage = lazy(() => import('@features/trips/pages/AgendaPage'));
 const AuthorizePage = lazy(() => import('@features/solicitudes/pages/AuthorizePage'));
 const ConductorTripsPage = lazy(() => import('@features/trips/pages/ConductorTripsPage'));
@@ -83,7 +84,7 @@ function RoleAwareRedirect({
   destinations,
   priority = [
     'secretaria',
-    'vicerrector',
+    'gerencia_administrativa',
     'responsable_facultad',
     'docente',
     'conductor',
@@ -104,7 +105,7 @@ function RoleAwareRedirect({
 function NewRequestRedirect() {
   return (
     <RoleAwareRedirect
-      priority={['responsable_facultad', 'docente', 'secretaria', 'vicerrector', 'conductor', 'mecanico', 'estudiante']}
+      priority={['responsable_facultad', 'docente', 'secretaria', 'gerencia_administrativa', 'conductor', 'mecanico', 'estudiante']}
       destinations={{
         responsable_facultad: '/app/facultad/solicitar',
         docente: '/app/docente/solicitar',
@@ -188,7 +189,7 @@ const router = createBrowserRouter(
                 'mecanico',
                 'docente',
                 'responsable_facultad',
-                'vicerrector',
+                'gerencia_administrativa',
                 'estudiante',
               ]}
             >
@@ -220,7 +221,7 @@ const router = createBrowserRouter(
                   mecanico: '/app/mecanico/documentos',
                   docente: '/app/docente/documentos',
                   responsable_facultad: '/app/facultad/documentos',
-                  vicerrector: '/app/vicerrector/documentos',
+                  gerencia_administrativa: '/app/gerencia-administrativa/documentos',
                   estudiante: '/app/estudiante/documentos',
                 }}
               />
@@ -303,6 +304,7 @@ const router = createBrowserRouter(
             <Route path="disponibilidad" element={<DisponibilidadPage />} />
             <Route path="flota/estado" element={<FleetStatusPage />} />
             <Route path="taller" element={<WorkshopPanelPage />} />
+            <Route path="materiales" element={<SuppliesPage />} />
             <Route path="economico" element={<TransportAuditPanelPage />} />
             <Route path="liquidar" element={<TeacherLiquidationPage />} />
             <Route path="tarifas" element={<RateConfigurationPage />} />
@@ -374,6 +376,7 @@ const router = createBrowserRouter(
             <Route path="ordenes" element={<WorkshopPanelPage />} />
             <Route path="inspeccion" element={<ChecklistDigitalPage />} />
             <Route path="lubricantes" element={<LubricantsPage />} />
+            <Route path="materiales" element={<SuppliesPage />} />
             <Route path="historial" element={<MechanicHistoryPage />} />
             <Route path="documentos" element={<InstitutionalDocumentsPage />} />
             <Route path="reportes" element={<ReportsPage />} />
@@ -424,19 +427,19 @@ const router = createBrowserRouter(
           </Route>
 
           <Route
-            path="vicerrector"
-            element={<RoleRoute roles={['vicerrector']} />}
+            path="gerencia-administrativa"
+            element={<RoleRoute roles={['gerencia_administrativa']} />}
           >
             <Route
               index
               element={
                 <RoleHomePage
-                  focusRoles={['vicerrector']}
-                  title="Panel Vicerrector"
+                  focusRoles={['gerencia_administrativa']}
+                  title="Panel Gerencia Administrativa"
                 />
               }
             />
-            <Route path="pendientes" element={<RectorPanelPage />} />
+            <Route path="pendientes" element={<GerenciaPanelPage />} />
             <Route path="historial" element={<DocumentsHistoryPage />} />
             <Route path="documentos" element={<InstitutionalDocumentsPage />} />
             <Route path="mapa" element={<MapPage />} />
@@ -469,8 +472,8 @@ const router = createBrowserRouter(
         <Route path="/dashboard" element={<Navigate to="/app" replace />} />
         <Route path="/solicitar" element={<NewRequestRedirect />} />
         <Route
-          path="/rectorado"
-          element={<Navigate to="/app/vicerrector/pendientes" replace />}
+          path="/gerencia"
+          element={<Navigate to="/app/gerencia-administrativa/pendientes" replace />}
         />
         <Route path="/transporte" element={<RoleAwareRedirect destinations={{ secretaria: '/app/secretaria/asignar' }} />} />
         <Route path="/transporte/panel" element={<RoleAwareRedirect destinations={{ secretaria: '/app/secretaria/asignar' }} />} />
@@ -521,7 +524,7 @@ const router = createBrowserRouter(
                 mecanico: '/app/mecanico/documentos',
                 docente: '/app/docente/documentos',
                 responsable_facultad: '/app/facultad/documentos',
-                vicerrector: '/app/vicerrector/documentos',
+                gerencia_administrativa: '/app/gerencia-administrativa/documentos',
                 estudiante: '/app/estudiante/documentos',
               }}
             />

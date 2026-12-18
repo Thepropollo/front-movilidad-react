@@ -15,7 +15,7 @@ const CANONICAL_ROLE_NAMES = [
   'mecanico',
   'docente',
   'responsable_facultad',
-  'vicerrector',
+  'gerencia_administrativa',
   'estudiante',
 ] as const;
 
@@ -27,7 +27,7 @@ const ROLE_SHORT_LABELS: Record<string, string> = {
   mecanico: 'Mecánico',
   docente: 'Docente',
   responsable_facultad: 'Resp. facultad',
-  vicerrector: 'Vicerrector',
+  gerencia_administrativa: 'Gerencia Administrativa',
   estudiante: 'Estudiante',
 };
 

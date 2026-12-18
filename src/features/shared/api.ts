@@ -1,3 +1,4 @@
+import type { PaginationMeta } from '@/components/Pagination';
 import api from '@/services/api';
 
 export interface MobilizationRequestSummary {
@@ -22,6 +23,12 @@ export interface VehicleSummary {
   seats: number | null;
 }
 
+export interface ConsumptionCategory {
+  id: number;
+  name: string;
+  km_per_gallon: number;
+}
+
 export interface PaginatedResponse<T> {
   data: T[];
   current_page: number;
@@ -31,6 +38,10 @@ export interface PaginatedResponse<T> {
   from: number | null;
   to: number | null;
 }
+
+export type Paged<T, S> = PaginatedResponse<T> & { summary: S };
+
+export type TripSummary = Record<'total' | 'pendientes' | 'aceptados' | 'rechazados' | 'en_ruta', number>;
 
 export interface DriverTripRecord {
   id: number;
@@ -100,6 +111,27 @@ export interface SupplyInventoryRecord {
   supply_name: string;
   current_stock: number;
   measurement_unit: string;
+  last_entry_at?: string | null;
+}
+
+export type SupplyPage = PaginationMeta & {
+  data: SupplyInventoryRecord[];
+  summary: { total: number; agotados: number; bajos: number };
+};
+
+export interface SupplyEntryLine {
+  supply_id?: number;
+  supply_name?: string;
+  measurement_unit?: string;
+  quantity: number;
+}
+
+export interface SupplyMovement {
+  type: 'ingreso' | 'salida';
+  date: string | null;
+  quantity: number;
+  person: string;
+  detail: string;
 }
 
 export const modulesApi = {
@@ -120,14 +152,16 @@ export const modulesApi = {
   ) => api.post(`/solicitudes/${id}/participantes`, body),
   searchStudents: (q: string, page = 1, perPage?: number) =>
     api.get('/estudiantes', { params: { q, page, per_page: perPage } }),
-  myInvitations: () => api.get('/mis-invitaciones'),
+  myInvitations: <T>(params: { page: number }) =>
+    api.get<Paged<T, Record<'total' | 'pendientes' | 'aceptadas' | 'rechazadas', number>>>('/mis-invitaciones', { params }),
   respondInvitation: (
     id: number,
     body: { action: 'accept' | 'reject'; reason?: string }
   ) => api.patch(`/participantes/${id}/responder`, body),
   agenda: (params?: Record<string, string | number | undefined>) =>
     api.get('/agenda', { params }),
-  myTrips: () => api.get<DriverTripRecord[]>('/mis-viajes'),
+  myTrips: <T = DriverTripRecord>(params: { page?: number; per_page?: number; activos?: 1; por_reasignar?: 1 }) =>
+    api.get<Paged<T, TripSummary>>('/mis-viajes', { params }),
   respondTrip: (
     id: number,
     body: { action: 'accept' | 'reject'; reason?: string }
@@ -138,13 +172,18 @@ export const modulesApi = {
   addStop: (id: number, body: Record<string, unknown>) =>
     api.post(`/hojas-ruta/${id}/paradas`, body),
   routeMaps: () => api.get('/mapas/viajes'),
+  sendPosition: (id: number, lat: number, lng: number) =>
+    api.post(`/hojas-ruta/${id}/posicion`, { latitude: lat, longitude: lng }),
   routeMap: (id: number) => api.get(`/mapas/viajes/${id}`),
   myVehicle: () => api.get<DriverVehicleResponse>('/mi-vehiculo'),
   createNovelty: (body: Record<string, unknown>) =>
     api.post('/novedades', body),
   listNovelties: () => api.get('/novedades'),
-  myCompensations: () =>
-    api.get<DriverCompensationRecord[]>('/mis-compensaciones'),
+  myCompensations: (params: { page: number }) =>
+    api.get<Paged<DriverCompensationRecord, Record<'total_payout' | 'pendientes' | 'aceptados' | 'disputa', number>>>(
+      '/mis-compensaciones',
+      { params }
+    ),
   confirmCompensation: (
     id: number,
     body: { action: 'confirm' | 'dispute'; observation?: string }
@@ -159,14 +198,23 @@ export const modulesApi = {
     api.patch(`/vehicles/${id}`, body),
   updateVehicleDocuments: (id: number, body: Record<string, unknown>) =>
     api.patch(`/vehicles/${id}/documentos`, body),
+  consumptionCategories: () => api.get<ConsumptionCategory[]>('/categorias-consumo'),
+  createConsumptionCategory: (body: Omit<ConsumptionCategory, 'id'>) =>
+    api.post('/categorias-consumo', body),
+  updateConsumptionCategory: (id: number, body: Omit<ConsumptionCategory, 'id'>) =>
+    api.put(`/categorias-consumo/${id}`, body),
   stations: () => api.get('/estaciones-servicio'),
   createStation: (body: Record<string, unknown>) =>
     api.post('/estaciones-servicio', body),
   updateStation: (id: number, body: Record<string, unknown>) =>
     api.patch(`/estaciones-servicio/${id}`, body),
   workOrders: () => api.get<WorkOrderRecord[]>('/ordenes-taller'),
-  insumos: (q?: string) =>
-    api.get<{ data: SupplyInventoryRecord[] }>('/insumos', { params: { q } }),
+  supplies: (params: { q?: string; stock?: string; category?: string; page?: number; per_page?: number }) =>
+    api.get<SupplyPage>('/insumos', { params }),
+  createSupplyEntry: (body: { reference?: string; items: SupplyEntryLine[] }) =>
+    api.post<{ message: string }>('/insumos/ingresos', body),
+  supplyMovements: (id: number, params: { type?: string; from?: string; to?: string; page?: number }) =>
+    api.get<PaginationMeta & { data: SupplyMovement[] }>(`/insumos/${id}/movimientos`, { params }),
   rates: () => api.get('/tarifas'),
   createRate: (data: {
     rate_key: string;

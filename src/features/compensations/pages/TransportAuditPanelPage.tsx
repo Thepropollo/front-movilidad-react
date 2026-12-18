@@ -1,3 +1,5 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
@@ -104,6 +106,8 @@ const TransportAuditPanelPage: React.FC = () => {
     }
   };
 
+  const liquidationsPage = usePaged(liquidations);
+
   return (
     <div
       className="glass-panel wide-container mx-auto"
@@ -208,7 +212,7 @@ const TransportAuditPanelPage: React.FC = () => {
                 </div>
               ) : (
                 <div className="flex flex-col gap-3 max-h-96 overflow-y-auto pr-1">
-                  {liquidations.map((liq) => (
+                  {liquidationsPage.rows.map((liq) => (
                     <button
                       key={liq.id}
                       onClick={() => setSelectedLiq(liq)}
@@ -237,6 +241,7 @@ const TransportAuditPanelPage: React.FC = () => {
                   ))}
                 </div>
               )}
+              <Pagination meta={liquidationsPage.meta} onPageChange={liquidationsPage.setPage} />
             </div>
           </div>
 

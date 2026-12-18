@@ -1,3 +1,5 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import { useCallback, useEffect, useState } from 'react';
 import { Search, User, UserCheck, UserX, ShieldCheck } from 'lucide-react';
 import Input from '@/components/Input';
@@ -190,6 +192,8 @@ export default function FleetDriversPage() {
 
   const availableCount = drivers.filter((d) => d.is_available).length;
   const fullPointsCount = drivers.filter((d) => (d.current_points ?? 30) >= 20).length;
+
+  const filteredDriversPage = usePaged(filteredDrivers);
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
@@ -445,7 +449,7 @@ export default function FleetDriversPage() {
             </thead>
             <tbody>
               {filteredDrivers.length > 0 ? (
-                filteredDrivers.map((d, idx) => (
+                filteredDriversPage.rows.map((d, idx) => (
                   <tr key={d.id}>
                     <td>
                       <div className="flex items-center gap-3">
@@ -524,6 +528,7 @@ export default function FleetDriversPage() {
             </tbody>
           </table>
         </div>
+        <Pagination meta={filteredDriversPage.meta} onPageChange={filteredDriversPage.setPage} />
       </div>
     </section>
   );

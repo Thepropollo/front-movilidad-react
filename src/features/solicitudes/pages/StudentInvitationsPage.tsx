@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useFetch } from '@/lib/usePaged';
+import Pagination from '@/components/Pagination';
+import { useCallback, useState } from 'react';
 import { UserCheck, UserX, Clock } from 'lucide-react';
 import { modulesApi } from '../../shared/api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
@@ -38,50 +40,22 @@ const INVITATION_STATUS_LABEL: Record<string, string> = {
 };
 
 export default function StudentInvitationsPage() {
-  const [rows, setRows] = useState<InvitationRecord[]>([]);
   const [reason, setReason] = useState<Record<number, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [actionError, setError] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [pendingAccept, setPendingAccept] = useState<number | null>(null);
-
-  const load = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await modulesApi.myInvitations();
-      setRows(data || []);
-    } catch {
-      setError('No se pudieron cargar invitaciones. Intente actualizar nuevamente.');
-    } finally {
-      setLoading(false);
-    }
+  const [page, setPage] = useState(1);
+  const fetchInvitations = useCallback(() => modulesApi.myInvitations<InvitationRecord>({ page }), [page]);
+  const { data: result, loading, failed, reload: load } = useFetch(fetchInvitations);
+  const rows = result?.data ?? [];
+  const { total, pendientes, aceptadas, rechazadas } = result?.summary ?? {
+    total: 0,
+    pendientes: 0,
+    aceptadas: 0,
+    rechazadas: 0,
   };
-
-  useEffect(() => {
-    let ignore = false;
-    modulesApi
-      .myInvitations()
-      .then(({ data }) => {
-        if (!ignore) {
-          setRows(data || []);
-        }
-      })
-      .catch(() => {
-        if (!ignore) {
-          setError('No se pudieron cargar invitaciones. Intente actualizar nuevamente.');
-        }
-      })
-      .finally(() => {
-        if (!ignore) {
-          setLoading(false);
-        }
-      });
-    return () => {
-      ignore = true;
-    };
-  }, []);
+  const error = actionError ?? (failed ? 'No se pudieron cargar invitaciones. Intente actualizar nuevamente.' : null);
 
   const respond = async (id: number, action: 'accept' | 'reject') => {
     if (action === 'reject' && !reason[id]?.trim()) {
@@ -99,7 +73,7 @@ export default function StudentInvitationsPage() {
       });
       setMsg(data.message);
       setReason((current) => ({ ...current, [id]: '' }));
-      await load();
+      load();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
       setError(err.response?.data?.message || 'Error al responder.');
@@ -115,10 +89,10 @@ export default function StudentInvitationsPage() {
         badgeVariant="indigo"
         title="Invitaciones a Comisiones Académicas"
         description="Confirme o rechace su participación en salidas institucionales para validar su asistencia en el manifiesto oficial de pasajeros."
-        metricValue={String(rows.length)}
+        metricValue={String(total)}
         metricLabel="TOTAL INVITACIONES"
         actionLabel="Actualizar"
-        onAction={() => void load()}
+        onAction={load}
         actionLoading={loading || processingId !== null}
       />
 
@@ -126,24 +100,24 @@ export default function StudentInvitationsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
           label="Pendientes"
-          value={rows.filter((r) => r.status === 'invitado').length}
+          value={pendientes}
           hint="En espera de respuesta"
           icon={<Clock size={16} />}
-          tone={rows.filter((r) => r.status === 'invitado').length > 0 ? 'warn' : 'neutral'}
+          tone={pendientes > 0 ? 'warn' : 'neutral'}
         />
         <StatCard
           label="Aceptadas"
-          value={rows.filter((r) => r.status === 'aceptado').length}
+          value={aceptadas}
           hint="Cupo confirmado"
           icon={<UserCheck size={16} />}
           tone="ok"
         />
         <StatCard
           label="Rechazadas"
-          value={rows.filter((r) => r.status === 'rechazado').length}
+          value={rechazadas}
           hint="Declinadas"
           icon={<UserX size={16} />}
-          tone={rows.filter((r) => r.status === 'rechazado').length > 0 ? 'danger' : 'neutral'}
+          tone={rechazadas > 0 ? 'danger' : 'neutral'}
         />
       </div>
       {msg && <div className="alert alert-info" role="status">{msg}</div>}
@@ -216,6 +190,7 @@ export default function StudentInvitationsPage() {
         ))}
         </ul>
       )}
+      {result && <Pagination meta={result} loading={loading} onPageChange={setPage} />}
       <ConfirmModal
         isOpen={pendingAccept !== null}
         title="Aceptar invitación"

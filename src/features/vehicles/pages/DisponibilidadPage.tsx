@@ -1,3 +1,5 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import { useEffect, useState } from 'react';
 import { Car, User, Wrench, UserCheck } from 'lucide-react';
 import { modulesApi } from '../../shared/api';
@@ -182,6 +184,10 @@ export default function DisponibilidadPage() {
   const driversAvailable = drivers.filter((d) => d.is_selectable).length;
   const vehiclesAvailable = vehicles.filter((v) => v.is_selectable).length;
 
+  const filteredDriversPage = usePaged(filteredDrivers);
+
+  const filteredVehiclesPage = usePaged(filteredVehicles);
+
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
@@ -310,6 +316,7 @@ export default function DisponibilidadPage() {
                   No hay conductores en este estado.
                 </p>
               ) : (
+                <>
                 <div className="table-scroll">
                 <table className="ops-table">
                   <thead>
@@ -319,7 +326,7 @@ export default function DisponibilidadPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredDrivers.map((d) => (
+                    {filteredDriversPage.rows.map((d) => (
                       <tr key={d.id}>
                         <td>
                           <strong>{d.name}</strong>
@@ -344,6 +351,8 @@ export default function DisponibilidadPage() {
                   </tbody>
                 </table>
                 </div>
+                <Pagination meta={filteredDriversPage.meta} onPageChange={filteredDriversPage.setPage} />
+                </>
               )}
             </div>
 
@@ -364,6 +373,7 @@ export default function DisponibilidadPage() {
                   No hay vehículos en este estado.
                 </p>
               ) : (
+                <>
                 <div className="table-scroll">
                 <table className="ops-table">
                   <thead>
@@ -373,7 +383,7 @@ export default function DisponibilidadPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredVehicles.map((v) => (
+                    {filteredVehiclesPage.rows.map((v) => (
                       <tr key={v.id}>
                         <td>
                           <strong>{v.plate}</strong>
@@ -398,6 +408,8 @@ export default function DisponibilidadPage() {
                   </tbody>
                 </table>
                 </div>
+                <Pagination meta={filteredVehiclesPage.meta} onPageChange={filteredVehiclesPage.setPage} />
+                </>
               )}
             </div>
           </div>

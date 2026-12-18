@@ -1,3 +1,5 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import React, { useState, useEffect } from 'react';
 import {
   FileText,
@@ -130,6 +132,8 @@ const TeacherLiquidationPage: React.FC = () => {
     }
   };
 
+  const sheetsPage = usePaged(sheets);
+
   return (
     <div
       className="wide-container mx-auto"
@@ -236,7 +240,7 @@ const TeacherLiquidationPage: React.FC = () => {
                 </div>
               ) : (
                 <div className="flex flex-col gap-3 max-h-96 overflow-y-auto pr-1">
-                  {sheets.map((sheet) => (
+                  {sheetsPage.rows.map((sheet) => (
                     <button
                       key={sheet.id}
                       onClick={() => handleSelectSheet(sheet)}
@@ -269,6 +273,7 @@ const TeacherLiquidationPage: React.FC = () => {
                   ))}
                 </div>
               )}
+              <Pagination meta={sheetsPage.meta} onPageChange={sheetsPage.setPage} />
             </div>
           </div>
 

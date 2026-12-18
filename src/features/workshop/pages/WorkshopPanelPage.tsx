@@ -1,3 +1,6 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
+import { stockStatus } from '../stock';
 import React, { useState, useEffect } from 'react';
 import {
   Wrench,
@@ -258,6 +261,10 @@ const WorkshopPanelPage: React.FC = () => {
     }
   };
 
+  const issuesPage = usePaged(issues);
+
+  const workOrdersPage = usePaged(workOrders);
+
   return (
     <div
       className="glass-panel wide-container mx-auto"
@@ -358,7 +365,7 @@ const WorkshopPanelPage: React.FC = () => {
               </div>
             ) : (
               <div className="flex flex-col gap-4 overflow-y-auto max-h-[500px] pr-1">
-                {issues.map((issue) => {
+                {issuesPage.rows.map((issue) => {
                   const order = workOrders.find((o) => o.issue_log_id === issue.id);
                   return (
                   <article
@@ -432,6 +439,7 @@ const WorkshopPanelPage: React.FC = () => {
                 })}
               </div>
             )}
+            <Pagination meta={issuesPage.meta} onPageChange={issuesPage.setPage} />
           </div>
 
           {/* Panel Derecho: Órdenes de Trabajo en Curso */}
@@ -455,7 +463,7 @@ const WorkshopPanelPage: React.FC = () => {
               </div>
             ) : (
               <div className="flex flex-col gap-4 overflow-y-auto max-h-[500px] pr-1">
-                {workOrders.map((order) => (
+                {workOrdersPage.rows.map((order) => (
                   <article
                     key={order.id}
                     className="p-4 rounded-xl border border-gray-200 bg-white flex flex-col gap-3 shadow-xs"
@@ -525,6 +533,7 @@ const WorkshopPanelPage: React.FC = () => {
                 ))}
               </div>
             )}
+            <Pagination meta={workOrdersPage.meta} onPageChange={workOrdersPage.setPage} />
           </div>
         </div>
       )}
@@ -731,7 +740,7 @@ const WorkshopPanelPage: React.FC = () => {
               </h4>
 
               {/* Autocomplete Input */}
-              <div className="relative">
+              <div>
                 <Input
                   aria-label="Buscar repuesto o insumo"
                   placeholder="Buscar repuesto (ej: Aceite, Pastillas, Filtros)..."
@@ -741,20 +750,22 @@ const WorkshopPanelPage: React.FC = () => {
                 />
 
                 {searchResults.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-50 max-h-48 overflow-y-auto">
+                  <div className="bg-white border border-gray-200 rounded-xl shadow-sm max-h-48 overflow-y-auto">
                     {searchResults.map((supply) => (
                       <button
                         key={supply.id}
                         type="button"
                         onClick={() => handleAddSupply(supply)}
-                        className="w-full text-left p-3 hover:bg-gray-50 border-b border-gray-50 last:border-0 text-sm flex justify-between items-center"
+                        disabled={supply.current_stock <= 0}
+                        className="w-full text-left p-3 hover:bg-gray-50 border-b border-gray-50 last:border-0 text-sm flex justify-between items-center disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <span className="font-medium text-primary">
                           {supply.supply_name}
                         </span>
                         <span className="text-xs text-muted">
-                          Stock: {supply.current_stock}{' '}
-                          {supply.measurement_unit}
+                          {supply.current_stock <= 0
+                            ? 'Agotado'
+                            : `Stock${stockStatus(supply.current_stock) === 'bajo' ? ' bajo' : ''}: ${supply.current_stock} ${supply.measurement_unit}`}
                         </span>
                       </button>
                     ))}

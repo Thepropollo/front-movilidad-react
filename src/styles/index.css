@@ -117,7 +117,7 @@ body,
 
 .form-input {
   width: 100%;
-  padding: 14px 16px 14px 48px;
+  padding: 14px 16px; /* El espacio para un ícono lo pone <Input icon> */
   background: #fafafa;
   border: 1px solid var(--border-color);
   border-radius: 8px;
@@ -6796,6 +6796,8 @@ button:disabled {
 }
 
 .shell-main {
+  /* Sin esto los .sr-only (absolute) se salen y alargan la página: scroll doble. */
+  position: relative;
   min-height: 0;
   overflow: auto;
   width: 100%;

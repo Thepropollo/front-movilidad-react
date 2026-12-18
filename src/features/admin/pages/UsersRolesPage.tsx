@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFetch } from '@/lib/usePaged';
+import Pagination from '@/components/Pagination';
+import { useCallback, useEffect, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import Button from '@/components/Button';
 import Modal from '@/components/Modal';
@@ -8,7 +10,6 @@ import { adminApi, type AdminRoleRecord, type AdminUserRecord } from '../api';
 import { adminErrorMessage } from '../errors';
 import {
   EMPTY_USER_FILTERS,
-  filterUsers,
   hasActiveUserFilters,
   type UserFilters,
 } from '../userFilters';
@@ -22,10 +23,7 @@ type AdminView = 'users' | 'permissions';
 
 export default function UsersRolesPage() {
   const { user: currentUser } = useAuth();
-  const [users, setUsers] = useState<AdminUserRecord[]>([]);
   const [roles, setRoles] = useState<AdminRoleRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -40,10 +38,9 @@ export default function UsersRolesPage() {
   const navBlocked = navBlocker.state === 'blocked';
   const [filters, setFilters] = useState<UserFilters>(EMPTY_USER_FILTERS);
   const [permissionCount, setPermissionCount] = useState(0);
+  const [page, setPage] = useState(1);
 
-  const filteredUsers = useMemo(() => filterUsers(users, filters), [users, filters]);
   const filtersActive = hasActiveUserFilters(filters);
-  const activeUserCount = useMemo(() => users.filter((u) => u.is_active).length, [users]);
 
   const changeView = (next: AdminView) => {
     if (next === view) return;
@@ -82,36 +79,42 @@ export default function UsersRolesPage() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [permissionsDirty]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const [usersRes, rolesRes] = await Promise.all([adminApi.listUsers(), adminApi.listRoles()]);
-      setUsers(usersRes.data ?? []);
-      setRoles(rolesRes.data ?? []);
-    } catch (err) {
-      setLoadError(adminErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // La búsqueda espera a que se deje de escribir; rol y estado se aplican al instante.
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(filters.search.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [filters.search]);
+
+  const fetchUsers = useCallback(
+    () =>
+      adminApi.listUsers({
+        page,
+        search: search || undefined,
+        role: filters.role === 'todos' ? undefined : filters.role,
+        status: filters.status === 'todos' ? undefined : filters.status,
+      }),
+    [page, search, filters.role, filters.status]
+  );
+  const { data: result, loading, failed, reload: load } = useFetch(fetchUsers);
+  const users = result?.data ?? [];
+  const loadError = failed ? 'No se pudieron cargar los usuarios.' : null;
+
+  const changeFilters = (next: UserFilters) => {
+    setFilters(next);
+    setPage(1);
+  };
 
   useEffect(() => {
     let ignore = false;
-    adminApi
-      .listUsers()
-      .then(async (usersRes) => {
-        const rolesRes = await adminApi.listRoles();
-        if (ignore) return;
-        setUsers(usersRes.data ?? []);
-        setRoles(rolesRes.data ?? []);
-      })
-      .catch((err: unknown) => {
-        if (!ignore) setLoadError(adminErrorMessage(err));
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
+    adminApi.listRoles().then((res) => {
+      if (!ignore) setRoles(res.data ?? []);
+    }).catch((err: unknown) => {
+      if (!ignore) setError(adminErrorMessage(err));
+    });
     return () => {
       ignore = true;
     };
@@ -128,7 +131,7 @@ export default function UsersRolesPage() {
       const { data } = await adminApi.updateUser(u.id, { is_active: !u.is_active });
       setMsg(data.message ?? (u.is_active ? 'Usuario bloqueado.' : 'Usuario desbloqueado.'));
       setBlockTarget(null);
-      await load();
+      load();
     } catch (err) {
       setError(adminErrorMessage(err));
     } finally {
@@ -139,7 +142,7 @@ export default function UsersRolesPage() {
   const roleLabel = (name: string) => roles.find((r) => r.name === name)?.label ?? name;
 
   // Mientras no hay datos, mostrar guion y no un 0 que parezca un resultado.
-  const usersMetric = loadError || (loading && users.length === 0) ? '—' : activeUserCount;
+  const usersMetric = result && !loadError ? result.summary.activos : '—';
   const permissionsMetric = permissionCount > 0 ? permissionCount : '—';
 
   return (
@@ -209,14 +212,14 @@ export default function UsersRolesPage() {
               <p className="text-xs text-slate-500 mt-0.5" role="status" aria-live="polite">
                 {loading
                   ? 'Cuentas con acceso a la plataforma'
-                  : `Mostrando ${filteredUsers.length} de ${users.length} ${users.length === 1 ? 'usuario' : 'usuarios'}`}
+                  : `${result?.total ?? 0} de ${result?.summary.total ?? 0} usuarios`}
               </p>
             </div>
           </div>
           <UserFiltersBar
             filters={filters}
-            onChange={setFilters}
-            onClear={() => setFilters(EMPTY_USER_FILTERS)}
+            onChange={changeFilters}
+            onClear={() => changeFilters(EMPTY_USER_FILTERS)}
             hasActiveFilters={filtersActive}
           />
           <div className="sgv-dark-table-wrapper relative">
@@ -230,18 +233,18 @@ export default function UsersRolesPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.length === 0 && (
+                {users.length === 0 && (
                   <tr>
                     <td colSpan={4} className="text-center py-8 text-slate-500 text-sm" role="status">
                       {loading
                         ? <Skeleton label="Cargando usuarios…" rows={5} />
-                        : users.length === 0
+                        : !filtersActive
                         ? 'No hay usuarios registrados.'
                         : 'No hay usuarios que coincidan con los filtros.'}
                     </td>
                   </tr>
                 )}
-                {filteredUsers.map((u, idx) => {
+                {users.map((u, idx) => {
                   const self = isSelf(u);
                   const selfNote = self
                     ? hasAdminRole(u)
@@ -319,6 +322,7 @@ export default function UsersRolesPage() {
               </tbody>
             </table>
           </div>
+          {result && <Pagination meta={result} loading={loading} onPageChange={setPage} />}
         </div>
       )}
 

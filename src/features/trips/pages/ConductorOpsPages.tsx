@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useFetch } from '@/lib/usePaged';
+import type { SupplyPage } from '../../shared/api';
+import Pagination from '@/components/Pagination';
+import { stockStatus } from '../../workshop/stock';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   MapPin,
   CalendarDays,
@@ -46,32 +50,17 @@ import Skeleton from '@/components/Skeleton';
 import ConfirmModal from '@/components/ConfirmModal';
 
 export function ConductorPaymentsPage() {
-  const [rows, setRows] = useState<DriverCompensationRecord[]>([]);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [obs, setObs] = useState<Record<number, string>>({});
   const [disputing, setDisputing] = useState<Record<number, boolean>>({});
   const [busy, setBusy] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
   const [pendingConfirm, setPendingConfirm] = useState<DriverCompensationRecord | null>(null);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const { data } = await modulesApi.myCompensations();
-      setRows(data || []);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void modulesApi
-      .myCompensations()
-      .then((r) => setRows(r.data || []))
-      .catch(() => setError('No se pudieron cargar los pagos.'))
-      .finally(() => setLoading(false));
-  }, []);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const fetchPayments = useCallback(() => modulesApi.myCompensations({ page }), [page]);
+  const { data: result, loading, failed, reload: load } = useFetch(fetchPayments);
+  const rows = result?.data ?? [];
+  const summary = result?.summary ?? { total_payout: 0, pendientes: 0, aceptados: 0, disputa: 0 };
 
   const act = async (id: number, action: 'confirm' | 'dispute') => {
     setBusy(id);
@@ -83,7 +72,7 @@ export function ConductorPaymentsPage() {
         observation: obs[id],
       });
       setMsg(data.message);
-      await load();
+      load();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
       setError(err.response?.data?.message || 'No se pudo registrar la respuesta.');
@@ -109,10 +98,10 @@ export function ConductorPaymentsPage() {
         badgeVariant="emerald"
         title="Liquidación de Haberes y Viáticos"
         description="Confirme o dispute los montos de sus comisiones de viaje. Revise el detalle liquidado por movilización, alimentación y alojamiento institucional."
-        metricValue={`$${rows.reduce((acc, r) => acc + (Number(r.total_payout) || 0), 0).toFixed(2)}`}
+        metricValue={`$${summary.total_payout.toFixed(2)}`}
         metricLabel="TOTAL LIQUIDADO"
         actionLabel="Actualizar"
-        onAction={() => void load()}
+        onAction={load}
         actionLoading={loading || busy !== null}
       />
 
@@ -120,29 +109,31 @@ export function ConductorPaymentsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
           label="Por Confirmar"
-          value={rows.filter((r) => r.payment_status === 'pendiente_comprobante').length}
+          value={summary.pendientes}
           hint="Requiere su revisión"
           icon={<Clock size={16} />}
-          tone={rows.filter((r) => r.payment_status === 'pendiente_comprobante').length > 0 ? 'warn' : 'neutral'}
+          tone={summary.pendientes > 0 ? 'warn' : 'neutral'}
         />
         <StatCard
           label="Aceptados"
-          value={rows.filter((r) => ['confirmado_conductor', 'verificado_movilidad'].includes(r.payment_status)).length}
+          value={summary.aceptados}
           hint="Conformidad otorgada"
           icon={<CheckCircle2 size={16} />}
           tone="ok"
         />
         <StatCard
           label="En Disputa"
-          value={rows.filter((r) => r.payment_status === 'en_disputa').length}
+          value={summary.disputa}
           hint="En revisión por transporte"
           icon={<AlertTriangle size={16} />}
-          tone={rows.filter((r) => r.payment_status === 'en_disputa').length > 0 ? 'danger' : 'neutral'}
+          tone={summary.disputa > 0 ? 'danger' : 'neutral'}
         />
       </div>
 
       {msg && <div className="alert alert-info" role="status">{msg}</div>}
-      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      {(error || failed) && (
+        <div className="alert alert-danger" role="alert">{error ?? 'No se pudieron cargar los pagos.'}</div>
+      )}
 
       <ConfirmModal
         isOpen={pendingConfirm !== null}
@@ -273,6 +264,7 @@ export function ConductorPaymentsPage() {
           })}
         </div>
       )}
+      {result && <Pagination meta={result} loading={loading} onPageChange={setPage} />}
     </section>
   );
 }
@@ -689,38 +681,44 @@ function supplyCategory(n: string): string {
   return 'otro';
 }
 
-function stockStatus(s: number): string {
-  if (s <= 0) return 'agotado';
-  if (s < 5) return 'bajo';
-  return 'ok';
-}
-
 export function LubricantsPage() {
-  const [rows, setRows] = useState<SupplyInventoryRecord[]>([]);
-  const [q, setQ] = useState('');
-  const [category, setCategory] = useState('todos');
-  const [status, setStatus] = useState('todos');
+  const [result, setResult] = useState<SupplyPage | null>(null);
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState({ q: '', category: 'todos', status: 'todos', page: 1 });
   const [loading, setLoading] = useState(true);
+  const change = (next: Partial<typeof query>) => setQuery((current) => ({ ...current, page: 1, ...next }));
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      const q = search.trim();
+      setQuery((current) => (current.q === q ? current : { ...current, q, page: 1 }));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    let ignore = false;
     void modulesApi
-      .insumos()
-      .then((r) => setRows(r.data.data))
+      .supplies({
+        q: query.q || undefined,
+        category: query.category === 'todos' ? undefined : query.category,
+        stock: query.status === 'todos' ? undefined : query.status,
+        page: query.page,
+        per_page: 12,
+      })
+      .then((r) => {
+        if (!ignore) setResult(r.data);
+      })
       .finally(() => setLoading(false));
-  }, []);
+    return () => {
+      ignore = true;
+    };
+  }, [query]);
 
-  const filtered = rows.filter((r) => {
-    const n = supplyName(r);
-    const cat = supplyCategory(n);
-    const st = stockStatus(supplyStock(r));
-    const matchQ = !q || n.toLowerCase().includes(q.toLowerCase());
-    const matchCat = category === 'todos' || cat === category;
-    const matchStatus = status === 'todos' || st === status;
-    return matchQ && matchCat && matchStatus;
-  });
-
-  const lowCount = rows.filter((r) => stockStatus(supplyStock(r)) === 'bajo').length;
-  const outCount = rows.filter((r) => stockStatus(supplyStock(r)) === 'agotado').length;
+  const rows = result?.data ?? [];
+  const total = result?.summary.total ?? 0;
+  const lowCount = result?.summary.bajos ?? 0;
+  const outCount = result?.summary.agotados ?? 0;
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
@@ -729,7 +727,7 @@ export function LubricantsPage() {
         badgeVariant="amber"
         title="Inventario y Provisión de Lubricantes"
         description="Inventario de aceites, filtros y fluidos disponibles para órdenes de trabajo preventivas y correctivas de la flota institucional."
-        metricValue={String(rows.length - outCount)}
+        metricValue={String(total - outCount)}
         metricLabel="INSUMOS EN STOCK"
       />
 
@@ -737,7 +735,7 @@ export function LubricantsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
           label="Insumos Totales"
-          value={rows.length}
+          value={total}
           hint="En inventario"
           icon={<Package size={16} />}
           tone="neutral"
@@ -764,8 +762,8 @@ export function LubricantsPage() {
             Buscar
             <input
               className="form-input"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder="Ej: aceite, filtro…"
             />
           </label>
@@ -773,8 +771,8 @@ export function LubricantsPage() {
             Categoría
             <select
               className="form-select"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              value={query.category}
+              onChange={(e) => change({ category: e.target.value })}
             >
               <option value="todos">Todas</option>
               {Object.entries(CATEGORY_META).map(([k, v]) => (
@@ -788,8 +786,8 @@ export function LubricantsPage() {
             Disponibilidad
             <select
               className="form-select"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
+              value={query.status}
+              onChange={(e) => change({ status: e.target.value })}
             >
               <option value="todos">Todas</option>
               <option value="ok">En stock</option>
@@ -799,13 +797,13 @@ export function LubricantsPage() {
           </label>
         </div>
 
-        {filtered.length === 0 ? (
+        {rows.length === 0 ? (
           <p className="ops-muted" style={{ textAlign: 'center', padding: 24 }}>
             {loading ? 'Cargando insumos…' : 'No se encontraron insumos con esos filtros.'}
           </p>
         ) : (
           <div className="supply-grid">
-            {filtered.map((r) => {
+            {rows.map((r) => {
               const n = supplyName(r);
               const cat = supplyCategory(n);
               const meta = CATEGORY_META[cat];
@@ -830,6 +828,7 @@ export function LubricantsPage() {
             })}
           </div>
         )}
+        <Pagination meta={result} onPageChange={(page) => setQuery((current) => ({ ...current, page }))} />
       </div>
     </section>
   );

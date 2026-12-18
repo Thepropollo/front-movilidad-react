@@ -1,3 +1,5 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import React, { useState, useEffect } from 'react';
 import {
   FileText,
@@ -320,16 +322,18 @@ const RequestForm: React.FC = () => {
   };
 
   const approvedCount = pastRequests.filter((r) =>
-    ['aprobada_secretaria', 'aprobada_rector', 'asignada', 'en_ruta', 'finalizada'].includes(r.status)
+    ['aprobada_secretaria', 'aprobado_gerencia', 'asignada', 'en_ruta', 'finalizada'].includes(r.status)
   ).length;
   const pendingCount = pastRequests.filter((r) =>
-    ['pendiente_secretaria', 'pendiente_rector'].includes(r.status)
+    ['pendiente_secretaria', 'pendiente_gerencia'].includes(r.status)
   ).length;
   // Solicitudes cerradas (rechazadas/finalizadas/canceladas) quedan ocultas por defecto.
   const visibleRequests = showFinished
     ? pastRequests
     : pastRequests.filter((r) => isActiveRequestStatus(r.status));
   const projectedCostSum = pastRequests.reduce((sum, r) => sum + (Number(r.projected_cost) || 0), 0);
+
+  const visibleRequestsPage = usePaged(visibleRequests);
 
   return (
     <div
@@ -349,7 +353,7 @@ const RequestForm: React.FC = () => {
           value={pendingCount}
           tone={pendingCount > 0 ? 'warn' : 'neutral'}
           icon={<AlertTriangle size={18} />}
-          hint={pendingCount > 0 ? 'Pendiente Secretaría / Rectorado' : 'Sin solicitudes en cola'}
+          hint={pendingCount > 0 ? 'Pendiente Secretaría / Gerencia Administrativa' : 'Sin solicitudes en cola'}
         />
         <StatCard
           label="Aprobadas / Activas"
@@ -443,7 +447,7 @@ const RequestForm: React.FC = () => {
                   </div>
                   <div className="sgv-choice-body">
                     <strong>Comisión Externa</strong>
-                    <span>Fuera de provincia · Requiere Rectorado</span>
+                    <span>Fuera de provincia · Requiere Gerencia Administrativa</span>
                   </div>
                 </button>
               </div>
@@ -743,7 +747,7 @@ const RequestForm: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-3 lg:max-h-[calc(100vh-15rem)] lg:overflow-y-auto lg:pr-1">
-              {visibleRequests.map((req, idx) => {
+              {visibleRequestsPage.rows.map((req, idx) => {
                 const squircleColors = ['is-mint', 'is-lavender', 'is-purple', 'is-amber', 'is-blue'];
                 const avatarVariant = squircleColors[idx % squircleColors.length];
                 return (
@@ -817,6 +821,7 @@ const RequestForm: React.FC = () => {
               })}
             </div>
           )}
+          <Pagination meta={visibleRequestsPage.meta} onPageChange={visibleRequestsPage.setPage} />
         </div>
       </div>
 

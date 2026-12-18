@@ -1,3 +1,5 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Input from '@/components/Input';
@@ -100,6 +102,8 @@ export default function FleetStatusPage() {
   const expiredCount = vehicles.filter((vehicle) =>
     VEHICLE_DOCUMENT_TYPES.some(({ type }) => getDocumentStatus(vehicle, type) === 'expired')
   ).length;
+
+  const filteredVehiclesPage = usePaged(filteredVehicles);
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
@@ -223,6 +227,7 @@ export default function FleetStatusPage() {
                   : 'No hay vehículos que coincidan con los filtros.'}
               </p>
             ) : (
+              <>
               <div className="table-scroll">
                 <table className="ops-table" style={{ minWidth: 820 }}>
                   <thead>
@@ -236,7 +241,7 @@ export default function FleetStatusPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredVehicles.map((vehicle) => {
+                    {filteredVehiclesPage.rows.map((vehicle) => {
                       const overallStatus = getOverallStatus(vehicle);
                       const overallMeta = DOCUMENT_STATUS_META[overallStatus];
                       return (
@@ -273,6 +278,8 @@ export default function FleetStatusPage() {
                   </tbody>
                 </table>
               </div>
+              <Pagination meta={filteredVehiclesPage.meta} onPageChange={filteredVehiclesPage.setPage} />
+              </>
             )}
           </div>
         </>

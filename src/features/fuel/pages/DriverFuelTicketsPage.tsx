@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useFetch } from '@/lib/usePaged';
+import Pagination from '@/components/Pagination';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Fuel,
   ClipboardCheck,
@@ -18,7 +20,6 @@ import {
   fetchDriverFuelOrders,
   fetchServiceStations,
   emitFuelOrder,
-  type FuelOrder,
   type ServiceStation,
 } from '../api/fuel';
 import { revealOnMount } from '@/lib/reveal';
@@ -26,6 +27,7 @@ import Skeleton from '@/components/Skeleton';
 
 interface PendingSheetRecord {
   id: number;
+  fuel_orders_exists?: boolean;
   trip_status?: string;
   vehicle: {
     plate: string;
@@ -39,7 +41,21 @@ interface PendingSheetRecord {
 const DriverFuelTicketsPage: React.FC = () => {
   const { roleIds } = useAuth();
   const canManageFuel = roleIds.includes('secretaria');
-  const [orders, setOrders] = useState<FuelOrder[]>([]);
+  const [page, setPage] = useState(1);
+  const [showFinished, setShowFinished] = useState(false);
+  // Vale activo = emitido y aún no despachado (los despachados quedan en historial).
+  const fetchOrders = useCallback(
+    () => fetchDriverFuelOrders({ page, activos: showFinished ? undefined : 1 }),
+    [page, showFinished]
+  );
+  const {
+    data: result,
+    loading: ordersLoading,
+    failed,
+    reload: reloadOrders,
+  } = useFetch(fetchOrders);
+  const orders = result?.data ?? [];
+  const summary = result?.summary ?? { total: 0, emitidas: 0, despachadas: 0, galones: 0 };
   const [stations, setStations] = useState<ServiceStation[]>([]);
   const [routeSheets, setRouteSheets] = useState<PendingSheetRecord[]>([]);
   const [sheetStatusFilter, setSheetStatusFilter] = useState('');
@@ -47,10 +63,8 @@ const DriverFuelTicketsPage: React.FC = () => {
   // Solo hojas sin vale de combustible emitido: son las que muestra el selector.
   const selectableSheets = useMemo(
     () =>
-      routeSheets.filter(
-        (sheet) => !orders.some((o) => o.route_sheet_id === sheet.id)
-      ),
-    [routeSheets, orders]
+      routeSheets.filter((sheet) => !sheet.fuel_orders_exists),
+    [routeSheets]
   );
   const sheetStatusOptions = useMemo(
     () =>
@@ -71,73 +85,27 @@ const DriverFuelTicketsPage: React.FC = () => {
   const [selectedSheetId, setSelectedSheetId] = useState<string>('');
   const [selectedStationId, setSelectedStationId] = useState<string>('');
   const [issuing, setIssuing] = useState<boolean>(false);
-  const [showFinished, setShowFinished] = useState(false);
-  // Vale activo = emitido y aún no despachado (los despachados quedan en historial).
-  const visibleOrders = showFinished
-    ? orders
-    : orders.filter((o) => o.order_status !== 'despachada');
-
   // UI states
-  const [loading, setLoading] = useState<boolean>(true);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const ordersData = await fetchDriverFuelOrders();
-      setOrders(ordersData);
-
-      // If Jefe de Transporte, load helper data for issuing new tickets
-      if (canManageFuel) {
-        const [stationsData, sheetsResponse] = await Promise.all([
-          fetchServiceStations(),
-          api.get<PendingSheetRecord[]>('/inspecciones/pendientes'),
-        ]);
+  const loadHelpers = useCallback(
+    () =>
+      Promise.all([
+        fetchServiceStations(),
+        api.get<PendingSheetRecord[]>('/inspecciones/pendientes'),
+      ]).then(([stationsData, sheetsResponse]) => {
         setStations(stationsData);
         setRouteSheets(sheetsResponse.data);
-      }
-    } catch (err: unknown) {
-      console.error(err);
-      setErrorMsg('Error al cargar vales de combustible. Por favor, recarga.');
-    } finally {
-      setLoading(false);
-    }
-  };
+      }),
+    []
+  );
 
+  // Datos para emitir vales: solo Jefe de Transporte.
   useEffect(() => {
-    let ignore = false;
-    fetchDriverFuelOrders()
-      .then(async (ordersData) => {
-        if (!ignore) {
-          setOrders(ordersData);
-        }
-        if (canManageFuel) {
-          const [stationsData, sheetsResponse] = await Promise.all([
-            fetchServiceStations(),
-            api.get<PendingSheetRecord[]>('/inspecciones/pendientes'),
-          ]);
-          if (!ignore) {
-            setStations(stationsData);
-            setRouteSheets(sheetsResponse.data);
-          }
-        }
-      })
-      .catch((err: unknown) => {
-        if (!ignore) {
-          console.error(err);
-          setErrorMsg('Error al cargar vales de combustible. Por favor, recarga.');
-        }
-      })
-      .finally(() => {
-        if (!ignore) {
-          setLoading(false);
-        }
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [canManageFuel]);
+    if (!canManageFuel) return;
+    loadHelpers().catch(() => setErrorMsg('Error al cargar vales de combustible. Por favor, recarga.'));
+  }, [canManageFuel, loadHelpers]);
 
   const handleEmitVoucher = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,7 +125,9 @@ const DriverFuelTicketsPage: React.FC = () => {
       setSelectedStationId('');
 
       // Reload
-      await loadData();
+      setPage(1);
+      reloadOrders();
+      await loadHelpers();
     } catch (err: unknown) {
       console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
@@ -199,13 +169,13 @@ const DriverFuelTicketsPage: React.FC = () => {
         </div>
       )}
 
-      {errorMsg && (
-        <div key={errorMsg} ref={revealOnMount} role="alert" className="error-banner mb-6 flex items-start gap-3">
+      {(errorMsg || failed) && (
+        <div key={errorMsg ?? 'load'} ref={revealOnMount} role="alert" className="error-banner mb-6 flex items-start gap-3">
           <AlertTriangle
             className="text-danger flex-shrink-0 mt-0.5"
             size={18}
           />
-          <p className="text-danger-text text-sm">{errorMsg}</p>
+          <p className="text-danger-text text-sm">{errorMsg ?? 'Error al cargar vales de combustible. Por favor, recarga.'}</p>
         </div>
       )}
 
@@ -216,9 +186,9 @@ const DriverFuelTicketsPage: React.FC = () => {
           author="Emisión, Control de Cupones Digitales y Abastecimiento de Flota"
           tag={{
             icon: <Fuel size={13} />,
-            label: `${orders.length} Vales Digitales Registrados`,
+            label: `${summary.total} Vales Digitales Registrados`,
           }}
-          metricValue={orders.length}
+          metricValue={summary.total}
           metricLabel="Vales Emitidos"
           gradientClass="from-slate-900 via-slate-900 to-slate-800"
         />
@@ -228,35 +198,35 @@ const DriverFuelTicketsPage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard
           label="Total Vales"
-          value={orders.length}
+          value={summary.total}
           hint="Historial institucional"
           icon={<Fuel size={16} />}
           tone="neutral"
         />
         <StatCard
           label="Activos / Emitidos"
-          value={orders.filter((o) => o.order_status === 'emitida').length}
+          value={summary.emitidas}
           hint="Listos para despacho"
           icon={<ClipboardCheck size={16} />}
           tone="info"
         />
         <StatCard
           label="Despachados"
-          value={orders.filter((o) => o.order_status === 'despachada').length}
+          value={summary.despachadas}
           hint="Cargas completadas"
           icon={<CheckCircle2 size={16} />}
           tone="ok"
         />
         <StatCard
           label="Galones Autorizados"
-          value={`${orders.reduce((sum, o) => sum + (Number(o.authorized_gallons) || 0), 0)} Gal`}
+          value={`${summary.galones} Gal`}
           hint="Volumen combustible"
           icon={<Fuel size={16} />}
           tone="neutral"
         />
       </div>
 
-      {loading ? (
+      {ordersLoading && !result ? (
         <Skeleton label="Cargando vales y registros de combustible…" rows={8} />
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
@@ -345,24 +315,30 @@ const DriverFuelTicketsPage: React.FC = () => {
               Tus Vales Digitales Activos / Historial
             </h2>
             <div className="flex justify-end mb-4">
-              <ShowFinishedToggle checked={showFinished} onChange={setShowFinished} />
+              <ShowFinishedToggle
+                checked={showFinished}
+                onChange={(next) => {
+                  setShowFinished(next);
+                  setPage(1);
+                }}
+              />
             </div>
 
-            {visibleOrders.length === 0 ? (
+            {orders.length === 0 ? (
               <div className="border-2 border-dashed border-gray-200 rounded-2xl p-12 text-center bg-gray-50/50">
                 <Fuel className="text-gray-300 mb-4 mx-auto" size={48} />
                 <p className="font-semibold text-gray-500">
-                  {orders.length === 0 ? 'Sin vales emitidos' : 'Sin vales activos'}
+                  {summary.total === 0 ? 'Sin vales emitidos' : 'Sin vales activos'}
                 </p>
                 <p className="text-muted text-sm max-w-sm mt-1 mx-auto">
-                  {orders.length === 0
+                  {summary.total === 0
                     ? 'No hay vales de combustible registrados para comisiones operativas en este momento.'
                     : 'Use «Mostrar finalizadas» para ver los vales despachados.'}
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {visibleOrders.map((order) => {
+                {orders.map((order) => {
                   const isConsumed = order.order_status === 'despachada';
 
                   return (
@@ -497,6 +473,7 @@ const DriverFuelTicketsPage: React.FC = () => {
                 })}
               </div>
             )}
+            {result && <Pagination meta={result} loading={ordersLoading} onPageChange={setPage} />}
           </div>
         </div>
       )}

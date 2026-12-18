@@ -261,6 +261,8 @@ export default function RouteMapView({
       }
     } else {
       hasLivePositionRef.current = false;
+      liveMarkerRef.current?.remove();
+      liveMarkerRef.current = null;
     }
   }, [livePosition, follow]);
 

@@ -43,7 +43,7 @@ type RequestDetail = {
     first_name: string;
     last_name: string;
   } | null;
-  rectorate_approver?: {
+  management_approver?: {
     first_name: string;
     last_name: string;
   } | null;
@@ -83,9 +83,9 @@ const FLUJO_TABS: Array<{ key: FlujoTab; label: string }> = [
 
 const STATUS_BADGE: Record<string, string> = {
   pendiente_secretaria: 'bg-amber-100 text-amber-900',
-  pendiente_rectorado: 'bg-amber-100 text-amber-900',
+  pendiente_gerencia: 'bg-amber-100 text-amber-900',
   autorizada_secretaria: 'bg-blue-100 text-blue-800',
-  aprobado_rectorado: 'bg-blue-100 text-blue-800',
+  aprobado_gerencia: 'bg-blue-100 text-blue-800',
   aprobada: 'bg-green-100 text-green-800',
   rechazada: 'bg-red-100 text-red-800',
 };
@@ -153,8 +153,8 @@ export default function FlujoPage() {
     ? '/app/facultad/mapa'
     : roleIds.includes('secretaria')
       ? '/app/secretaria/mapa'
-      : roleIds.includes('vicerrector')
-        ? '/app/vicerrector/mapa'
+      : roleIds.includes('gerencia_administrativa')
+        ? '/app/gerencia-administrativa/mapa'
         : roleIds.includes('docente')
           ? '/app/docente/mapa'
           : roleIds.includes('estudiante')
@@ -183,7 +183,7 @@ export default function FlujoPage() {
         }).format(Number(detail.projected_cost));
 
   const rejectEvent = timeline.find(
-    (t) => t.action === 'SECRETARIA_RECHAZA' || t.action === 'VICERRECTOR_RECHAZA'
+    (t) => t.action === 'SECRETARIA_RECHAZA' || t.action === 'GERENCIA_RECHAZA'
   );
 
   const cleanReason = (reason?: string) =>
@@ -381,10 +381,10 @@ export default function FlujoPage() {
                       </dd>
                     </div>
                     <div>
-                      <dt>Vicerrectorado</dt>
+                      <dt>Gerencia Administrativa</dt>
                       <dd>
-                        {detail.rectorate_approver
-                          ? `${detail.rectorate_approver.first_name} ${detail.rectorate_approver.last_name}`
+                        {detail.management_approver
+                          ? `${detail.management_approver.first_name} ${detail.management_approver.last_name}`
                           : 'Pendiente'}
                       </dd>
                     </div>

@@ -72,7 +72,7 @@ export const ROLE_EXPERIENCE: Record<RoleId, RoleExperience> = {
     ],
     guide: [
       'Registre la salida aquí: ya no hace falta el oficio físico para iniciar el trámite.',
-      'Las internas las autoriza Secretaría; las externas pasan por Vicerrectorado.',
+      'Las internas las autoriza Secretaría; las externas pasan por la Gerencia Administrativa.',
       'En seguimiento ve quién actuó y cuándo. El PDF queda como constancia.',
     ],
   },
@@ -102,34 +102,34 @@ export const ROLE_EXPERIENCE: Record<RoleId, RoleExperience> = {
       },
     ],
     guide: [
-      'Una solicitud interna no espera a Vicerrectorado; una externa sí.',
+      'Una solicitud interna no espera a la Gerencia Administrativa; una externa sí.',
       'Invite a estudiantes y docentes: el sistema deja constancia de quién viaja.',
       'Cuando esté autorizada, descargue el PDF. No dependa del papel suelto.',
     ],
   },
-  vicerrector: {
+  gerencia_administrativa: {
     promise:
       'Autoriza o rechaza los viajes externos y deja constancia de cada decisión.',
     pillars: [
       {
         title: 'Pendientes',
         text: 'Externas que esperan autorización académica.',
-        href: '/app/vicerrector/pendientes',
+        href: '/app/gerencia-administrativa/pendientes',
       },
       {
         title: 'Historial',
         text: 'Trazabilidad de vistos buenos y rechazos.',
-        href: '/app/vicerrector/historial',
+        href: '/app/gerencia-administrativa/historial',
       },
       {
         title: 'Documentos',
         text: 'Respaldos PDF del trámite.',
-        href: '/app/vicerrector/documentos',
+        href: '/app/gerencia-administrativa/documentos',
       },
       {
         title: 'Reportes',
         text: 'Informe del periodo para la dirección.',
-        href: '/app/vicerrector/reportes',
+        href: '/app/gerencia-administrativa/reportes',
       },
     ],
     guide: [

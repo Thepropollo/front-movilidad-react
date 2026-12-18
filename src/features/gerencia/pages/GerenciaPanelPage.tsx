@@ -1,3 +1,5 @@
+import Pagination from '@/components/Pagination';
+import { usePaged } from '@/lib/usePaged';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Check, X, RefreshCw, AlertTriangle } from 'lucide-react';
 import api from '@/services/api';
@@ -16,7 +18,7 @@ import { matchesSearchTerms } from '@/lib/search';
 
 /** Etiquetas de la columna "Estado" del historial (igual que en la tabla). */
 const DECISION_LABEL: Record<string, string> = {
-  aprobado_rectorado: 'Aprobado',
+  aprobado_gerencia: 'Aprobado',
   rechazada: 'Rechazado',
 };
 
@@ -41,7 +43,7 @@ interface RequestData {
   };
 }
 
-const RectorPanel: React.FC = () => {
+const GerenciaPanel: React.FC = () => {
   const { refresh } = useAlerts();
   const [requests, setRequests] = useState<RequestData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -67,7 +69,7 @@ const RectorPanel: React.FC = () => {
       const er = err as { response?: { data?: { message?: string } } };
       setErrors(
         er.response?.data?.message ||
-          'Error al obtener solicitudes para rectorado.'
+          'Error al obtener solicitudes para la Gerencia Administrativa.'
       );
     } finally {
       setLoading(false);
@@ -86,7 +88,7 @@ const RectorPanel: React.FC = () => {
       .catch((err: unknown) => {
         if (!ignore) {
           const er = err as { response?: { data?: { message?: string } } };
-          setErrors(er.response?.data?.message || 'Error al obtener solicitudes para rectorado.');
+          setErrors(er.response?.data?.message || 'Error al obtener solicitudes para la Gerencia Administrativa.');
         }
       })
       .finally(() => {
@@ -108,7 +110,7 @@ const RectorPanel: React.FC = () => {
     setLoading(true);
     setActionError(null);
     try {
-      await api.patch(`/solicitudes/${confirmApproveId}/aprobar-rectorado`, {
+      await api.patch(`/solicitudes/${confirmApproveId}/aprobar-gerencia`, {
         action: 'approve',
       });
       setConfirmApproveId(null);
@@ -137,7 +139,7 @@ const RectorPanel: React.FC = () => {
     setLoading(true);
     setActionError(null);
     try {
-      await api.patch(`/solicitudes/${id}/aprobar-rectorado`, {
+      await api.patch(`/solicitudes/${id}/aprobar-gerencia`, {
         action: 'reject',
         justification,
       });
@@ -155,12 +157,12 @@ const RectorPanel: React.FC = () => {
 
   const pendingRequests = requests.filter(
     (r: RequestData) =>
-      r.status === 'pendiente_rectorado' && r.mobilization_type === 'externa'
+      r.status === 'pendiente_gerencia' && r.mobilization_type === 'externa'
   );
   const processedRequests = useMemo(
     () =>
       requests.filter(
-        (r: RequestData) => r.status === 'aprobado_rectorado' || r.status === 'rechazada'
+        (r: RequestData) => r.status === 'aprobado_gerencia' || r.status === 'rechazada'
       ),
     [requests]
   );
@@ -195,12 +197,15 @@ const RectorPanel: React.FC = () => {
     [processedRequests, historyStatus, historyDestination, historyQuery]
   );
 
+  const pendingRequestsPage = usePaged(pendingRequests);
+  const visibleHistoryPage = usePaged(visibleHistory);
+
   return (
     <div className="operational-page approval-page max-w-6xl w-full mx-auto px-4 py-8">
       {/* Hero Metric Banner Card (Image 2 format) */}
       <div className="mb-6">
         <HeroMetricCard
-          headline="Aprobaciones del Rectorado"
+          headline="Aprobaciones de la Gerencia Administrativa"
           author="Autorización Jerárquica de Movilización Externa y Viáticos Institucionales"
           metricValue={requests.length}
           metricLabel="Solicitudes registradas"
@@ -262,7 +267,7 @@ const RectorPanel: React.FC = () => {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {pendingRequests.map((req) => (
+              {pendingRequestsPage.rows.map((req) => (
                 <div
                   key={req.id}
                   className="bg-white rounded-xl shadow-md border border-gray-100 p-6 flex flex-col justify-between hover:shadow-lg transition"
@@ -399,6 +404,7 @@ const RectorPanel: React.FC = () => {
               ))}
             </div>
           )}
+          <Pagination meta={pendingRequestsPage.meta} onPageChange={pendingRequestsPage.setPage} />
         </div>
 
         {/* Section 2: Historial */}
@@ -472,7 +478,7 @@ const RectorPanel: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {visibleHistory.map((req) => (
+                    {visibleHistoryPage.rows.map((req) => (
                       <tr key={req.id} className="hover:bg-slate-50/70 transition">
                         <td className="px-4 py-3.5">
                           <div className="font-semibold text-slate-900">
@@ -498,7 +504,7 @@ const RectorPanel: React.FC = () => {
                           {req.estimated_days} día(s)
                         </td>
                         <td className="px-4 py-3.5">
-                          {req.status === 'aprobado_rectorado' ? (
+                          {req.status === 'aprobado_gerencia' ? (
                             <span className="sgv-badge is-ok">
                               Aprobado
                             </span>
@@ -507,7 +513,7 @@ const RectorPanel: React.FC = () => {
                               className="sgv-badge is-danger cursor-help"
                               title={
                                 req.travel_reason
-                                  .split('[RECHAZADO POR RECTORADO: ')[1]
+                                  .split('[RECHAZADO GERENCIA ADMINISTRATIVA: ')[1]
                                   ?.replace(']', '') || 'Rechazado'
                               }
                             >
@@ -527,6 +533,7 @@ const RectorPanel: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+              <Pagination meta={visibleHistoryPage.meta} onPageChange={visibleHistoryPage.setPage} />
             </div>
             </>
           )}
@@ -576,7 +583,7 @@ const RectorPanel: React.FC = () => {
       >
         <div className="flex flex-col gap-3">
           <p className="text-sm text-slate-600 leading-relaxed m-0">
-            Está por emitir la aprobación jerárquica de Vicerrectorado para la movilización fuera de la provincia.
+            Está por emitir la aprobación jerárquica de la Gerencia Administrativa para la movilización fuera de la provincia.
             Esta acción registrará la conformidad institucional y notificará automáticamente a la Dirección de Transporte
             para la emisión de la Hoja de Ruta y asignación de recursos.
           </p>
@@ -591,4 +598,4 @@ const RectorPanel: React.FC = () => {
   );
 };
 
-export default RectorPanel;
+export default GerenciaPanel;

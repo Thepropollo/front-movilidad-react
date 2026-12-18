@@ -41,16 +41,16 @@ export const CONTRACT_TYPE_LABEL: Record<string, string> = {
 export const REQUEST_STATUS_LABEL: Record<string, string> = {
   pendiente: 'Pendiente',
   pendiente_secretaria: 'Pendiente de Secretaría',
-  pendiente_rectorado: 'Pendiente de Rectorado',
+  pendiente_gerencia: 'Pendiente de Gerencia Administrativa',
   autorizada_secretaria: 'Autorizada por Secretaría',
-  aprobado_rectorado: 'Aprobado por Rectorado',
+  aprobado_gerencia: 'Aprobado por Gerencia Administrativa',
   aprobada: 'Aprobada',
   en_ruta: 'En ruta',
   finalizada: 'Finalizada',
   rechazada: 'Rechazada',
   rechazado: 'Rechazado',
-  rechazada_rectorado: 'Rechazada por Rectorado',
-  rechazado_rectorado: 'Rechazado por Rectorado',
+  rechazada_gerencia: 'Rechazada por Gerencia Administrativa',
+  rechazado_gerencia: 'Rechazado por Gerencia Administrativa',
   cancelada: 'Cancelada',
 };
 

@@ -44,6 +44,7 @@ interface TripDetail {
   destination_address?: string;
   origin?: string;
   destination?: string;
+  position?: { latitude: number; longitude: number; age_seconds: number } | null;
 }
 
 export default function MapPage() {
@@ -61,11 +62,38 @@ export default function MapPage() {
   const [loading, setLoading] = useState(false);
   const [loadingTrips, setLoadingTrips] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [tracking, setTracking] = useState<{ id: number; position: TripDetail['position'] } | null>(null);
+
+  // Vuelve a pedir la posición cada 15 s mientras haya un viaje seleccionado.
+  useEffect(() => {
+    if (!selected) return;
+    let ignore = false;
+    const poll = () =>
+      api
+        .get<TripDetail>(`/mapas/viajes/${selected}`)
+        .then(({ data }) => {
+          if (!ignore) setTracking({ id: selected, position: data.position });
+        })
+        .catch(() => {}); // se conserva la última posición conocida
+    void poll();
+    const timer = window.setInterval(poll, 15000);
+    return () => {
+      ignore = true;
+      window.clearInterval(timer);
+    };
+  }, [selected]);
+
+  const position = tracking && tracking.id === selected ? tracking.position : null;
+  const carPosition = useMemo(
+    () => (position ? { lat: position.latitude, lng: position.longitude } : null),
+    [position]
+  );
 
   useEffect(() => {
     let ignore = false;
     api
-      .get('/mapas/viajes')
+      // shortcut: los 100 viajes más recientes; upgrade: filtrar en_ruta en el servidor.
+      .get('/mapas/viajes', { params: { per_page: 100 } })
       .then((r) => {
         if (!ignore) {
           const payload = r.data;
@@ -134,6 +162,7 @@ export default function MapPage() {
       { c: '#0b5fff', t: 'Origen' },
       { c: '#1d518f', t: 'Paradas GPS' },
       { c: '#c5a059', t: 'Destino' },
+      { c: '#2e7d32', t: 'Vehículo en vivo' },
     ],
     []
   );
@@ -236,6 +265,16 @@ export default function MapPage() {
             </div>
           )}
 
+          {selected && tracking?.id === selected && (
+            <p className="ops-muted text-xs mt-3" role="status">
+              {!position
+                ? 'El vehículo aún no ha reportado su ubicación.'
+                : position.age_seconds < 60
+                  ? 'Ubicación actualizada hace menos de 1 min.'
+                  : `Última ubicación conocida: hace ${Math.floor(position.age_seconds / 60)} min.`}
+            </p>
+          )}
+
           <ul className="map-legend mt-4" aria-label="Leyenda">
             {legend.map((l) => (
               <li key={l.t} className="flex items-center gap-2 text-xs ">
@@ -253,7 +292,7 @@ export default function MapPage() {
         </aside>
 
         <div className="module-panel map-stage">
-          <RouteMapView markers={markers} height={520} />
+          <RouteMapView markers={markers} livePosition={carPosition} height={520} />
           {loading && (
             <div className="map-loading" role="status">
               <span className="spinner w-7 h-7" />
