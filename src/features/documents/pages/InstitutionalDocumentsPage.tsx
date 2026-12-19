@@ -1,7 +1,7 @@
 import Pagination from '@/components/Pagination';
 import { usePaged } from '@/lib/usePaged';
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Eye, FileUp, FileText } from 'lucide-react';
+import { Download, Eye, FileText } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { downloadApiFile, fetchApiBlob } from '@/services/download';
@@ -77,13 +77,10 @@ export default function InstitutionalDocumentsPage() {
   const [requestId, setRequestId] = useState<number | ''>('');
   const [workOrderId, setWorkOrderId] = useState<number | ''>('');
   const [issueLogId, setIssueLogId] = useState<number | ''>('');
-  const [file, setFile] = useState<File | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [genMsg, setGenMsg] = useState<string | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
-  const [attachMsg, setAttachMsg] = useState<string | null>(null);
-  const [attachError, setAttachError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<DocRow | null>(null);
@@ -240,35 +237,6 @@ export default function InstitutionalDocumentsPage() {
     }
   };
 
-  const upload = async () => {
-    setAttachMsg(null);
-    setAttachError(null);
-    if (!file) {
-      setAttachError('Seleccione el PDF o imagen escaneada.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const body = new FormData();
-      body.append('type', type);
-      body.append('file', file);
-      if (usaSolicitud && requestId) body.append('request_id', String(requestId));
-      if (usaOrdenTaller && workOrderId) body.append('work_order_id', String(workOrderId));
-      if (usaNovedad && issueLogId) body.append('issue_log_id', String(issueLogId));
-      const { data } = await api.post('/documentos/adjuntar', body, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      setAttachMsg(data.message);
-      setFile(null);
-      await load();
-    } catch (e: unknown) {
-      const err = e as { response?: { data?: { message?: string } } };
-      setAttachError(err.response?.data?.message || 'No se pudo adjuntar.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const closePreview = () => {
     setActive(null);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -397,37 +365,6 @@ export default function InstitutionalDocumentsPage() {
           <FileText size={16} />{' '}
           {busy ? 'Generando…' : catalog[type] ? `Generar ${catalog[type].label}` : 'Generar y revisar'}
         </button>
-      </div>
-
-      <div className="module-panel" style={{ marginTop: 16 }}>
-        <h2 style={{ fontSize: 16, marginBottom: 8 }}>Adjuntar documento escaneado</h2>
-        <p className="ops-muted" style={{ marginBottom: 12 }}>
-          Suba el documento escaneado o imagen del formato.
-        </p>
-        <div className="report-filters">
-          <label htmlFor="doc-scan">
-            Archivo PDF o imagen
-          </label>
-          <input
-            id="doc-scan"
-            type="file"
-            accept="application/pdf,image/*"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-          {attachMsg && (
-            <div className="alert alert-success" role="status" style={{ flexBasis: '100%' }}>
-              {attachMsg}
-            </div>
-          )}
-          {attachError && (
-            <div className="alert alert-danger" role="alert" style={{ flexBasis: '100%' }}>
-              {attachError}
-            </div>
-          )}
-          <button type="button" className="btn btn-uleam-sso" onClick={() => void upload()} disabled={busy}>
-            <FileUp size={16} /> Archivar
-          </button>
-        </div>
       </div>
 
       <div className="sgv-table-card" style={{ marginTop: 20 }}>

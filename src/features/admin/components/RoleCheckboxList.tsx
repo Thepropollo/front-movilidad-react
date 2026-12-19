@@ -18,7 +18,6 @@ export default function RoleCheckboxList({ legend, roles, selected, onToggle, lo
   const platform = PLATFORM_ORDER.map((name) => options.find((r) => r.name === name)).filter(
     (r): r is AdminRoleRecord => r !== undefined,
   );
-  const signers = options.filter((r) => !PLATFORM_ORDER.includes(r.name));
 
   const renderRole = (role: AdminRoleRecord) => {
     const note = lockedNote?.(role.name) ?? null;
@@ -38,20 +37,9 @@ export default function RoleCheckboxList({ legend, roles, selected, onToggle, lo
   };
 
   return (
-    <>
-      <fieldset className="form-group">
-        <legend className="form-label">{legend}</legend>
-        <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{platform.map(renderRole)}</div>
-      </fieldset>
-      {signers.length > 0 && (
-        <fieldset className="form-group">
-          <legend className="form-label">Firmas de documentos</legend>
-          <p className="text-xs text-slate-500 mt-0 mb-2">
-            Solo habilitan la firma en documentos institucionales; no dan acceso a pantallas.
-          </p>
-          <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{signers.map(renderRole)}</div>
-        </fieldset>
-      )}
-    </>
+    <fieldset className="form-group">
+      <legend className="form-label">{legend}</legend>
+      <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{platform.map(renderRole)}</div>
+    </fieldset>
   );
 }
