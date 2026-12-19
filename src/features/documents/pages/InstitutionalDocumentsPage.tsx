@@ -13,6 +13,7 @@ import SearchableSelect from '@/components/SearchableSelect';
 import { REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
 import { distinctFilterOptions } from '@/lib/selectFilters';
 import Skeleton from '@/components/Skeleton';
+import { revealOnMount } from '@/lib/reveal';
 
 type Catalog = Record<string, { code: string; label: string }>;
 
@@ -51,6 +52,21 @@ const DOCUMENT_HELP: Record<string, string> = {
   provision_lubricantes: 'Lubricantes y filtros descontados en una orden de taller.',
   informe_mensual: 'Resumen mensual de viajes para la Dirección.',
   control_aceite: 'Vehículos con cambio de aceite vencido o próximo.',
+};
+
+// El backend devuelve PDF desde vista-previa; las imágenes conservan su formato.
+const previewFilename = (name: string) =>
+  /\.(jpe?g|png)$/i.test(name) ? name : `${name.replace(/\.[^.]+$/, '')}.pdf`;
+
+// responseType blob: el mensaje JSON del backend llega como Blob
+const blobErrorMessage = async (err: unknown): Promise<string | undefined> => {
+  const data = (err as { response?: { data?: unknown } }).response?.data;
+  if (!(data instanceof Blob)) return undefined;
+  try {
+    return JSON.parse(await data.text()).message;
+  } catch {
+    return undefined;
+  }
 };
 
 export default function InstitutionalDocumentsPage() {
@@ -164,10 +180,6 @@ export default function InstitutionalDocumentsPage() {
     };
   }, [previewUrl]);
 
-  const fetchBlob = async (id: number) => {
-    return fetchApiBlob(`/documentos/${id}/archivo`);
-  };
-
   const openDocument = async (doc: DocRow) => {
     if (!doc.can_download) return;
     setError(null);
@@ -178,17 +190,7 @@ export default function InstitutionalDocumentsPage() {
       setPreviewUrl(URL.createObjectURL(blob));
       setActive(doc);
     } catch (err: unknown) {
-      // responseType blob: el mensaje JSON del backend (422) llega como Blob
-      const data = (err as { response?: { data?: unknown } }).response?.data;
-      let apiMessage: string | undefined;
-      if (data instanceof Blob) {
-        try {
-          apiMessage = JSON.parse(await data.text()).message;
-        } catch {
-          apiMessage = undefined;
-        }
-      }
-      setError(apiMessage || 'No se pudo visualizar el documento.');
+      setError((await blobErrorMessage(err)) || 'No se pudo visualizar el documento.');
     } finally {
       setBusy(false);
     }
@@ -198,16 +200,29 @@ export default function InstitutionalDocumentsPage() {
     await downloadApiFile(`/documentos/${id}/archivo`, filename);
   };
 
+  const downloadPdf = async (id: number, filename: string) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await downloadApiFile(`/documentos/${id}/vista-previa`, previewFilename(filename));
+    } catch (err: unknown) {
+      setError((await blobErrorMessage(err)) || 'No se pudo descargar el documento.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const shareById = async (id: number, filename: string) => {
-    const blob = await fetchBlob(id);
-    const file = new File([blob], filename, {
+    const name = previewFilename(filename);
+    const blob = await fetchApiBlob(`/documentos/${id}/vista-previa`);
+    const file = new File([blob], name, {
       type: blob.type || 'application/pdf',
     });
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: filename });
+      await navigator.share({ files: [file], title: name });
       return;
     }
-    await downloadById(id, filename);
+    await downloadApiFile(`/documentos/${id}/vista-previa`, name);
     setMsg('Documento descargado. Puede compartirlo desde su dispositivo.');
   };
 
@@ -257,12 +272,12 @@ export default function InstitutionalDocumentsPage() {
       />
 
       {msg && (
-        <div className="alert alert-success" role="status">
+        <div key={msg} ref={revealOnMount} className="alert alert-success" role="status">
           {msg}
         </div>
       )}
       {error && (
-        <div className="alert alert-danger" role="alert">
+        <div key={error} ref={revealOnMount} className="alert alert-danger" role="alert">
           {error}
         </div>
       )}
@@ -426,6 +441,7 @@ export default function InstitutionalDocumentsPage() {
                               className="btn btn-secondary"
                               style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
                               aria-label={`Ver ${d.original_filename}`}
+                              disabled={busy}
                               onClick={() => void openDocument(d)}
                             >
                               <Eye size={13} aria-hidden /> Ver
@@ -437,11 +453,8 @@ export default function InstitutionalDocumentsPage() {
                               className="btn btn-secondary"
                               style={{ padding: '6px 12px', fontSize: 13, width: 'auto' }}
                               aria-label={`Descargar PDF de ${d.original_filename}`}
-                              onClick={() =>
-                                void downloadById(d.id, d.original_filename).catch(() =>
-                                  setError('No se pudo descargar el documento.')
-                                )
-                              }
+                              disabled={busy}
+                              onClick={() => void downloadPdf(d.id, d.original_filename)}
                             >
                               <Download size={13} aria-hidden /> PDF
                             </button>
