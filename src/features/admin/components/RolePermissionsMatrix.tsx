@@ -121,9 +121,6 @@ export default function RolePermissionsMatrix({
   );
 
   const aliasRoles = roles.filter((r) => r.name in ROLE_ALIASES);
-  const signerRoles = roles.filter(
-    (r) => !(r.name in ROLE_ALIASES) && !(CANONICAL_ROLE_NAMES as readonly string[]).includes(r.name),
-  );
 
   const groups = useMemo(() => {
     const map = new Map<string, AdminPermissionRecord[]>();
@@ -282,11 +279,6 @@ export default function RolePermissionsMatrix({
             <p className="m-0">
               Alias antiguos (usan los permisos de su rol base):{' '}
               {aliasRoles.map((r) => `${r.name} → ${ROLE_SHORT_LABELS[ROLE_ALIASES[r.name]] ?? r.label}`).join(', ')}.
-            </p>
-          )}
-          {signerRoles.length > 0 && (
-            <p className="m-0">
-              Roles de firma, sin permisos en la plataforma: {signerRoles.map((r) => r.label).join(', ')}.
             </p>
           )}
         </div>

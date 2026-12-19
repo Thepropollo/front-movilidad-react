@@ -24,8 +24,6 @@ const DEMO_ACCOUNTS = [
   { role: 'Mecánico 2', email: 'mecanico2@uleam.edu.ec' },
   { role: 'Mecánico 3', email: 'mecanico3@uleam.edu.ec' },
   { role: 'Electricista', email: 'electricista@uleam.edu.ec' },
-  { role: 'Analista', email: 'analista@uleam.edu.ec' },
-  { role: 'Supervisor', email: 'supervisor@uleam.edu.ec' },
   { role: 'Facultad', email: 'decano@uleam.edu.ec' },
   { role: 'Facultad 2', email: 'facultad2@uleam.edu.ec' },
   { role: 'Facultad 3', email: 'facultad3@uleam.edu.ec' },
