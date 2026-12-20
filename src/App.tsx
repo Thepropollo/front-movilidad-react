@@ -16,6 +16,7 @@ import { homeForRoles, type RoleId } from './config/roles';
 
 const LoginPage = lazy(() => import('@features/auth/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@features/auth/pages/RegisterPage'));
+const ChangePasswordPage = lazy(() => import('@features/auth/pages/ChangePasswordPage'));
 const ChecklistDigitalPage = lazy(() => import('@features/workshop/pages/ChecklistDigitalPage'));
 const DriverFuelTicketsPage = lazy(() => import('@features/fuel/pages/DriverFuelTicketsPage'));
 const GasStationDispatcherPage = lazy(() => import('@features/fuel/pages/GasStationDispatcherPage'));
@@ -120,7 +121,7 @@ function HomeOrLogin() {
 }
 
 function AppLayout() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [forbidden, setForbidden] = useState(false);
 
   useEffect(() => {
@@ -137,7 +138,7 @@ function AppLayout() {
         </div>
       }
     >
-      {isAuthenticated && <PendingFeedbackBanner />}
+      {isAuthenticated && !user?.must_change_password && <PendingFeedbackBanner />}
       {forbidden && (
         <div className="alert alert-danger" role="alert">
           <span>No tienes permiso para completar esa acción.</span>
@@ -168,6 +169,8 @@ const router = createBrowserRouter(
             allowRegister ? <RegisterPage /> : <Navigate to="/login" replace />
           }
         />
+
+        <Route path="/cambiar-contrasena" element={<ChangePasswordPage />} />
 
         <Route
           path="/app/conductor/en-ruta"

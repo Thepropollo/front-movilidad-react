@@ -29,6 +29,7 @@ export default function UsersRolesPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [rolesTarget, setRolesTarget] = useState<AdminUserRecord | null>(null);
   const [blockTarget, setBlockTarget] = useState<AdminUserRecord | null>(null);
+  const [resetTarget, setResetTarget] = useState<AdminUserRecord | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [view, setView] = useState<AdminView>('users');
   const [permissionsDirty, setPermissionsDirty] = useState(false);
@@ -122,6 +123,22 @@ export default function UsersRolesPage() {
 
   const isSelf = (u: AdminUserRecord) => currentUser?.id === u.id;
   const hasAdminRole = (u: AdminUserRecord) => u.roles.some((r) => r.name === 'administrador');
+
+  const resetPassword = async (u: AdminUserRecord) => {
+    setBusyId(u.id);
+    setMsg(null);
+    setError(null);
+    try {
+      const { data } = await adminApi.resetPassword(u.id);
+      setMsg(data.message ?? 'Contraseña restablecida.');
+      setResetTarget(null);
+      load();
+    } catch (err) {
+      setError(adminErrorMessage(err));
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const toggleBlock = async (u: AdminUserRecord) => {
     setBusyId(u.id);
@@ -298,6 +315,16 @@ export default function UsersRolesPage() {
                           >
                             Editar roles<span className="sr-only"> de {u.name}</span>
                           </button>
+                          <button
+                            type="button"
+                            className="btn-dark-cancel text-xs cursor-pointer whitespace-nowrap"
+                            style={{ padding: '6px 12px' }}
+                            disabled={busyId === u.id || !u.national_id}
+                            title={!u.national_id ? 'Sin cédula registrada' : undefined}
+                            onClick={() => setResetTarget(u)}
+                          >
+                            Restablecer contraseña<span className="sr-only"> de {u.name}</span>
+                          </button>
                           {!(self && u.is_active) && (
                             <button
                               type="button"
@@ -351,6 +378,34 @@ export default function UsersRolesPage() {
         />
       )}
 
+
+      <Modal
+        isOpen={resetTarget !== null}
+        onClose={() => setResetTarget(null)}
+        title="Restablecer contraseña"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" type="button" fullWidth={false} onClick={() => setResetTarget(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              type="button"
+              fullWidth={false}
+              isLoading={resetTarget !== null && busyId === resetTarget.id}
+              onClick={() => resetTarget && void resetPassword(resetTarget)}
+            >
+              Sí, restablecer
+            </Button>
+          </>
+        }
+      >
+        <p>
+          La contraseña de <strong>{resetTarget?.name}</strong> pasará a ser su número de cédula y se
+          cerrarán sus sesiones. Deberá cambiarla al ingresar.
+        </p>
+      </Modal>
 
       <Modal
         isOpen={blockTarget !== null}

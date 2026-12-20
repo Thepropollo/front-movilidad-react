@@ -25,6 +25,7 @@ export interface User {
   role?: RoleRef | null;
   roles?: RoleRef[];
   permissions?: string[];
+  must_change_password?: boolean;
 }
 
 interface AuthContextType {
@@ -33,7 +34,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   loading: boolean;
   roleIds: RoleId[];
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
   register: (data: Record<string, unknown>) => Promise<void>;
   logout: () => Promise<void>;
   fetchCurrentUser: () => Promise<void>;
@@ -49,6 +50,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [loading, setLoading] = useState(true);
 
   const roleIds = normalizeRoles(user?.role, user?.roles);
+
+  // Lets the 401 handler record whose page it saved (see services/api.ts).
+  useEffect(() => {
+    if (!user) return;
+    try {
+      sessionStorage.setItem('auth_user_id', String(user.id));
+    } catch {
+      // Without storage the saved page is simply not resumed.
+    }
+  }, [user]);
 
   const logoutState = useCallback(() => {
     localStorage.removeItem('access_token');
@@ -84,7 +95,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     void initializeAuth();
   }, [logoutState]);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string): Promise<User> => {
     setLoading(true);
     try {
       const response = await api.post('/login', { email, password });
@@ -94,6 +105,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       setToken(access_token);
       setUser(loggedUser);
+      return loggedUser as User;
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       throw new Error(

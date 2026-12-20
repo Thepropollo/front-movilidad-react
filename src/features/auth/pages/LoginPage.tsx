@@ -62,17 +62,20 @@ export default function Login() {
     if (errors.email || errors.password) return;
     setIsSubmitting(true);
     try {
-      await login(email, password);
+      const loggedUser = await login(email, password);
       let destination = '/app';
       try {
         const saved = sessionStorage.getItem('auth_redirect_to');
+        const owner = sessionStorage.getItem('auth_redirect_owner');
         sessionStorage.removeItem('auth_redirect_to');
-        if (saved?.startsWith('/') && !saved.startsWith('//')) {
+        sessionStorage.removeItem('auth_redirect_owner');
+        if (owner === String(loggedUser.id) && saved?.startsWith('/') && !saved.startsWith('//')) {
           destination = saved;
         }
       } catch {
         // Use the role-specific app home when browser storage is unavailable.
       }
+      if (loggedUser.must_change_password) destination = '/cambiar-contrasena';
       navigate(destination, { replace: true });
     } catch (err: unknown) {
       setError(
