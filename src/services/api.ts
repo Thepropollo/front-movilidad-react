@@ -50,6 +50,8 @@ api.interceptors.response.use(
               ? window.location.pathname
               : '/app'
           );
+          // Only the same account may resume this page; another user starts at their own home.
+          sessionStorage.setItem('auth_redirect_owner', sessionStorage.getItem('auth_user_id') ?? '');
           sessionStorage.setItem(
             'auth_notice',
             'Tu sesión venció. Inicia sesión para continuar.'
@@ -59,7 +61,11 @@ api.interceptors.response.use(
         }
         window.location.assign('/login');
       }
-    } else if (status === 403 && typeof window !== 'undefined') {
+    } else if (
+      status === 403 &&
+      typeof window !== 'undefined' &&
+      error.response?.data?.code !== 'password_change_required'
+    ) {
       window.dispatchEvent(new CustomEvent('app:forbidden'));
     }
     return Promise.reject(error);

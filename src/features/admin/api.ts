@@ -49,6 +49,8 @@ export const adminApi = {
     api.post<{ message?: string; user?: AdminUserRecord }>('/admin/usuarios', body),
   updateUser: (id: number, body: AdminUserUpdatePayload) =>
     api.patch<{ message?: string; user?: AdminUserRecord }>(`/admin/usuarios/${id}`, body),
+  resetPassword: (id: number) =>
+    api.post<{ message?: string }>(`/admin/usuarios/${id}/restablecer-contrasena`),
   updateRolePermissions: (roleId: number, permissions: string[]) =>
     api.put<{ message?: string; role?: AdminRoleRecord }>(`/admin/roles/${roleId}/permisos`, {
       permissions,
