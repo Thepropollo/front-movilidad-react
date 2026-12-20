@@ -10,8 +10,10 @@ type FormFields = {
   email: string;
   password: string;
   faculty_institution: string;
-  role_name: string;
 };
+
+// Docentes y trabajadores: @uleam.edu.ec; estudiantes: @live.uleam.edu.ec. El backend asigna el rol.
+const isInstitutionalEmail = (email: string) => /@(live\.)?uleam\.edu\.ec$/i.test(email);
 type FieldErrors = Partial<Record<keyof FormFields, string>>;
 
 const validate = (f: FormFields): FieldErrors => {
@@ -23,6 +25,8 @@ const validate = (f: FormFields): FieldErrors => {
   if (!f.last_name.trim()) errors.last_name = 'Ingrese sus apellidos';
   if (!f.email.trim()) errors.email = 'Ingrese su correo institucional';
   else if (!isValidEmail(f.email.trim())) errors.email = 'Ingrese un correo válido';
+  else if (!isInstitutionalEmail(f.email.trim()))
+    errors.email = 'Use su correo institucional (@uleam.edu.ec o @live.uleam.edu.ec)';
   if (!f.password) errors.password = 'Ingrese una contraseña';
   else if (f.password.length < 12) errors.password = 'La contraseña debe tener al menos 12 caracteres';
   if (!f.faculty_institution.trim()) errors.faculty_institution = 'Ingrese su facultad o institución';
@@ -40,7 +44,6 @@ const Register: React.FC = () => {
     email: '',
     password: '',
     faculty_institution: 'FACULTAD DE CIENCIAS INFORMATICAS',
-    role_name: 'docente',
   });
 
   const [error, setError] = useState<string | null>(null);
@@ -220,20 +223,6 @@ const Register: React.FC = () => {
               {fieldError('faculty_institution')}
             </div>
             <div>
-              <label className="sl-label" htmlFor="role_name">Rol</label>
-              <div className="sl-field">
-                <select
-                  id="role_name"
-                  name="role_name"
-                  value={formData.role_name}
-                  onChange={handleChange}
-                >
-                  <option value="docente">Docente</option>
-                  <option value="estudiante">Estudiante</option>
-                </select>
-              </div>
-            </div>
-            <div>
               <label className="sl-label" htmlFor="email">Correo institucional</label>
               <div className="sl-field">
                 <input
@@ -248,6 +237,7 @@ const Register: React.FC = () => {
                   {...fieldProps('email')}
                 />
               </div>
+              <p className="sl-hint">Docentes y personal: @uleam.edu.ec · Estudiantes: @live.uleam.edu.ec</p>
               {fieldError('email')}
             </div>
             <div>
@@ -266,8 +256,8 @@ const Register: React.FC = () => {
                   {...fieldProps('password')}
                 />
               </div>
-              {fieldError('password')}
               <p className="sl-hint">Mínimo 12 caracteres.</p>
+              {fieldError('password')}
             </div>
 
             <button type="submit" className="sl-go" disabled={isSubmitting}>
