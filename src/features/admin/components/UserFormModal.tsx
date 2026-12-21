@@ -108,6 +108,7 @@ export default function UserFormModal({ isOpen, roles, onClose, onSaved }: UserF
           label="Contraseña temporal"
           error={fieldError('password')}
           type="password"
+          maxLength={72}
           autoComplete="new-password"
           value={form.password}
           onChange={(e) => setForm({ ...form, password: e.target.value })}

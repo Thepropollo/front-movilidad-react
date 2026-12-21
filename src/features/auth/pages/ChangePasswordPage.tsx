@@ -115,6 +115,7 @@ export default function ChangePasswordPage() {
               <input
                 id="new-password"
                 type="password"
+                maxLength={72}
                 autoComplete="new-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
@@ -130,6 +131,7 @@ export default function ChangePasswordPage() {
               <input
                 id="confirm-password"
                 type="password"
+                maxLength={72}
                 autoComplete="new-password"
                 value={confirmation}
                 onChange={(event) => setConfirmation(event.target.value)}

@@ -319,6 +319,7 @@ export default function FleetDriversPage() {
               id="driver-password"
               label="Contraseña inicial"
               type="password"
+              maxLength={72}
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               required
