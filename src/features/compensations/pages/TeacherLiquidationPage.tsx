@@ -13,8 +13,8 @@ import {
   Clock,
   RefreshCw,
   CheckCircle,
+  Upload,
 } from 'lucide-react';
-import Input from '@/components/Input';
 import Button from '@/components/Button';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import { formatDateTimeReadable } from '@/lib/datetime';
@@ -23,11 +23,13 @@ import {
   fetchTeacherPendingLiquidations,
   calculateCompensation,
   submitLiquidation,
+  uploadCompensationReceipt,
   type RouteSheetSummary,
   type CompensationCalculation,
 } from '../../workshop/api/postTrip';
 import { revealOnMount } from '@/lib/reveal';
 import Skeleton from '@/components/Skeleton';
+import ConfirmModal from '@/components/ConfirmModal';
 
 const TeacherLiquidationPage: React.FC = () => {
   const { roleIds } = useAuth();
@@ -43,19 +45,35 @@ const TeacherLiquidationPage: React.FC = () => {
   const [calculating, setCalculating] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [receipt, setReceipt] = useState('');
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [zeroConfirmOpen, setZeroConfirmOpen] = useState(false);
 
-  const handleSubmitLiquidation = async (e: React.FormEvent) => {
+  // Un total de $0 suele indicar horas o fechas mal registradas: se pide confirmación explícita.
+  const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (calc && calc.total_payout === 0) {
+      setZeroConfirmOpen(true);
+      return;
+    }
+    void submitLiquidationNow();
+  };
+
+  const submitLiquidationNow = async () => {
+    setZeroConfirmOpen(false);
     if (!selectedSheet) return;
+    if (!receiptFile) {
+      setErrorMsg('Adjunte el comprobante de pago (PDF o imagen).');
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const result = await submitLiquidation(selectedSheet.id, { comprobante_pago_url: receipt.trim() });
+      const { path } = await uploadCompensationReceipt(receiptFile);
+      const result = await submitLiquidation(selectedSheet.id, { comprobante_pago_url: path });
       setSuccessMsg(result.message || 'Liquidación registrada.');
-      setReceipt('');
+      setReceiptFile(null);
     } catch (err: unknown) {
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(er.response?.data?.message || 'No se pudo registrar la liquidación.');
@@ -143,7 +161,7 @@ const TeacherLiquidationPage: React.FC = () => {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
           <p className="text-muted mt-1">
-            Consulte las comisiones pendientes de cierre. Los comprobantes no se cargan desde esta pantalla.
+            Consulte las comisiones pendientes de cierre. Adjunte el comprobante de pago al registrar cada liquidación.
           </p>
         </div>
         <button
@@ -366,7 +384,7 @@ const TeacherLiquidationPage: React.FC = () => {
                               Alimentación
                             </p>
                             <p className="text-slate-500 text-xs mt-0.5">
-                              {calc.nights_outside} días · ${calc.food_rate.toFixed(2)}/día
+                              {calc.commission_days} {calc.commission_days === 1 ? 'día' : 'días'} · ${calc.food_rate.toFixed(2)}/día
                             </p>
                           </div>
                           <span className="font-bold text-emerald-600 text-base">
@@ -416,19 +434,40 @@ const TeacherLiquidationPage: React.FC = () => {
                             ${calc.total_payout.toFixed(2)}
                           </span>
                         </div>
+                        {calc.total_payout === 0 && (
+                          <div role="alert" className="flex items-start gap-2 p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm">
+                            <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+                            <span>
+                              El total de esta liquidación es $0.00. Revise las horas de salida y llegada de la solicitud antes de registrar el pago.
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ) : null}
 
                   {calc && canCalculate && (
-                    <form onSubmit={handleSubmitLiquidation} className="flex flex-col gap-4 mt-6">
-                      <Input
-                        label="Comprobante de pago (referencia o enlace)"
-                        value={receipt}
-                        onChange={(e) => setReceipt(e.target.value)}
-                        maxLength={500}
-                        required
-                      />
+                    <form onSubmit={handleFormSubmit} className="flex flex-col gap-4 mt-6">
+                      <div className="flex flex-col gap-2">
+                        <span className="text-sm font-semibold text-gray-700">
+                          Comprobante de pago (PDF o imagen, máximo 5 MB)
+                        </span>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary-brand px-4 py-2 text-sm font-semibold text-primary-brand hover:bg-primary-brand/5 focus-within:ring-2 focus-within:ring-primary-brand/40">
+                            <Upload size={16} />
+                            {receiptFile ? 'Cambiar archivo' : 'Subir comprobante'}
+                            <input
+                              type="file"
+                              className="sr-only"
+                              accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                              onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+                            />
+                          </label>
+                          <span className="text-sm text-gray-600" role="status">
+                            {receiptFile ? receiptFile.name : 'Ningún archivo seleccionado'}
+                          </span>
+                        </div>
+                      </div>
                       <Button type="submit" variant="dark-submit" fullWidth={false} isLoading={submitting}>
                         Registrar liquidación
                       </Button>
@@ -449,6 +488,16 @@ const TeacherLiquidationPage: React.FC = () => {
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={zeroConfirmOpen}
+        title="Liquidación en $0.00"
+        message="La liquidación calculada es de $0.00. Si las horas o fechas de la comisión están mal registradas, corríjalas antes de continuar. ¿Desea registrar el pago de $0.00 de todos modos?"
+        confirmLabel="Registrar de todos modos"
+        variant="danger"
+        isLoading={submitting}
+        onConfirm={() => void submitLiquidationNow()}
+        onCancel={() => setZeroConfirmOpen(false)}
+      />
     </div>
   );
 };

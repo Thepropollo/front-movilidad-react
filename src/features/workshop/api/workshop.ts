@@ -14,6 +14,7 @@ export interface IssueLog {
     brand: string;
     model: string;
     current_mileage: number;
+    next_oil_change_mileage?: number;
   };
   reporting_driver: {
     id: number;
@@ -48,6 +49,7 @@ export interface WorkOrder {
     brand: string;
     model: string;
     current_mileage: number;
+    next_oil_change_mileage?: number;
   };
   responsible_mechanic?: {
     id: number;
@@ -73,6 +75,20 @@ export const fetchWorkshopData = async (): Promise<{
   work_orders: WorkOrder[];
 }> => {
   const response = await api.get('/novedades');
+  return response.data;
+};
+
+export interface OilChangeDueVehicle {
+  id: number;
+  plate: string;
+  brand: string;
+  model: string;
+  current_mileage: number;
+  next_oil_change_mileage: number;
+}
+
+export const fetchOilChangeDueVehicles = async (): Promise<OilChangeDueVehicle[]> => {
+  const response = await api.get<OilChangeDueVehicle[]>('/cambios-aceite-vencidos');
   return response.data;
 };
 

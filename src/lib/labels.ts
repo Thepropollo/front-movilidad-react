@@ -82,3 +82,15 @@ export function labelOf(
   if (value === null || value === undefined || value === '') return '—';
   return map[value] ?? value;
 }
+
+/** Estado de la constancia de fondos (regla 7): claves de FUND_DECLARATION_STATUS_LABEL. */
+export const FUND_DECLARATION_DECLARED = 'cargada';
+export const FUND_DECLARATION_PENDING = 'pendiente';
+
+export const FUND_DECLARATION_STATUS_LABEL: Record<string, string> = {
+  [FUND_DECLARATION_DECLARED]: 'Constancia cargada',
+  [FUND_DECLARATION_PENDING]: 'Pendiente de constancia',
+};
+
+export const FUND_DECLARATION_MISSING_MESSAGE =
+  'Falta la declaración de fondos del docente';

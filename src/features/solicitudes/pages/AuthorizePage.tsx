@@ -18,6 +18,7 @@ import ProcessPhaseLine, {
 } from '@/features/shared/ProcessPhaseLine';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import Skeleton from '@/components/Skeleton';
+import FundDeclarationBadge from '@/components/FundDeclarationBadge';
 
 type Solicitud = {
   id: number;
@@ -30,6 +31,8 @@ type Solicitud = {
   return_date?: string;
   occupant_count?: number;
   travel_reason: string;
+  fund_declaration_accepted_at?: string | null;
+  fund_declaration_amount?: number | string | null;
   phases?: ProcessPhase[];
   requester?: {
     first_name: string;
@@ -233,6 +236,10 @@ export default function AuthorizePage() {
                   <p className="ops-muted text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100">
                     <span className="font-semibold text-slate-700">Motivo:</span> {r.travel_reason}
                   </p>
+                  <FundDeclarationBadge
+                    acceptedAt={r.fund_declaration_accepted_at}
+                    amount={r.fund_declaration_amount}
+                  />
                   {r.phases && r.phases.length > 0 && (
                     <div className="pt-1">
                       <ProcessPhaseLine phases={r.phases} compact />

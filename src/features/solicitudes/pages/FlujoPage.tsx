@@ -32,6 +32,9 @@ type RequestDetail = {
   return_date?: string;
   estimated_days?: number;
   projected_cost?: number | string;
+  fund_declaration_accepted_at?: string | null;
+  fund_declaration_amount?: number | string | null;
+  fund_declaration_user?: { first_name: string; last_name: string } | null;
   created_at?: string;
   confirmation_deadline?: string | null;
   requester?: {
@@ -291,6 +294,20 @@ export default function FlujoPage() {
                     <div>
                       <dt>Costo proyectado</dt>
                       <dd>{projectedCost}</dd>
+                    </div>
+                    <div>
+                      <dt>Constancia de fondos</dt>
+                      <dd>
+                        {detail.fund_declaration_accepted_at
+                          ? `Certificada por ${
+                              detail.fund_declaration_user
+                                ? `${detail.fund_declaration_user.first_name} ${detail.fund_declaration_user.last_name}`
+                                : 'el docente'
+                            } el ${formatDateTimeReadable(detail.fund_declaration_accepted_at.replace(' ', 'T'))} por USD ${Number(
+                              detail.fund_declaration_amount ?? 0,
+                            ).toFixed(2)}`
+                          : 'Sin declaración de fondos registrada'}
+                      </dd>
                     </div>
                   </dl>
                 </div>
