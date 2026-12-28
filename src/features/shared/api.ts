@@ -12,6 +12,8 @@ export interface MobilizationRequestSummary {
   return_time?: string | null;
   travel_reason: string;
   occupant_count?: number;
+  fund_declaration_accepted_at?: string | null;
+  fund_declaration_amount?: number | string | null;
 }
 
 /** Capacidad de pasajeros; seats null = no registrada (no bloquea asignaciones). */

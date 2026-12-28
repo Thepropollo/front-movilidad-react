@@ -13,7 +13,12 @@ import {
   Award,
 } from 'lucide-react';
 import api from '@/services/api';
-import { MOBILIZATION_TYPE_LABEL, labelOf } from '@/lib/labels';
+import {
+  FUND_DECLARATION_MISSING_MESSAGE,
+  MOBILIZATION_TYPE_LABEL,
+  labelOf,
+} from '@/lib/labels';
+import FundDeclarationBadge from '@/components/FundDeclarationBadge';
 import { formatDateReadable } from '@/lib/datetime';
 import { distinctFilterOptions } from '@/lib/selectFilters';
 import { useAlerts } from '@/context/AlertsContext';
@@ -39,6 +44,8 @@ interface RequestData {
   estimated_days: number;
   projected_cost: number;
   status: string;
+  fund_declaration_accepted_at?: string | null;
+  fund_declaration_amount?: number | string | null;
   phases?: ProcessPhase[];
   requester?: {
     first_name: string;
@@ -119,6 +126,7 @@ const TransportPanel: React.FC = () => {
     !!selectedVehicle &&
     selectedVehicle.seats !== null &&
     selectedRequest.occupant_count > selectedVehicle.seats;
+  const fundDeclared = !!selectedRequest?.fund_declaration_accepted_at;
   const visibleRequests = activeDestination
     ? requests.filter((r) => r.destination === activeDestination)
     : requests;
@@ -432,6 +440,13 @@ const TransportPanel: React.FC = () => {
                     </div>
                   )}
 
+                  <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+                    <FundDeclarationBadge
+                      acceptedAt={req.fund_declaration_accepted_at}
+                      amount={req.fund_declaration_amount}
+                    />
+                  </div>
+
                   <div className="text-xs text-gray-500 mt-2 space-y-1">
                     <p className="truncate">
                       <span className="font-semibold text-gray-700">
@@ -507,6 +522,11 @@ const TransportPanel: React.FC = () => {
                         : selectedVehicle.seats}
                   </span>
                 </div>
+                {selectedRequest && !fundDeclared && (
+                  <div role="alert" className="md:col-span-3 p-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 font-semibold">
+                    {FUND_DECLARATION_MISSING_MESSAGE}. No se puede asignar ni emitir la hoja de ruta.
+                  </div>
+                )}
                 {overCapacity && (
                   <div role="alert" className="md:col-span-3 p-3 rounded-lg border border-red-200 bg-red-50 text-red-800 font-semibold">
                     El vehículo tiene {selectedVehicle?.seats} asientos y la solicitud requiere{' '}
@@ -709,7 +729,7 @@ const TransportPanel: React.FC = () => {
                 </button>
                 <button
                   onClick={handleIssueRouteSheet}
-                  disabled={loading || !selectedVehicleId || !selectedDriverId || overCapacity}
+                  disabled={loading || !fundDeclared || !selectedVehicleId || !selectedDriverId || overCapacity}
                   className="px-6 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-bold shadow-md transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
                 >
                   {loading ? (

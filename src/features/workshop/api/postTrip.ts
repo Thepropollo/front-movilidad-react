@@ -41,6 +41,7 @@ export interface CompensationCalculation {
   route_sheet_id: number;
   applied_rate_id: number;
   nights_outside: number;
+  commission_days: number;
   allowances_amount: number;
   lodging_rate: number;
   food_rate: number;
@@ -64,8 +65,14 @@ export interface DriverCompensation {
   allowances_amount: number;
   overtime_50_amount: number;
   overtime_100_amount: number;
+  /** El backend los serializa como decimal (string); se formatean al mostrar. */
+  lodging_rate_applied?: string | number | null;
+  food_rate_applied?: string | number | null;
+  overtime_50_rate_applied?: string | number | null;
+  overtime_100_rate_applied?: string | number | null;
   total_payout: number;
-  payment_receipt_url: string;
+  payment_receipt_url: string | null;
+  payment_dispute_reason?: string | null;
   payment_status:
     | 'pendiente_comprobante'
     | 'confirmado_conductor'
@@ -106,10 +113,12 @@ export const submitEvaluation = async (data: {
   return response.data;
 };
 
-export const fetchPendingEvaluations = async (): Promise<
-  RouteSheetSummary[]
-> => {
-  const response = await api.get('/mis-evaluaciones-pendientes');
+export const fetchPendingEvaluations = async (
+  options?: { silent?: boolean }
+): Promise<RouteSheetSummary[]> => {
+  const response = await api.get('/mis-evaluaciones-pendientes', {
+    silentForbidden: options?.silent === true,
+  });
   return response.data;
 };
 
@@ -145,11 +154,39 @@ export const submitLiquidation = async (
   return response.data;
 };
 
+export const uploadCompensationReceipt = async (file: File): Promise<{ path: string }> => {
+  const form = new FormData();
+  form.append('comprobante', file);
+  // Content-Type undefined: el cliente trae application/json por defecto y el navegador debe poner multipart con su boundary.
+  const response = await api.post<{ path: string }>('/compensaciones/comprobantes', form, {
+    headers: { 'Content-Type': undefined },
+  });
+  return response.data;
+};
+
+export const downloadCompensationReceipt = async (routeSheetId: number): Promise<Blob> => {
+  const response = await api.get<Blob>(`/compensaciones/${routeSheetId}/comprobante`, {
+    responseType: 'blob',
+  });
+  return response.data;
+};
+
 export const approveLiquidation = async (
   routeSheetId: number
 ): Promise<CompensationApprovalResult> => {
   const response = await api.post<CompensationApprovalResult>(
     `/compensaciones/${routeSheetId}/aprobar`
+  );
+  return response.data;
+};
+
+export const closeStuckRouteSheet = async (
+  routeSheetId: number,
+  motivo: string
+): Promise<unknown> => {
+  const response = await api.post(
+    `/hojas-ruta/${routeSheetId}/cerrar-administrativo`,
+    { motivo }
   );
   return response.data;
 };

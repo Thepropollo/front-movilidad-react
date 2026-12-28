@@ -37,9 +37,11 @@ const PendingFeedbackBanner: React.FC = () => {
   const loadPendingTrip = useCallback(async (): Promise<RouteSheetSummary | null> => {
     if (!user) return null;
     try {
-      const data = await fetchPendingEvaluations();
+      const data = await fetchPendingEvaluations({ silent: true });
       return data[0] ?? null;
     } catch (err) {
+      // 403: el rol no evalúa viajes (mecánico/electricista); el banner simplemente no aplica
+      if ((err as { response?: { status?: number } }).response?.status === 403) return null;
       console.error('Error checking pending evaluations:', err);
       return null;
     }

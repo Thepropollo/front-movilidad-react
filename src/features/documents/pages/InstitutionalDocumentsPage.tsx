@@ -43,6 +43,12 @@ const VINCULOS_POR_FORMATO: Record<string, Array<'request' | 'work' | 'issue'>> 
   control_aceite: [],
 };
 
+const ETIQUETA_VINCULO: Record<'request' | 'work' | 'issue', string> = {
+  request: 'Solicitud',
+  work: 'Orden de taller',
+  issue: 'Novedad',
+};
+
 const DOCUMENT_HELP: Record<string, string> = {
   orden_movilizacion: 'Autoriza el viaje del conductor y del vehículo.',
   hoja_ruta: 'Registra el recorrido, kilometraje y paradas del viaje.',
@@ -52,6 +58,21 @@ const DOCUMENT_HELP: Record<string, string> = {
   provision_lubricantes: 'Lubricantes y filtros descontados en una orden de taller.',
   informe_mensual: 'Resumen mensual de viajes para la Dirección.',
   control_aceite: 'Vehículos con cambio de aceite vencido o próximo.',
+};
+
+const INFORME_MENSUAL = 'informe_mensual';
+
+const mesActual = () => {
+  const hoy = new Date();
+  return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
+};
+
+/** Primer y último día del mes (YYYY-MM) para el período del informe. Sin mes, no envía período. */
+const periodoDeMes = (mes: string): { from?: string; to?: string } => {
+  if (!mes) return {};
+  const [anio, numeroMes] = mes.split('-').map(Number);
+  const ultimoDia = new Date(anio, numeroMes, 0).getDate();
+  return { from: `${mes}-01`, to: `${mes}-${String(ultimoDia).padStart(2, '0')}` };
 };
 
 // El backend devuelve PDF desde vista-previa; las imágenes conservan su formato.
@@ -101,6 +122,9 @@ export default function InstitutionalDocumentsPage() {
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<DocRow | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [mes, setMes] = useState(mesActual);
+  // Datos que el backend dice que faltan para el formato y vínculo elegidos.
+  const [requisitos, setRequisitos] = useState<{ can_generate: boolean; missing: string[] } | null>(null);
 
   const isSecretaria = roleIds.includes('secretaria');
   const isMechanic = roleIds.includes('mecanico');
@@ -110,6 +134,7 @@ export default function InstitutionalDocumentsPage() {
   const usaSolicitud = vinculos.includes('request');
   const usaOrdenTaller = vinculos.includes('work');
   const usaNovedad = vinculos.includes('issue');
+  const usaPeriodo = type === INFORME_MENSUAL;
 
   const allowedTypes = useMemo(() => {
     const keys = Object.keys(catalog);
@@ -180,6 +205,41 @@ export default function InstitutionalDocumentsPage() {
     };
   }, [previewUrl]);
 
+  // Vínculo obligatorio sin elegir: se avisa sin consultar al backend.
+  const vinculoFaltante = (VINCULOS_POR_FORMATO[type] ?? []).find(
+    (v) => ({ request: requestId, work: workOrderId, issue: issueLogId })[v] === ''
+  );
+  const requisitosVigentes = vinculoFaltante
+    ? { can_generate: false, missing: [ETIQUETA_VINCULO[vinculoFaltante]] }
+    : requisitos;
+
+  useEffect(() => {
+    if (vinculoFaltante) return;
+    let ignore = false;
+    const vinculosFormato = VINCULOS_POR_FORMATO[type] ?? [];
+    api
+      .get('/documentos/requisitos', {
+        params: {
+          type,
+          request_id: vinculosFormato.includes('request') ? requestId || undefined : undefined,
+          work_order_id: vinculosFormato.includes('work') ? workOrderId || undefined : undefined,
+          issue_log_id: vinculosFormato.includes('issue') ? issueLogId || undefined : undefined,
+          ...(type === INFORME_MENSUAL ? periodoDeMes(mes) : {}),
+        },
+      })
+      .then(({ data }) => {
+        if (!ignore) setRequisitos(data);
+      })
+      .catch((e: unknown) => {
+        if (ignore) return;
+        const message = (e as { response?: { data?: { message?: string } } }).response?.data?.message;
+        setRequisitos({ can_generate: false, missing: [message || 'verificar el documento'] });
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [type, requestId, workOrderId, issueLogId, vinculoFaltante, mes]);
+
   const openDocument = async (doc: DocRow) => {
     if (!doc.can_download) return;
     setError(null);
@@ -236,6 +296,7 @@ export default function InstitutionalDocumentsPage() {
         request_id: usaSolicitud ? requestId || undefined : undefined,
         work_order_id: usaOrdenTaller ? workOrderId || undefined : undefined,
         issue_log_id: usaNovedad ? issueLogId || undefined : undefined,
+        ...(usaPeriodo ? periodoDeMes(mes) : {}),
       });
       setGenMsg('Documento listo para revisar.');
       await load();
@@ -366,6 +427,20 @@ export default function InstitutionalDocumentsPage() {
             </label>
           </>
         )}
+        {usaPeriodo && (
+          <label htmlFor="doc-mes" style={{ flex: '1 1 200px', maxWidth: 260 }}>
+            Mes del informe
+            <p className="ops-muted text-xs">Viajes con salida en este mes.</p>
+            <input
+              id="doc-mes"
+              type="month"
+              className="form-input"
+              value={mes}
+              required
+              onChange={(e) => setMes(e.target.value)}
+            />
+          </label>
+        )}
         {genMsg && (
           <div className="alert alert-success" role="status" style={{ flexBasis: '100%' }}>
             {genMsg}
@@ -376,7 +451,17 @@ export default function InstitutionalDocumentsPage() {
             {genError}
           </div>
         )}
-        <button type="button" className="btn btn-primary" onClick={() => void generate()} disabled={busy}>
+        {requisitosVigentes && !requisitosVigentes.can_generate && (
+          <div className="alert alert-danger" role="status" style={{ flexBasis: '100%' }}>
+            No se puede generar este formato. Falta: {requisitosVigentes.missing.join(', ')}.
+          </div>
+        )}
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => void generate()}
+          disabled={busy || (requisitosVigentes !== null && !requisitosVigentes.can_generate)}
+        >
           <FileText size={16} />{' '}
           {busy ? 'Generando…' : catalog[type] ? `Generar ${catalog[type].label}` : 'Generar y revisar'}
         </button>

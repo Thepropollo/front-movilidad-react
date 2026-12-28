@@ -1,5 +1,12 @@
 import axios from 'axios';
 
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    /** Consulta de fondo: un 403 no debe mostrar el aviso global de permisos. */
+    silentForbidden?: boolean;
+  }
+}
+
 const baseURL = import.meta.env.VITE_API_BASE_URL?.trim();
 
 if (!baseURL) {
@@ -63,6 +70,7 @@ api.interceptors.response.use(
       }
     } else if (
       status === 403 &&
+      !error.config?.silentForbidden &&
       typeof window !== 'undefined' &&
       error.response?.data?.code !== 'password_change_required'
     ) {

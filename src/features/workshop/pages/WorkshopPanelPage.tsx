@@ -22,11 +22,13 @@ import {
   fetchWorkshopData,
   fetchSupplies,
   fetchMechanicsList,
+  fetchOilChangeDueVehicles,
   createWorkOrder,
   closeWorkOrder,
   type IssueLog,
   type WorkOrder,
   type SupplyItem,
+  type OilChangeDueVehicle,
 } from '../api/workshop';
 import { revealOnMount } from '@/lib/reveal';
 import SearchableSelect from '@/components/SearchableSelect';
@@ -37,6 +39,7 @@ import { ISSUE_STATUS_LABEL, MAINTENANCE_TYPE_LABEL, labelOf } from '@/lib/label
 const WorkshopPanelPage: React.FC = () => {
   const [issues, setIssues] = useState<IssueLog[]>([]);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
+  const [oilDueVehicles, setOilDueVehicles] = useState<OilChangeDueVehicle[]>([]);
   const [mechanics, setMechanics] = useState<
     Array<{ id: number; first_name: string; last_name: string }>
   >([]);
@@ -73,16 +76,25 @@ const WorkshopPanelPage: React.FC = () => {
   >([]);
   const [closeSubmitting, setCloseSubmitting] = useState<boolean>(false);
 
+  // Oil change (sin novedad previa) form states
+  const [oilVehicle, setOilVehicle] = useState<WorkOrder['vehicle'] | null>(null);
+  const [oilMechanicId, setOilMechanicId] = useState<string>('');
+  const [oilWorkDetails, setOilWorkDetails] = useState<string>('');
+  const [oilSubmitting, setOilSubmitting] = useState<boolean>(false);
+  const [oilError, setOilError] = useState<string | null>(null);
+
   const loadData = async () => {
     try {
       setLoading(true);
-      const [workshopData, mechanicsData] = await Promise.all([
+      const [workshopData, mechanicsData, oilDueData] = await Promise.all([
         fetchWorkshopData(),
         fetchMechanicsList(),
+        fetchOilChangeDueVehicles(),
       ]);
       setIssues(workshopData.issues);
       setWorkOrders(workshopData.work_orders);
       setMechanics(mechanicsData);
+      setOilDueVehicles(oilDueData);
       setLoadFailed(false);
     } catch (err: unknown) {
       console.error(err);
@@ -95,12 +107,13 @@ const WorkshopPanelPage: React.FC = () => {
 
   useEffect(() => {
     let ignore = false;
-    Promise.all([fetchWorkshopData(), fetchMechanicsList()])
-      .then(([workshopData, mechanicsData]) => {
+    Promise.all([fetchWorkshopData(), fetchMechanicsList(), fetchOilChangeDueVehicles()])
+      .then(([workshopData, mechanicsData, oilDueData]) => {
         if (!ignore) {
           setIssues(workshopData.issues);
           setWorkOrders(workshopData.work_orders);
           setMechanics(mechanicsData);
+          setOilDueVehicles(oilDueData);
           setLoadFailed(false);
         }
       })
@@ -192,6 +205,43 @@ const WorkshopPanelPage: React.FC = () => {
     }
   };
 
+  const handleOpenOilModal = (vehicle: WorkOrder['vehicle']) => {
+    setOilVehicle(vehicle);
+    setOilMechanicId(mechanics[0]?.id.toString() || '');
+    setOilWorkDetails('Cambio de aceite preventivo');
+    setOilError(null);
+  };
+
+  const handleCreateOilOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!oilVehicle || !oilMechanicId) return;
+
+    setOilSubmitting(true);
+    setOilError(null);
+
+    try {
+      await createWorkOrder({
+        issue_log_id: null,
+        vehicle_id: oilVehicle.id,
+        responsible_mechanic_id: Number(oilMechanicId),
+        maintenance_type: 'cambio_aceite',
+        work_details: oilWorkDetails,
+      });
+
+      setSuccessMsg(`Cambio de aceite programado para ${oilVehicle.plate}.`);
+      setOilVehicle(null);
+      await loadData();
+    } catch (err: unknown) {
+      console.error(err);
+      const er = err as { response?: { data?: { message?: string } } };
+      setOilError(
+        er.response?.data?.message || 'Error al programar el cambio de aceite.'
+      );
+    } finally {
+      setOilSubmitting(false);
+    }
+  };
+
   const handleAddSupply = (supply: SupplyItem) => {
     // Check if already added
     if (selectedSupplies.some((item) => item.supply.id === supply.id)) {
@@ -261,6 +311,9 @@ const WorkshopPanelPage: React.FC = () => {
     }
   };
 
+  // Vehículos vencidos desde el endpoint dedicado: incluye los que no tienen novedad abierta.
+  const overdueVehicles = oilDueVehicles;
+
   const issuesPage = usePaged(issues);
 
   const workOrdersPage = usePaged(workOrders);
@@ -326,6 +379,40 @@ const WorkshopPanelPage: React.FC = () => {
             icon={<Settings size={16} />}
             tone="neutral"
           />
+        </div>
+      )}
+
+      {!loading && !loadFailed && overdueVehicles.length > 0 && (
+        <div className="glass-panel p-6 bg-white/50 mb-8">
+          <h2 className="section-title flex items-center gap-2 mb-4 text-amber-800">
+            <Settings size={20} />
+            Cambios de aceite vencidos
+          </h2>
+          <div className="flex flex-col gap-3">
+            {overdueVehicles.map((vehicle) => (
+              <div
+                key={vehicle.id}
+                className="p-4 rounded-xl border border-amber-100 bg-amber-50/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div>
+                  <span className="font-bold text-primary text-sm mr-2">{vehicle.plate}</span>
+                  <span className="text-xs text-primary font-medium">
+                    {vehicle.brand} {vehicle.model}
+                  </span>
+                  <p className="text-xs text-gray-500">Kilometraje actual: {vehicle.current_mileage} km</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="gold"
+                  fullWidth={false}
+                  onClick={() => handleOpenOilModal(vehicle)}
+                  className="py-1.5 px-3 text-xs"
+                >
+                  Programar cambio de aceite
+                </Button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -848,6 +935,85 @@ const WorkshopPanelPage: React.FC = () => {
               )}
             </div>
           </div>
+        )}
+      </Modal>
+
+      {/* MODAL 3: Programar cambio de aceite (sin novedad previa) */}
+      <Modal
+        isOpen={oilVehicle !== null}
+        onClose={() => setOilVehicle(null)}
+        title="Programar cambio de aceite"
+        size="md"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              fullWidth={false}
+              onClick={() => setOilVehicle(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              variant="gold"
+              fullWidth={false}
+              isLoading={oilSubmitting}
+              onClick={handleCreateOilOrder}
+            >
+              Programar
+            </Button>
+          </>
+        }
+      >
+        {oilVehicle && (
+          <form className="flex flex-col gap-4">
+            {oilError && (
+              <p role="alert" className="error-banner text-danger-text text-sm">
+                {oilError}
+              </p>
+            )}
+            <div className="bg-gray-50 p-3 rounded-lg text-sm border border-gray-100">
+              <p className="text-muted text-xs">Vehículo</p>
+              <p className="font-semibold text-primary">
+                {oilVehicle.brand} {oilVehicle.model}
+              </p>
+              <p className="text-secondary-brand font-bold text-xs">{oilVehicle.plate}</p>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="oil-mechanic-select">
+                Mecánico Responsable
+              </label>
+              <SearchableSelect
+                id="oil-mechanic-select"
+                value={oilMechanicId}
+                placeholder="-- Seleccionar Mecánico --"
+                required
+                onChange={setOilMechanicId}
+                options={mechanics.map((m) => ({
+                  value: String(m.id),
+                  label: `${m.first_name} ${m.last_name}`,
+                }))}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="oil-work-details-textarea">
+                Especificaciones de Trabajo
+              </label>
+              <textarea
+                id="oil-work-details-textarea"
+                rows={3}
+                className="form-input"
+                style={{ height: 'auto' }}
+                value={oilWorkDetails}
+                onChange={(e) => setOilWorkDetails(e.target.value)}
+                maxLength={2000}
+                required
+              />
+            </div>
+          </form>
         )}
       </Modal>
 
