@@ -161,6 +161,7 @@ const GasStationDispatcherPage: React.FC = () => {
       style={{ textAlign: 'left' }}
     >
       <HeroMetricCard
+        as="h1"
         title="Terminal de Despacho y Liquidación en Gasolinera"
         description="Ingrese el código del vale para ver el cupo autorizado y el tipo de combustible, y registre el despacho."
         metricValue={order ? `${order.authorized_gallons} Gal` : '—'}

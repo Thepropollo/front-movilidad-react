@@ -1,6 +1,7 @@
+import ResourceAssignments, { type ResourceAssignment } from '../components/ResourceAssignments';
 import Pagination from '@/components/Pagination';
 import { usePaged } from '@/lib/usePaged';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Car,
   User,
@@ -12,6 +13,7 @@ import {
   ShieldAlert,
   Award,
 } from 'lucide-react';
+import { getAllRequestPages } from '@/lib/requestPages';
 import api from '@/services/api';
 import { MOBILIZATION_TYPE_LABEL, labelOf } from '@/lib/labels';
 import { formatDateReadable } from '@/lib/datetime';
@@ -48,6 +50,7 @@ interface RequestData {
 }
 
 interface VehicleData {
+  active_assignments?: ResourceAssignment[];
   id: number;
   plate: string;
   brand: string;
@@ -64,6 +67,7 @@ interface VehicleData {
 }
 
 interface DriverData {
+  active_assignments?: ResourceAssignment[];
   id: number;
   name: string;
   email?: string;
@@ -79,6 +83,7 @@ interface DriverData {
 
 const TransportPanel: React.FC = () => {
   const { refresh } = useAlerts();
+  const submitting = useRef(false);
   // Lists from backend
   const [requests, setRequests] = useState<RequestData[]>([]);
   const [vehicles, setVehicles] = useState<VehicleData[]>([]);
@@ -95,7 +100,8 @@ const TransportPanel: React.FC = () => {
 
   // UI state
   const [loading, setLoading] = useState<boolean>(false);
-  const [listLoading, setListLoading] = useState<boolean>(false);
+  const [listLoading, setListLoading] = useState<boolean>(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{
     message: string;
@@ -125,10 +131,11 @@ const TransportPanel: React.FC = () => {
 
   const loadAllData = async () => {
     setListLoading(true);
+    setLoadFailed(false);
     setApiError(null);
     try {
       const [reqRes, vehRes, driRes] = await Promise.all([
-        api.get('/solicitudes', { params: { per_page: 100 } }),
+        getAllRequestPages<RequestData>(),
         api.get('/vehicles'),
         api.get('/drivers'),
       ]);
@@ -158,9 +165,10 @@ const TransportPanel: React.FC = () => {
         }
       }
     } catch (err: unknown) {
+      setLoadFailed(true);
       const er = err as { response?: { data?: { message?: string } } };
       setApiError(
-        er.response?.data?.message || 'Error al cargar los datos del panel.'
+        er.response?.data?.message || 'No se pudieron consultar solicitudes, vehículos y conductores. Pulse Actualizar para reintentar.'
       );
     } finally {
       setListLoading(false);
@@ -170,7 +178,7 @@ const TransportPanel: React.FC = () => {
   useEffect(() => {
     let ignore = false;
     Promise.all([
-      api.get('/solicitudes', { params: { per_page: 100 } }),
+      getAllRequestPages<RequestData>(),
       api.get('/vehicles'),
       api.get('/drivers'),
     ])
@@ -190,9 +198,10 @@ const TransportPanel: React.FC = () => {
       })
       .catch((err: unknown) => {
         if (!ignore) {
+          setLoadFailed(true);
           const er = err as { response?: { data?: { message?: string } } };
           setApiError(
-            er.response?.data?.message || 'Error al cargar los datos del panel.'
+            er.response?.data?.message || 'No se pudieron consultar solicitudes, vehículos y conductores. Pulse Actualizar para reintentar.'
           );
         }
       })
@@ -207,6 +216,7 @@ const TransportPanel: React.FC = () => {
   }, []);
 
   const handleIssueRouteSheet = async () => {
+    if (submitting.current || overCapacity || loadFailed || listLoading) return;
     if (!selectedRequest || !selectedVehicleId || !selectedDriverId) {
       setApiError(
         'Debe seleccionar una solicitud, un vehículo y un conductor.'
@@ -214,6 +224,7 @@ const TransportPanel: React.FC = () => {
       return;
     }
 
+    submitting.current = true;
     setLoading(true);
     setApiError(null);
     setSuccessData(null);
@@ -252,6 +263,7 @@ const TransportPanel: React.FC = () => {
         setApiError('Error de red al conectar con el servidor.');
       }
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
@@ -267,13 +279,13 @@ const TransportPanel: React.FC = () => {
             <Milestone className="text-secondary" size={28} />
             Sección de Transporte y Logística
           </h1>
-          <p className="text-gray-500 mt-1">
+          <p className="text-slate-600 mt-1">
             Asignación de recursos institucionales y emisión de Hojas de Ruta.
           </p>
         </div>
         <button
           onClick={loadAllData}
-          disabled={listLoading}
+          disabled={listLoading || loading}
           className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-semibold transition cursor-pointer"
         >
           <RefreshCw className={listLoading ? 'animate-spin' : ''} size={16} />
@@ -288,7 +300,7 @@ const TransportPanel: React.FC = () => {
           <div>
             <p className="font-bold text-base">¡Hoja de Ruta Emitida!</p>
             <p className="text-sm mt-0.5">{successData.message}</p>
-            <p className="text-xs text-gray-500 mt-1 font-semibold uppercase">
+            <p className="text-xs text-slate-600 mt-1 font-semibold uppercase">
               Hoja de Ruta ID: #{successData.route_sheet?.id} | Kilometraje
               inicial: {successData.route_sheet?.initial_mileage} km
             </p>
@@ -301,7 +313,7 @@ const TransportPanel: React.FC = () => {
         <div key={apiError} ref={revealOnMount} role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 flex items-start gap-3 shadow-sm animate-in fade-in duration-200">
           <AlertTriangle className="shrink-0 text-red-600 mt-0.5" size={22} />
           <div>
-            <p className="font-bold">No se pudo emitir la hoja de ruta</p>
+            <p className="font-bold">{loadFailed ? 'No se pudo cargar el panel' : 'No se pudo emitir la hoja de ruta'}</p>
             <p className="text-sm mt-0.5">{apiError}</p>
           </div>
         </div>
@@ -371,23 +383,23 @@ const TransportPanel: React.FC = () => {
 
           {listLoading && requests.length === 0 ? (
             <Skeleton label="Cargando solicitudes…" rows={5} />
-          ) : requests.length === 0 ? (
+          ) : loadFailed ? (<p className="p-4 text-sm" role="status">Listado no disponible. Reintente con Actualizar; una consulta fallida no significa que no existan solicitudes.</p>) : requests.length === 0 ? (
             <div className="flex-1 flex flex-col justify-center items-center text-center p-4">
               <FileText className="text-gray-300 mb-2" size={40} />
-              <p className="text-gray-500 font-bold">
+              <p className="text-slate-600 font-bold">
                 Sin solicitudes pendientes
               </p>
-              <p className="text-xs text-gray-400 mt-1">
-                Todas las comisiones tienen sus recursos asignados.
+              <p className="text-xs text-slate-600 mt-1">
+                No hay solicitudes autorizadas disponibles para asignar en esta lista.
               </p>
             </div>
           ) : visibleRequests.length === 0 ? (
             <div className="flex-1 flex flex-col justify-center items-center text-center p-4">
               <FileText className="text-gray-300 mb-2" size={40} />
-              <p className="text-gray-500 font-bold">
+              <p className="text-slate-600 font-bold">
                 Sin solicitudes para ese destino
               </p>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-slate-600 mt-1">
                 Seleccione «Todos» para ver la lista completa.
               </p>
             </div>
@@ -396,7 +408,17 @@ const TransportPanel: React.FC = () => {
               {visibleRequestsPage.rows.map((req) => (
                 <div
                   key={req.id}
+                  role="button"
+                  tabIndex={!loading ? 0 : -1}
+
+                  aria-pressed={selectedRequest?.id === req.id}
+                  aria-disabled={!(!loading)}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return;
+                    if ((event.key === 'Enter' || event.key === ' ') && (!loading)) { event.preventDefault(); event.currentTarget.click(); }
+                  }}
                   onClick={() => {
+                    if (loading) return;
                     setSelectedRequest(req);
                     setSelectedVehicleId(null);
                     setSelectedDriverId(null);
@@ -408,7 +430,7 @@ const TransportPanel: React.FC = () => {
                       : 'border-gray-200 hover:border-gray-300 bg-gray-50/50'
                   }`}
                 >
-                  <div className="flex justify-between items-start mb-2">
+                  <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
                     <span
                       className={`sgv-badge ${
                         req.mobilization_type === 'externa'
@@ -427,12 +449,12 @@ const TransportPanel: React.FC = () => {
                     {req.origin} &rarr; {req.destination}
                   </h3>
                   {req.phases && req.phases.length > 0 && (
-                    <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+                    <div className="mt-2">
                       <ProcessPhaseLine phases={req.phases} compact />
                     </div>
                   )}
 
-                  <div className="text-xs text-gray-500 mt-2 space-y-1">
+                  <div className="text-xs text-slate-600 mt-2 space-y-1">
                     <p className="truncate">
                       <span className="font-semibold text-gray-700">
                         Solicita:
@@ -471,24 +493,24 @@ const TransportPanel: React.FC = () => {
               {/* Active Request Info */}
               <div className="bg-gray-50 border rounded-lg p-4 mb-4 grid grid-cols-1 md:grid-cols-3 gap-4 shrink-0 text-sm">
                 <div>
-                  <span className="text-xs text-gray-400 block font-bold uppercase">
+                  <span className="text-xs text-slate-600 block font-bold uppercase">
                     Destino y Motivo
                   </span>
                   <span className="font-bold text-primary block truncate">
                     {selectedRequest.destination}
                   </span>
-                  <span className="text-xs text-gray-500 block truncate italic">
+                  <span className="text-xs text-slate-600 block truncate italic">
                     "{selectedRequest.travel_reason}"
                   </span>
                 </div>
                 <div>
-                  <span className="text-xs text-gray-400 block font-bold uppercase">
+                  <span className="text-xs text-slate-600 block font-bold uppercase">
                     Fechas del Viaje
                   </span>
                   <span className="font-bold text-gray-950 block">
                     {formatTripMoment(selectedRequest.departure_date, selectedRequest.departure_time)}
                   </span>
-                  <span className="text-xs text-gray-500 block">
+                  <span className="text-xs text-slate-600 block">
                     al {formatTripMoment(selectedRequest.return_date, selectedRequest.return_time)} (
                     {selectedRequest.estimated_days} días)
                   </span>
@@ -497,7 +519,7 @@ const TransportPanel: React.FC = () => {
                   <span className="font-semibold text-gray-700">
                     Personas: {selectedRequest.occupant_count}
                   </span>
-                  <span className="text-gray-400">·</span>
+                  <span className="text-slate-600">·</span>
                   <span className="font-semibold text-gray-700">
                     Capacidad del vehículo:{' '}
                     {!selectedVehicle
@@ -514,13 +536,13 @@ const TransportPanel: React.FC = () => {
                   </div>
                 )}
                 <div>
-                  <span className="text-xs text-gray-400 block font-bold uppercase">
+                  <span className="text-xs text-slate-600 block font-bold uppercase">
                     Pre-Cálculo Autorizado
                   </span>
-                  <span className="font-extrabold text-secondary text-base">
+                  <span className="font-extrabold text-sky-800 text-base">
                     ${Number(selectedRequest.projected_cost).toFixed(2)}
                   </span>
-                  <span className="text-xs text-gray-400 block font-medium">
+                  <span className="text-xs text-slate-600 block font-medium">
                     Viáticos institucionales
                   </span>
                 </div>
@@ -546,28 +568,25 @@ const TransportPanel: React.FC = () => {
                     1. Seleccione Vehículo Institucional
                   </h3>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                     {vehicles.map((veh) => {
                       const isSelected = selectedVehicleId === veh.id;
                       return (
-                        <div
+                        <article
                           key={veh.id}
-                          onClick={() => {
-                            if (veh.is_selectable) {
-                              setSelectedVehicleId(veh.id);
-                              setSuccessData(null);
-                            }
-                          }}
                           className={`p-3.5 rounded-lg border text-left transition relative ${
                             !veh.is_selectable
-                              ? 'bg-gray-100 border-red-200 opacity-65 cursor-not-allowed'
+                              ? 'bg-gray-50 border-red-200'
                               : isSelected
                                 ? 'border-secondary bg-secondary/5 ring-1 ring-secondary cursor-pointer'
                                 : 'border-gray-200 hover:border-gray-300 cursor-pointer bg-white'
                           }`}
                         >
-                          <div className="flex justify-between items-start">
-                            <div>
+                          <button type="button" className="w-full text-left" disabled={!veh.is_selectable || loading}
+                             aria-pressed={isSelected}
+                            onClick={() => { setSelectedVehicleId(veh.id); setSuccessData(null); }}>
+                          <div className="flex flex-wrap justify-between items-start gap-2">
+                            <div className="min-w-0 max-w-full">
                               <span className="font-extrabold text-gray-950 text-sm">
                                 {veh.plate}
                               </span>
@@ -587,12 +606,12 @@ const TransportPanel: React.FC = () => {
                               {veh.status_label === 'available'
                                 ? 'Operativo'
                                 : veh.status_label === 'on_trip'
-                                  ? 'En viaje'
+                                  ? (veh.active_assignments?.some(assignment => assignment.trip_status === 'en_ruta') ? 'En ruta' : 'Asignado / no disponible')
                                   : 'Bloqueado'}
                             </span>
                           </div>
 
-                          <div className="text-xs text-gray-500 mt-2 flex justify-between">
+                          <div className="text-xs text-slate-600 mt-2 grid grid-cols-1 gap-1">
                             <span>
                               {veh.seats === null
                                 ? 'Capacidad no registrada'
@@ -610,7 +629,9 @@ const TransportPanel: React.FC = () => {
                               <span>{veh.status_details}</span>
                             </div>
                           )}
-                        </div>
+                          </button>
+                          <ResourceAssignments assignments={veh.active_assignments || []} resource="vehicle" unavailable={veh.status_label === 'on_trip'} />
+                        </article>
                       );
                     })}
                   </div>
@@ -623,36 +644,33 @@ const TransportPanel: React.FC = () => {
                     2. Seleccione Conductor Habilitado
                   </h3>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                     {drivers.map((dri) => {
                       const isSelected = selectedDriverId === dri.id;
                       return (
-                        <div
+                        <article
                           key={dri.id}
-                          onClick={() => {
-                            if (dri.is_selectable) {
-                              setSelectedDriverId(dri.id);
-                              setSuccessData(null);
-                            }
-                          }}
                           className={`p-3.5 rounded-lg border text-left transition relative ${
                             !dri.is_selectable
-                              ? 'bg-gray-100 border-red-200 opacity-65 cursor-not-allowed'
+                              ? 'bg-gray-50 border-red-200'
                               : isSelected
                                 ? 'border-secondary bg-secondary/5 ring-1 ring-secondary cursor-pointer'
                                 : 'border-gray-200 hover:border-gray-300 cursor-pointer bg-white'
                           }`}
                         >
-                          <div className="flex justify-between items-start">
-                            <div>
+                          <button type="button" className="w-full text-left" disabled={!dri.is_selectable || loading}
+                             aria-pressed={isSelected}
+                            onClick={() => { setSelectedDriverId(dri.id); setSuccessData(null); }}>
+                          <div className="flex flex-wrap justify-between items-start gap-2">
+                            <div className="min-w-0 max-w-full">
                               <span className="font-extrabold text-gray-950 text-sm">
                                 {dri.name}
                               </span>
-                              <p className="text-xs text-gray-400 font-medium">
+                              <p className="text-xs text-slate-600 font-medium">
                                 C.I. {dri.national_id}
                               </p>
                               {dri.email && (
-                                <p className="text-xs text-gray-500">
+                                <p className="text-xs text-slate-600 [overflow-wrap:anywhere]">
                                   {dri.email}
                                 </p>
                               )}
@@ -666,11 +684,11 @@ const TransportPanel: React.FC = () => {
                             >
                               {dri.status_label === 'available'
                                 ? 'Habilitado'
-                                : 'Bloqueado'}
+                                : dri.status_label === 'on_trip' ? (dri.active_assignments?.some(assignment => assignment.trip_status === 'en_ruta') ? 'En ruta' : 'Asignado / no disponible') : 'Bloqueado'}
                             </span>
                           </div>
 
-                          <div className="text-xs text-gray-500 mt-2.5 flex items-center justify-between border-t pt-1.5">
+                          <div className="text-xs text-slate-600 mt-2.5 flex flex-wrap gap-2 items-center justify-between border-t pt-1.5">
                             <span className="flex items-center gap-0.5">
                               <Award size={13} className="text-secondary" />
                               Puntos:{' '}
@@ -688,16 +706,29 @@ const TransportPanel: React.FC = () => {
                               <span>{dri.status_details}</span>
                             </div>
                           )}
-                        </div>
+                          </button>
+                          <ResourceAssignments assignments={dri.active_assignments || []} resource="driver" unavailable={dri.status_label === 'on_trip'} />
+                        </article>
                       );
                     })}
                   </div>
                 </div>
               </div>
 
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 mt-4" aria-live="polite">
+                <h3 className="font-bold">Revise la asignación antes de emitir</h3>
+                <dl className="trace-meta-grid">
+                  <div><dt>Solicitud</dt><dd>#{selectedRequest.id} · {selectedRequest.destination}</dd></div>
+                  <div><dt>Solicitante</dt><dd>{[selectedRequest.requester?.first_name, selectedRequest.requester?.last_name].filter(Boolean).join(' ') || 'Sin datos'}</dd></div>
+                  <div><dt>Vehículo obligatorio</dt><dd>{selectedVehicle?.plate || 'Seleccione un vehículo'}</dd></div>
+                  <div><dt>Conductor obligatorio</dt><dd>{drivers.find((driver) => driver.id === selectedDriverId)?.name || 'Seleccione un conductor'}</dd></div>
+                </dl>
+                {(!selectedVehicleId || !selectedDriverId) && <p className="ops-muted">Seleccione ambos recursos para habilitar «Emitir hoja de ruta».</p>}
+              </div>
               {/* Action Buttons */}
               <div className="border-t pt-4 mt-4 shrink-0 flex justify-end gap-3">
                 <button
+                  disabled={loading}
                   onClick={() => {
                     setSelectedRequest(null);
                     setSelectedVehicleId(null);

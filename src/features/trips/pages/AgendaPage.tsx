@@ -221,6 +221,7 @@ export default function AgendaPage() {
   return (
     <section className="module-page flex flex-col gap-6 p-4 md:p-6 max-w-7xl mx-auto">
       <HeroMetricCard
+        as="h1"
         title="Agenda Institucional y Programación de Flota"
         description="Monitoreo interactivo del calendario de salidas institucionales. Visualice la programación mensual, semanal o diaria de unidades vehiculares, choferes designados y el avance de ruta."
         metricValue={String(events.length)}

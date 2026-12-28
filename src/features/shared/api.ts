@@ -1,3 +1,4 @@
+import { getAllRequestPages } from '@/lib/requestPages';
 import type { PaginationMeta } from '@/components/Pagination';
 import api from '@/services/api';
 
@@ -64,6 +65,8 @@ export interface RouteStopRecord {
 }
 
 export interface DriverCompensationRecord {
+  payment_receipt_url?: string | null;
+  dispute_observation?: string | null;
   id: number;
   route_sheet_id: number;
   allowances_amount: number;
@@ -136,6 +139,7 @@ export interface SupplyMovement {
 
 export const modulesApi = {
   // shortcut: pide el tope del backend (100) porque los consumidores aún leen lista completa; upgrade: paginar con Pagination
+  allSolicitudes: (params?: Record<string, string>) => getAllRequestPages<MobilizationRequestSummary>(params),
   listSolicitudes: (params?: Record<string, string>) =>
     api.get<PaginatedResponse<MobilizationRequestSummary>>('/solicitudes', {
       params: { per_page: 100, ...params },
@@ -172,8 +176,8 @@ export const modulesApi = {
   addStop: (id: number, body: Record<string, unknown>) =>
     api.post(`/hojas-ruta/${id}/paradas`, body),
   routeMaps: () => api.get('/mapas/viajes'),
-  sendPosition: (id: number, lat: number, lng: number) =>
-    api.post(`/hojas-ruta/${id}/posicion`, { latitude: lat, longitude: lng }),
+  sendPosition: (id: number, lat: number, lng: number, signal?: AbortSignal) =>
+    api.post(`/hojas-ruta/${id}/posicion`, { latitude: lat, longitude: lng }, { signal }),
   routeMap: (id: number) => api.get(`/mapas/viajes/${id}`),
   myVehicle: () => api.get<DriverVehicleResponse>('/mi-vehiculo'),
   createNovelty: (body: Record<string, unknown>) =>

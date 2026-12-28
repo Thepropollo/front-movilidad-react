@@ -14,6 +14,16 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: NavItem[] = [
+  {
+    id: 'adm-movilizaciones', label: 'Solicitudes y asignaciones', shortLabel: 'Movilizaciones',
+    path: '/app/administrador/movilizaciones', module: 'Administración', roles: ['administrador'],
+    status: 'ready', description: 'Consultar solicitante, vehículo, conductor y estado', priority: 'primary',
+  },
+  {
+    id: 'sec-consultar', label: 'Consultar solicitudes', shortLabel: 'Consultar',
+    path: '/app/secretaria/consultar', module: 'Operación diaria', roles: ['secretaria'],
+    status: 'ready', description: 'Buscar solicitudes y revisar sus asignaciones', priority: 'primary',
+  },
   // Administración — gestión centralizada de usuarios y roles
   {
     id: 'adm-usuarios',

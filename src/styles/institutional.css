@@ -283,7 +283,7 @@ textarea:focus-visible {
 }
 
 .notif-badge {
-  background: var(--red-500);
+  background: #b91c1c;
   color: var(--n-0);
 }
 
@@ -3394,7 +3394,7 @@ table.sg-table td {
 .sl-brand b { display: block; font-weight: 600; letter-spacing: .02em; }
 .sl-brand small { display: block; font-size: 12px; color: #c9d8ee; }
 .sl-title { position: relative; z-index: 1; max-width: 620px; padding: 28px 40px 32px; background: var(--navy-700); }
-.sl-title .sl-cap { color: #a9c4ea; }
+.sl-title .sl-cap { color: #d8e6fb; }
 .sl-title h1 { margin: 8px 0 0; color: #fff; font-size: clamp(20px, 2vw, 28px); font-weight: 600; line-height: 1.2; }
 .sl-main { display: grid; place-items: center; padding: 40px; background: var(--n-0); }
 .sl-card { width: 100%; max-width: 360px; }

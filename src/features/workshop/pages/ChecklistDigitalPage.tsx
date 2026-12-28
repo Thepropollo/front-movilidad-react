@@ -26,7 +26,7 @@ import Skeleton from '@/components/Skeleton';
 import ConfirmModal from '@/components/ConfirmModal';
 
 const ChecklistDigitalPage: React.FC = () => {
-  const { roleIds } = useAuth();
+  const { user, roleIds } = useAuth();
   const [routeSheets, setRouteSheets] = useState<PendingRouteSheet[]>([]);
   const [components, setComponents] = useState<ChecklistComponent[]>([]);
   const [sheetStatusFilter, setSheetStatusFilter] = useState('');
@@ -53,8 +53,8 @@ const ChecklistDigitalPage: React.FC = () => {
 
   // Form states
   const [mileage, setMileage] = useState<string>('');
-  const [fuelLevel, setFuelLevel] = useState<'1/4' | '1/2' | '3/4' | 'full'>(
-    'full'
+  const [fuelLevel, setFuelLevel] = useState<'' | '1/4' | '1/2' | '3/4' | 'full'>(
+    ''
   );
   const [checklistStates, setChecklistStates] = useState<
     Record<number, 'BUENO' | 'REGULAR' | 'MALO'>
@@ -65,12 +65,15 @@ const ChecklistDigitalPage: React.FC = () => {
   const [fetching, setFetching] = useState<boolean>(true);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [confirmArrival, setConfirmArrival] = useState<boolean>(false);
 
   // Fetch initial data
   const loadData = async () => {
     try {
       setFetching(true);
+      setLoadFailed(false);
+      setErrorMsg(null);
       const [sheetsData, componentsData] = await Promise.all([
         fetchPendingRouteSheets(),
         fetchChecklistComponents(),
@@ -78,15 +81,11 @@ const ChecklistDigitalPage: React.FC = () => {
       setRouteSheets(sheetsData);
       setComponents(componentsData);
 
-      // Initialize checklist components state to BUENO
-      const initialStates: Record<number, 'BUENO' | 'REGULAR' | 'MALO'> = {};
-      componentsData.forEach((comp) => {
-        initialStates[comp.id] = 'BUENO';
-      });
-      setChecklistStates(initialStates);
+      setChecklistStates({});
     } catch (err: unknown) {
       console.error('Error al cargar datos:', err);
-      setErrorMsg('Error al conectar con el servidor. Por favor, recarga.');
+      setLoadFailed(true);
+      setErrorMsg('No se pudieron consultar las hojas de ruta y la lista de verificación. Pulse Actualizar para reintentar.');
     } finally {
       setFetching(false);
     }
@@ -102,17 +101,14 @@ const ChecklistDigitalPage: React.FC = () => {
         if (!ignore) {
           setRouteSheets(sheetsData);
           setComponents(componentsData);
-          const initialStates: Record<number, 'BUENO' | 'REGULAR' | 'MALO'> = {};
-          componentsData.forEach((comp) => {
-            initialStates[comp.id] = 'BUENO';
-          });
-          setChecklistStates(initialStates);
+          setChecklistStates({});
         }
       })
       .catch((err: unknown) => {
         if (!ignore) {
           console.error('Error al cargar datos:', err);
-          setErrorMsg('Error al conectar con el servidor. Por favor, recarga.');
+          setLoadFailed(true);
+      setErrorMsg('No se pudieron consultar las hojas de ruta y la lista de verificación. Pulse Actualizar para reintentar.');
         }
       })
       .finally(() => {
@@ -128,6 +124,8 @@ const ChecklistDigitalPage: React.FC = () => {
   // Update selected route sheet data
   const handleSheetChange = (id: number | '') => {
     setSelectedSheetId(id);
+    setChecklistStates({});
+    setFuelLevel('');
     setSuccessMsg(null);
     setErrorMsg(null);
 
@@ -153,7 +151,11 @@ const ChecklistDigitalPage: React.FC = () => {
     }));
   };
 
+  const isOwnTrip = !!user && selectedSheet?.driver.user.id === user.id;
+
   // Determine if any component is marked MALO
+  const remainingComponents = components.filter(component => !checklistStates[component.id]).length;
+  const inspectionReady = components.length > 0 && remainingComponents === 0 && fuelLevel !== '';
   const hasMaloComponent = Object.values(checklistStates).includes('MALO');
   const isArrivalInspection = selectedSheet?.trip_status !== 'programado';
 
@@ -162,7 +164,15 @@ const ChecklistDigitalPage: React.FC = () => {
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!selectedSheet) return;
+    if (!selectedSheet || loading || loadFailed || fetching) return;
+    if (isOwnTrip) {
+      setErrorMsg('El conductor asignado no puede firmar la inspección de su propio viaje. Solicite la revisión de otro mecánico.');
+      return;
+    }
+    if (!inspectionReady || !fuelLevel) {
+      setErrorMsg('Revise cada componente y seleccione el nivel de combustible antes de registrar.');
+      return;
+    }
 
     const numMileage = Number(mileage);
     if (isNaN(numMileage) || numMileage <= 0) {
@@ -223,7 +233,7 @@ const ChecklistDigitalPage: React.FC = () => {
       setSelectedSheetId('');
       setSelectedSheet(null);
       setMileage('');
-      setFuelLevel('full');
+      setFuelLevel('');
 
       // Reload data
       await loadData();
@@ -244,7 +254,7 @@ const ChecklistDigitalPage: React.FC = () => {
       style={{ textAlign: 'left' }}
     >
       {successMsg && (
-        <div className="success-banner mb-6 flex items-start gap-3">
+        <div role="status" className="success-banner mb-6 flex items-start gap-3">
           <CheckCircle2
             className="text-success flex-shrink-0 mt-0.5"
             size={18}
@@ -276,6 +286,9 @@ const ChecklistDigitalPage: React.FC = () => {
           author="Control técnico de vehículos al despacho (salida) e ingreso (llegada) de comisiones."
           metricValue={routeSheets.length}
           metricLabel="Por Inspeccionar"
+          actionLabel="Actualizar"
+          actionLoading={fetching || loading}
+          onAction={() => void loadData()}
           gradientClass="from-slate-900 via-slate-900 to-slate-800"
         />
       </div>
@@ -303,6 +316,8 @@ const ChecklistDigitalPage: React.FC = () => {
 
       {fetching ? (
         <Skeleton label="Cargando hojas de ruta e ítems de la lista de verificación…" rows={8} />
+      ) : loadFailed ? (
+        <p role="status">Datos no disponibles. Reintente con Actualizar; una consulta fallida no significa que no existan unidades pendientes.</p>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Columna Izquierda: Selección de Vehículo / Hoja de Ruta */}
@@ -337,7 +352,7 @@ const ChecklistDigitalPage: React.FC = () => {
                   }))}
                 />
                 {routeSheets.length === 0 && (
-                  <p className="text-slate-500 text-xs mt-2">
+                  <p className="text-slate-600 text-xs mt-2">
                     No hay vehículos pendientes de salida o llegada en este momento.
                   </p>
                 )}
@@ -354,45 +369,45 @@ const ChecklistDigitalPage: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4 text-sm mt-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm mt-2">
                     <div>
-                      <p className="text-slate-500 text-xs">Vehículo</p>
+                      <p className="text-slate-600 text-xs">Vehículo</p>
                       <p className="font-semibold text-slate-900">
                         {selectedSheet.vehicle.brand}{' '}
                         {selectedSheet.vehicle.model}
                       </p>
-                      <p className="text-secondary font-bold text-xs">
+                      <p className="text-sky-800 font-bold text-xs">
                         {selectedSheet.vehicle.plate}
                       </p>
                     </div>
                     <div>
-                      <p className="text-slate-500 text-xs">Conductor</p>
+                      <p className="text-slate-600 text-xs">Conductor</p>
                       <p className="font-semibold text-slate-900">
                         {selectedSheet.driver.user.first_name}{' '}
                         {selectedSheet.driver.user.last_name}
                       </p>
-                      <p className="text-slate-500 text-xs">
+                      <p className="text-slate-600 text-xs">
                         Modalidad: {labelOf(CONTRACT_TYPE_LABEL, selectedSheet.driver.contract_type)}
                       </p>
                     </div>
-                    <div className="col-span-2">
-                      <p className="text-slate-500 text-xs">Destino & Motivo</p>
+                    <div className="sm:col-span-2">
+                      <p className="text-slate-600 text-xs">Destino & Motivo</p>
                       <p className="font-semibold text-slate-900">
                         {selectedSheet.request.destination}
                       </p>
-                      <p className="text-slate-500 text-xs italic">
+                      <p className="text-slate-600 text-xs italic">
                         "{selectedSheet.request.travel_reason}"
                       </p>
                     </div>
                     <div>
-                      <p className="text-slate-500 text-xs">Kilometraje Inicial</p>
-                      <p className="font-semibold text-emerald-600">
+                      <p className="text-slate-600 text-xs">Kilometraje Inicial</p>
+                      <p className="font-semibold text-emerald-800">
                         {selectedSheet.vehicle.current_mileage} km
                       </p>
                     </div>
                     {selectedSheet.trip_status === 'en_ruta' && (
                       <div>
-                        <p className="text-slate-500 text-xs">
+                        <p className="text-slate-600 text-xs">
                           Registrado al Salir
                         </p>
                         <p className="font-semibold text-slate-900">
@@ -405,7 +420,7 @@ const ChecklistDigitalPage: React.FC = () => {
               )}
             </div>
 
-            {selectedSheet && (
+            {selectedSheet && !isOwnTrip && (
               <div className="sgv-dark-form-card p-6">
                 <h2 className="sgv-dark-form-title text-lg flex items-center gap-2 mb-4">
                   <Gauge size={18} className="text-secondary" />
@@ -426,11 +441,12 @@ const ChecklistDigitalPage: React.FC = () => {
                     <label className="form-label flex items-center gap-1">
                       <Fuel size={16} /> Nivel de Combustible
                     </label>
-                    <div className="grid grid-cols-4 gap-2 mt-2">
+                    <div role="group" aria-label="Nivel de combustible" className="grid grid-cols-4 gap-2 mt-2">
                       {(['1/4', '1/2', '3/4', 'full'] as const).map((level) => (
                         <button
                           key={level}
                           type="button"
+                          aria-pressed={fuelLevel === level}
                           onClick={() => setFuelLevel(level)}
                           className={`py-2 px-1 text-xs font-semibold rounded-lg border text-center transition-all cursor-pointer ${
                             fuelLevel === level
@@ -461,11 +477,17 @@ const ChecklistDigitalPage: React.FC = () => {
                   la lista de verificación de este vehículo.
                 </p>
               </div>
+            ) : isOwnTrip ? (
+              <div role="status" className="module-state p-6 border border-amber-300 rounded-xl bg-amber-50 text-amber-900">
+                <h2 className="font-semibold">Se requiere otro mecánico para la inspección</h2>
+                <p>Usted es el conductor asignado a este viaje. La inspección de salida o llegada debe registrarla un mecánico distinto para mantener una revisión independiente.</p>
+                <p>Solicite a otro mecánico que revise esta hoja de ruta, o seleccione otra unidad.</p>
+              </div>
             ) : (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!selectedSheet) return;
+                  if (!selectedSheet || !inspectionReady) return;
                   // Cerrar el viaje es irreversible: confirmar antes si no hay novedades.
                   if (isArrivalInspection && !hasMaloComponent) {
                     setConfirmArrival(true);
@@ -482,7 +504,7 @@ const ChecklistDigitalPage: React.FC = () => {
                       Inspección Detallada de Componentes
                     </h2>
                     <p className="sgv-dark-form-subtitle">
-                      Verificación física de seguridad, motor y carrocería según protocolo ULEAM
+                      Revise cada componente y seleccione su estado. Ningún elemento se aprueba automáticamente.
                     </p>
                   </div>
 
@@ -502,7 +524,7 @@ const ChecklistDigitalPage: React.FC = () => {
                             .filter((c) => c.category === category)
                             .map((comp) => {
                               const currentCondition =
-                                checklistStates[comp.id] || 'BUENO';
+                                checklistStates[comp.id];
                               return (
                                 <div
                                   key={comp.id}
@@ -512,15 +534,16 @@ const ChecklistDigitalPage: React.FC = () => {
                                     {comp.component_name}
                                   </span>
 
-                                  <div className="flex gap-2">
+                                  <div role="group" aria-label={comp.component_name} className="flex gap-2 flex-wrap">
                                     <button
                                       type="button"
+                                      aria-pressed={currentCondition === 'BUENO'}
                                       onClick={() =>
                                         handleConditionChange(comp.id, 'BUENO')
                                       }
                                       className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                                         currentCondition === 'BUENO'
-                                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                          ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
                                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                                       }`}
                                     >
@@ -528,6 +551,7 @@ const ChecklistDigitalPage: React.FC = () => {
                                     </button>
                                     <button
                                       type="button"
+                                      aria-pressed={currentCondition === 'REGULAR'}
                                       onClick={() =>
                                         handleConditionChange(
                                           comp.id,
@@ -536,7 +560,7 @@ const ChecklistDigitalPage: React.FC = () => {
                                       }
                                       className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                                         currentCondition === 'REGULAR'
-                                          ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                                          ? 'bg-amber-800 text-white border-amber-800 shadow-sm'
                                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                                       }`}
                                     >
@@ -544,6 +568,7 @@ const ChecklistDigitalPage: React.FC = () => {
                                     </button>
                                     <button
                                       type="button"
+                                      aria-pressed={currentCondition === 'MALO'}
                                       onClick={() =>
                                         handleConditionChange(comp.id, 'MALO')
                                       }
@@ -569,7 +594,7 @@ const ChecklistDigitalPage: React.FC = () => {
                 <div
                   className={`p-6 rounded-2xl border transition-all ${
                     hasMaloComponent
-                      ? 'bg-rose-950/40 border-rose-800/80 text-rose-200'
+                      ? 'bg-rose-50 border-rose-300 text-rose-950'
                       : 'bg-[#0f1d1b] border-emerald-800/60 text-emerald-200'
                   }`}
                 >
@@ -578,14 +603,14 @@ const ChecklistDigitalPage: React.FC = () => {
                       {hasMaloComponent ? (
                         <>
                           <AlertTriangle
-                            className="text-rose-400 flex-shrink-0 mt-1"
+                            className="text-rose-800 flex-shrink-0 mt-1"
                             size={24}
                           />
                           <div>
-                            <p className="font-bold text-rose-300">
+                            <p className="font-bold text-rose-950">
                               Excepción del Taller Detectada
                             </p>
-                            <p className="text-xs text-rose-400/90 mt-1">
+                            <p className="text-xs text-rose-900 mt-1">
                               Al marcar elementos defectuosos (MALO), el sistema
                               derivará automáticamente la unidad a estado "En
                               Taller" en el libro de novedades, bloqueando su
@@ -601,11 +626,11 @@ const ChecklistDigitalPage: React.FC = () => {
                           />
                           <div>
                             <p className="font-bold text-emerald-300">
-                              Todo se encuentra en orden
+                              {inspectionReady ? 'Revisión completa: sin componentes en estado MALO' : 'Complete la revisión antes de registrar'}
                             </p>
                             <p className="text-xs text-emerald-400/90 mt-1">
-                              {isArrivalInspection
-                                ? 'Ningún ítem está en mal estado. Se registrará la llegada y se cerrará la hoja de ruta.'
+                              {!inspectionReady ? `Faltan ${remainingComponents} componente(s) por revisar.${fuelLevel ? '' : ' Seleccione el combustible.'}` : isArrivalInspection
+                                ? 'Ningún ítem está en mal estado. Se registrará la llegada; quedarán pendientes la evaluación y el cierre financiero.'
                                 : 'Ningún ítem está en mal estado. El vehículo será autorizado para salir a ruta e iniciar la comisión asignada.'}
                             </p>
                           </div>
@@ -616,6 +641,7 @@ const ChecklistDigitalPage: React.FC = () => {
                     <Button
                       type="submit"
                       isLoading={loading}
+                      disabled={!inspectionReady || fetching || loadFailed}
                       fullWidth={false}
                       variant={hasMaloComponent ? 'danger' : 'dark-submit'}
                       icon={
@@ -625,14 +651,14 @@ const ChecklistDigitalPage: React.FC = () => {
                           <CheckCircle2 size={18} />
                         )
                       }
-                      className="whitespace-nowrap px-6 py-3 cursor-pointer"
+                      className="whitespace-normal px-6 py-3 cursor-pointer"
                     >
                       {hasMaloComponent
                         ? isArrivalInspection
                           ? 'Reportar Novedad de Llegada'
                           : 'Reportar Novedad y Derivar a Taller'
                         : isArrivalInspection
-                          ? 'Registrar Llegada y Cerrar Viaje'
+                          ? 'Registrar Llegada'
                           : 'Aprobar Despacho y Salida'}
                     </Button>
                   </div>
@@ -644,9 +670,9 @@ const ChecklistDigitalPage: React.FC = () => {
       )}
       <ConfirmModal
         isOpen={confirmArrival}
-        title="Registrar llegada y cerrar viaje"
-        message="¿Registrar la llegada y cerrar este viaje? Ya no podrá modificarse el checklist."
-        confirmLabel="Cerrar viaje"
+        title="Registrar llegada"
+        message="¿Registrar la llegada de este viaje? Se guardará la recepción y el viaje quedará pendiente de evaluación y cierre financiero."
+        confirmLabel="Registrar llegada"
         variant="danger"
         isLoading={loading}
         onConfirm={() => {

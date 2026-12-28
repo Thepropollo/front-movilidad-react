@@ -293,7 +293,7 @@ const WorkshopPanelPage: React.FC = () => {
         </div>
       )}
 
-      {errorMsg && (
+      {errorMsg && !isOrderModalOpen && !isCloseModalOpen && (
         <div key={errorMsg} ref={revealOnMount} role="alert" className="error-banner mb-6 flex items-start gap-3">
           <AlertTriangle
             className="text-danger flex-shrink-0 mt-0.5"
@@ -569,6 +569,11 @@ const WorkshopPanelPage: React.FC = () => {
       >
         {selectedIssue && (
           <form className="flex flex-col gap-4">
+            {errorMsg && (
+              <p role="alert" className="error-banner text-danger-text text-sm">
+                {errorMsg}
+              </p>
+            )}
             <div className="bg-gray-50 p-3 rounded-lg text-sm grid grid-cols-2 gap-2 border border-gray-100">
               <div>
                 <p className="text-muted text-xs">Vehículo</p>

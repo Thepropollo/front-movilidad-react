@@ -3,7 +3,7 @@ import { Download, FileBarChart2, FileText } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { downloadApiFile } from '@/services/download';
-import { REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { REQUEST_STATUS_LABEL, TRIP_STATUS_LABEL, DRIVER_RESPONSE_LABEL, labelOf } from '@/lib/labels';
 import HeroMetricCard from '@/components/HeroMetricCard';
 import ResourceCard from '@/components/ResourceCard';
 import Modal from '@/components/Modal';
@@ -28,7 +28,9 @@ type ReportResponse = {
 const ISO_DATE_CELL = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 
 // Celdas de fecha de las filas del informe: se muestran en formato legible.
-function formatCellValue(value: unknown): string {
+function formatCellValue(value: unknown, key?: string): string {
+  if (typeof value === 'string' && key === 'estado_viaje') return labelOf(TRIP_STATUS_LABEL, value);
+  if (typeof value === 'string' && key === 'respuesta_conductor') return labelOf(DRIVER_RESPONSE_LABEL, value);
   if (typeof value === 'string' && ISO_DATE_CELL.test(value)) {
     return value.length > 10
       ? formatDateTimeReadable(value.replace(' ', 'T'))
@@ -166,6 +168,8 @@ export default function ReportsPage() {
 
   const rows = data?.rows || [];
   const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+  const columnLabel = (key: string) => data?.headers?.find((header) => header.key === key)?.label
+    ?? key.replaceAll('_', ' ');
   const statusSummary = data?.summary?.por_estado
     ? Object.entries(data.summary.por_estado as Record<string, number>)
     : [];
@@ -174,6 +178,7 @@ export default function ReportsPage() {
   return (
     <section className="module-page flex flex-col gap-5 p-4 md:p-6 max-w-7xl mx-auto">
       <HeroMetricCard
+        as="h1"
         headline="Informes"
         author="Elija un informe, ajuste el período y consulte o descargue el resultado"
         tag={
@@ -220,7 +225,7 @@ export default function ReportsPage() {
               type="date"
               className="form-input"
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => { setFrom(e.target.value); setData(null); }}
             />
           </label>
           <label>
@@ -229,7 +234,7 @@ export default function ReportsPage() {
               type="date"
               className="form-input"
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => { setTo(e.target.value); setData(null); }}
             />
           </label>
           {kind === 'solicitudes' && (
@@ -238,7 +243,7 @@ export default function ReportsPage() {
               <select
                 className="form-select"
                 value={status}
-                onChange={(e) => setStatus(e.target.value)}
+                onChange={(e) => { setStatus(e.target.value); setData(null); }}
               >
                 <option value="">Todos los estados</option>
                 {Object.entries(REQUEST_STATUS_LABEL).map(([value, label]) => (
@@ -332,7 +337,7 @@ export default function ReportsPage() {
                 <thead>
                   <tr>
                     {columns.map((k) => (
-                      <th key={k}>{k}</th>
+                      <th key={k} scope="col">{columnLabel(k)}</th>
                     ))}
                   </tr>
                 </thead>
@@ -340,7 +345,7 @@ export default function ReportsPage() {
                   {rows.map((r, i) => (
                     <tr key={i}>
                       {columns.map((k) => (
-                        <td key={k}>{formatCellValue(r[k])}</td>
+                        <td key={k}>{formatCellValue(r[k], k)}</td>
                       ))}
                     </tr>
                   ))}
@@ -400,7 +405,7 @@ export default function ReportsPage() {
                   <thead>
                     <tr>
                       {columns.map((k) => (
-                        <th key={k}>{k}</th>
+                        <th key={k} scope="col">{columnLabel(k)}</th>
                       ))}
                     </tr>
                   </thead>
@@ -408,7 +413,7 @@ export default function ReportsPage() {
                     {rows.map((r, i) => (
                       <tr key={i}>
                         {columns.map((k) => (
-                          <td key={k}>{formatCellValue(r[k])}</td>
+                          <td key={k}>{formatCellValue(r[k], k)}</td>
                         ))}
                       </tr>
                     ))}

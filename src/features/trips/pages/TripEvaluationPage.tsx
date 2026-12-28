@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
+  Star,
   CarFront,
   CheckCircle2,
   MessageSquare,
-  Star,
   UserRound,
   AlertCircle,
   HelpCircle,
 } from 'lucide-react';
+import RatingField from '../components/RatingField';
+import ConfirmModal from '@/components/ConfirmModal';
 import Button from '@/components/Button';
 import SearchableSelect from '@/components/SearchableSelect';
 import { useAuth } from '@/context/AuthContext';
@@ -18,41 +20,6 @@ import { distinctFilterOptions } from '@/lib/selectFilters';
 import { fetchPendingEvaluations, submitEvaluation, type RouteSheetSummary } from '../../workshop/api/postTrip';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import Skeleton from '@/components/Skeleton';
-
-type RatingFieldProps = {
-  id: string;
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-  disabled: boolean;
-};
-
-function RatingField({ id, label, value, onChange, disabled }: RatingFieldProps) {
-  return (
-    <fieldset className="rating-field" disabled={disabled}>
-      <legend id={`${id}-label`}>{label}</legend>
-      <div className="rating-options" role="radiogroup" aria-labelledby={`${id}-label`}>
-        {[1, 2, 3, 4, 5].map((rating) => (
-          <button
-            key={rating}
-            type="button"
-            role="radio"
-            aria-checked={value === rating}
-            aria-label={`${rating} de 5 estrellas`}
-            className={`rating-option${value === rating ? ' is-selected' : ''}`}
-            onClick={() => onChange(rating)}
-          >
-            <Star size={26} aria-hidden />
-            <span>{rating}</span>
-          </button>
-        ))}
-      </div>
-      <p className="rating-hint">
-        {value ? `${value} de 5 · ${value <= 2 ? 'Necesita atención' : value === 3 ? 'Aceptable' : 'Buen servicio'}` : 'Seleccione una calificación'}
-      </p>
-    </fieldset>
-  );
-}
 
 export default function TripEvaluationPage() {
   const { user } = useAuth();
@@ -76,6 +43,8 @@ export default function TripEvaluationPage() {
   const [comments, setComments] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [confirmSend, setConfirmSend] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,6 +96,7 @@ export default function TripEvaluationPage() {
   const selected = rows.find((row) => row.id === selectedId) ?? null;
 
   const handleSelect = (value: number | '') => {
+    if (submittingRef.current || confirmSend) return;
     setSelectedId(value);
     resetRatings();
     setMsg(null);
@@ -141,6 +111,12 @@ export default function TripEvaluationPage() {
       return;
     }
 
+    setConfirmSend(true);
+  };
+
+  const confirmEvaluation = async () => {
+    if (!selected || !user || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setMsg(null);
     setError(null);
@@ -153,19 +129,26 @@ export default function TripEvaluationPage() {
         comments: comments.trim() || undefined,
       });
       setMsg(data?.message || 'Calificación registrada con éxito.');
+      setConfirmSend(false);
       resetRatings();
       await load();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
       setError(err.response?.data?.message || 'No se pudo registrar la calificación.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
   return (
     <section className="module-page evaluation-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
+      <ConfirmModal isOpen={confirmSend} title="Confirmar evaluación del viaje"
+        message={<><p>Hoja #{selected?.id}: conductor {driverRating}/5 y vehículo {vehicleRating}/5. Se permite una sola evaluación. Revise su respuesta antes de confirmar.</p>{error && <p role="alert" className="mt-3 text-red-700">{error}</p>}</>}
+        confirmLabel="Guardar evaluación" cancelLabel="Volver a revisar" isLoading={submitting}
+        onConfirm={() => void confirmEvaluation()} onCancel={() => { if (!submittingRef.current) setConfirmSend(false); }} />
       <HeroMetricCard
+        as="h1"
         title="Evaluación de Calidad y Servicio Institucional"
         description="Califique al conductor y al vehículo al terminar cada comisión."
         metricValue={String(rows.length)}

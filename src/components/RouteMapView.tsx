@@ -158,10 +158,13 @@ export default function RouteMapView({
     markers.forEach((m) => {
       if (Number.isFinite(m.lat) && Number.isFinite(m.lng)) {
         const ll: L.LatLngExpression = [m.lat, m.lng];
+        const title = m.label || m.kind || 'Punto';
         const marker = L.marker(ll, {
           icon: icon(COLORS[m.kind || 'stop'] || COLORS.stop),
+          title: String(title),
+          alt: String(title),
         }).addTo(routeLayer);
-        const title = m.label || m.kind || 'Punto';
+        marker.getElement()?.setAttribute('aria-label', String(title));
         // Labels are user-typed stop names: build the popup with text nodes, never as HTML.
         const popup = document.createElement('div');
         const strong = document.createElement('strong');
@@ -251,7 +254,8 @@ export default function RouteMapView({
       hasLivePositionRef.current = true;
       const ll: L.LatLngExpression = [livePosition.lat, livePosition.lng];
       if (!liveMarkerRef.current) {
-        liveMarkerRef.current = L.marker(ll, { icon: liveIcon() }).addTo(map);
+        liveMarkerRef.current = L.marker(ll, { icon: liveIcon(), title: 'Su ubicación GPS', alt: 'Su ubicación GPS' }).addTo(map);
+        liveMarkerRef.current.getElement()?.setAttribute('aria-label', 'Su ubicación GPS');
       } else {
         liveMarkerRef.current.setLatLng(ll);
       }

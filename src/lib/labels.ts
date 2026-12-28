@@ -39,6 +39,7 @@ export const CONTRACT_TYPE_LABEL: Record<string, string> = {
 };
 
 export const REQUEST_STATUS_LABEL: Record<string, string> = {
+  pendiente_estudiantes: 'Pendiente de estudiantes',
   pendiente: 'Pendiente',
   pendiente_secretaria: 'Pendiente de Secretaría',
   pendiente_gerencia: 'Pendiente de Gerencia Administrativa',

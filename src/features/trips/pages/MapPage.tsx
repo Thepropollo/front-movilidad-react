@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { collectPages } from '@/lib/collectPages';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Compass,
   MapPin,
@@ -48,6 +49,7 @@ interface TripDetail {
 }
 
 export default function MapPage() {
+  const detailVersion = useRef(0);
   const [trips, setTrips] = useState<TripRow[]>([]);
   const [selected, setSelected] = useState<number | ''>('');
   const [destinationFilter, setDestinationFilter] = useState('');
@@ -91,15 +93,10 @@ export default function MapPage() {
 
   useEffect(() => {
     let ignore = false;
-    api
-      // shortcut: los 100 viajes más recientes; upgrade: filtrar en_ruta en el servidor.
-      .get('/mapas/viajes', { params: { per_page: 100 } })
-      .then((r) => {
-        if (!ignore) {
-          const payload = r.data;
-          setTrips(Array.isArray(payload) ? payload : (payload?.data ?? []));
-        }
-      })
+    collectPages<TripRow>(async page => {
+      const { data } = await api.get('/mapas/viajes', { params: { per_page: 100, page } });
+      return Array.isArray(data) ? { data, last_page: 1 } : data;
+    }).then(rows => { if (!ignore) setTrips(rows); })
       .catch(() => {
         if (!ignore) setError('No se pudieron cargar los viajes para el mapa.');
       })
@@ -113,11 +110,14 @@ export default function MapPage() {
   }, []);
 
   const loadMap = async (id: number) => {
+    const version = ++detailVersion.current;
+    setDetail(null);
+    setMarkers([]);
     setLoading(true);
     setError(null);
     try {
       const { data } = await api.get<TripDetail>(`/mapas/viajes/${id}`);
-      setDetail(data);
+      if (version !== detailVersion.current) return;
 
       const next: MapMarker[] = [];
       if (data.origin) {
@@ -149,11 +149,13 @@ export default function MapPage() {
             label: `Destino: ${data.destination}`,
           });
       }
+      if (version !== detailVersion.current) return;
+      setDetail(data);
       setMarkers(next);
     } catch {
-      setError('No se pudo cargar el detalle del viaje.');
+      if (version === detailVersion.current) setError('No se pudo cargar el detalle del viaje.');
     } finally {
-      setLoading(false);
+      if (version === detailVersion.current) setLoading(false);
     }
   };
 
@@ -174,6 +176,7 @@ export default function MapPage() {
   return (
     <section className="module-page map-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         title="Mapa Operativo de Rutas y Paradas GPS"
         description="Visualización satelital y cartográfica de rutas institucionales. Consulte puntos de origen, destino y paradas con coordenadas georreferenciadas registradas en ruta por los conductores."
         metricValue={String(trips.length)}
@@ -223,6 +226,10 @@ export default function MapPage() {
             placeholder={loadingTrips ? 'Cargando viajes…' : 'Seleccione una hoja de ruta…'}
             clearable
             onChange={(next) => {
+              detailVersion.current++;
+              setDetail(null);
+              setMarkers([]);
+              setLoading(false);
               setSelected(next);
               if (next) void loadMap(next);
             }}

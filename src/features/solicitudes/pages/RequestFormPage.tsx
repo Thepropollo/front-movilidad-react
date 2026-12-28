@@ -1,6 +1,6 @@
 import Pagination from '@/components/Pagination';
 import { usePaged } from '@/lib/usePaged';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   FileText,
   MapPin,
@@ -15,6 +15,7 @@ import {
   ArrowRight,
   User,
 } from 'lucide-react';
+import { getAllRequestPages } from '@/lib/requestPages';
 import api from '@/services/api';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
@@ -23,7 +24,7 @@ import Modal from '@/components/Modal';
 import ShowFinishedToggle from '@/components/ShowFinishedToggle';
 import { formatDateReadable } from '@/lib/datetime';
 import { geocodePlace, movilizacionPorUbicacion } from '@/lib/geo';
-import { isActiveRequestStatus } from '@/lib/requestStatus';
+import { isActiveRequestStatus, isApprovedActiveRequestStatus } from '@/lib/requestStatus';
 import { MOBILIZATION_TYPE_LABEL, REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
 import ProcessPhaseLine, {
   type ProcessPhase,
@@ -65,6 +66,7 @@ interface RequestData {
 
 const RequestForm: React.FC = () => {
   const { refresh: refreshAlerts } = useAlerts();
+  const submitting = useRef(false);
   // Form fields
   const [mobilizationType, setMobilizationType] = useState<string>('interna');
   const [origin, setOrigin] = useState<string>('MANTA');
@@ -113,30 +115,30 @@ const RequestForm: React.FC = () => {
   // Past requests
   const [pastRequests, setPastRequests] = useState<RequestData[]>([]);
   const [showFinished, setShowFinished] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
-  // Fetch past requests
+  // Distinguir una lista vacía de una carga pendiente o fallida.
   const fetchRequests = async () => {
+    setHistoryLoading(true);
+    setHistoryError(null);
     try {
-      const response = await api.get('/solicitudes', { params: { per_page: 100 } });
+      const response = await getAllRequestPages<RequestData>();
       setPastRequests(response.data.data);
-    } catch (err) {
-      console.error('Error al obtener solicitudes:', err);
+    } catch {
+      setHistoryError('No se pudo cargar el historial. Pulse Actualizar para volver a intentarlo.');
+    } finally {
+      setHistoryLoading(false);
     }
   };
 
   useEffect(() => {
     let ignore = false;
-    api
-      .get('/solicitudes', { params: { per_page: 100 } })
-      .then((response) => {
-        if (!ignore) setPastRequests(response.data.data);
-      })
-      .catch((err) => {
-        console.error('Error al obtener solicitudes:', err);
-      });
-    return () => {
-      ignore = true;
-    };
+    getAllRequestPages<RequestData>()
+      .then((response) => { if (!ignore) setPastRequests(response.data.data); })
+      .catch(() => { if (!ignore) setHistoryError('No se pudo cargar el historial. Pulse Actualizar para volver a intentarlo.'); })
+      .finally(() => { if (!ignore) setHistoryLoading(false); });
+    return () => { ignore = true; };
   }, []);
 
   const requestPayload = (
@@ -206,6 +208,8 @@ const RequestForm: React.FC = () => {
 
   const handleSimulate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     setLoading(true);
     setErrors(null);
     setSuccessMsg(null);
@@ -256,11 +260,14 @@ const RequestForm: React.FC = () => {
         });
       }
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
 
   const handleConfirm = async () => {
+    if (submitting.current) return;
+    submitting.current = true;
     setLoading(true);
     setShowModal(false);
     setErrors(null);
@@ -281,6 +288,14 @@ const RequestForm: React.FC = () => {
       setDestinationAddress('');
       setDestinationPoint({ lat: null, lng: null, address: '' });
       setShowDestinationMap(false);
+
+      setOccupantCount('1');
+      setPublicServantsCount('0');
+      setCommunicationNumber('');
+      setAcademicProgram('');
+      setActivityType('visitas_academicas');
+      setMobilizationType('interna');
+      setLocationError(null);
 
       // Refresh requests list
       void fetchRequests();
@@ -303,6 +318,7 @@ const RequestForm: React.FC = () => {
         });
       }
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
@@ -322,7 +338,7 @@ const RequestForm: React.FC = () => {
   };
 
   const approvedCount = pastRequests.filter((r) =>
-    ['aprobada_secretaria', 'aprobado_gerencia', 'asignada', 'en_ruta', 'finalizada'].includes(r.status)
+    isApprovedActiveRequestStatus(r.status)
   ).length;
   const pendingCount = pastRequests.filter((r) =>
     ['pendiente_secretaria', 'pendiente_gerencia'].includes(r.status)
@@ -341,23 +357,24 @@ const RequestForm: React.FC = () => {
       style={{ textAlign: 'left' }}
     >
       <HeroMetricCard
+        as="h1"
         title="Solicitud Oficial de Movilización y Simulación"
         description="Registre su requerimiento de movilización académica o administrativa. El sistema proyecta automáticamente los costos de comisión, viáticos fuera de sede y valida la disponibilidad institucional."
-        metricValue={String(pastRequests.length)}
+        metricValue={historyLoading ? '—' : String(pastRequests.length)}
         metricLabel="MIS SOLICITUDES"
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
           label="En Revisión"
-          value={pendingCount}
+          value={historyLoading ? '—' : pendingCount}
           tone={pendingCount > 0 ? 'warn' : 'neutral'}
           icon={<AlertTriangle size={18} />}
-          hint={pendingCount > 0 ? 'Pendiente Secretaría / Gerencia Administrativa' : 'Sin solicitudes en cola'}
+          hint={historyLoading ? 'Cargando solicitudes…' : pendingCount > 0 ? 'Pendiente Secretaría / Gerencia Administrativa' : 'Sin solicitudes en cola'}
         />
         <StatCard
           label="Aprobadas / Activas"
-          value={approvedCount}
+          value={historyLoading ? '—' : approvedCount}
           tone="ok"
           icon={<CheckCircle size={18} />}
           hint="Con autorización institucional"
@@ -389,7 +406,7 @@ const RequestForm: React.FC = () => {
       )}
 
       {errors && !errors.general && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 flex items-start gap-3">
+        <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 flex items-start gap-3">
           <AlertTriangle className="shrink-0 text-red-600 mt-0.5" size={22} />
           <div>
             <p className="font-semibold text-sm">
@@ -416,7 +433,9 @@ const RequestForm: React.FC = () => {
             </p>
           </div>
 
-          <form onSubmit={handleSimulate} className="space-y-4">
+          <p className="ops-muted px-4">Los campos con * son obligatorios. Primero revise la estimación; la solicitud se registra al confirmar.</p>
+          <form onSubmit={handleSimulate} className="space-y-4" aria-busy={loading}>
+            <fieldset disabled={loading} className="border-0 p-0 m-0 min-w-0 space-y-4">
             <div className="form-group">
               <span id="mobilization-type-label" className="form-label">Tipo de movilización</span>
               <div role="group" aria-labelledby="mobilization-type-label" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -456,6 +475,8 @@ const RequestForm: React.FC = () => {
             <div className="grid grid-cols-2 gap-4">
               <Input
                 label="Origen"
+                maxLength={100}
+                error={errors?.origin?.[0]}
                 icon={<Building2 size={16} />}
                 value={origin}
                 onChange={(e) => setOrigin(e.target.value)}
@@ -463,6 +484,7 @@ const RequestForm: React.FC = () => {
               />
               <Input
                 label="Destino"
+                maxLength={150}
                 icon={<MapPin size={16} />}
                 placeholder="Ej. Guayaquil, Quito"
                 value={destination}
@@ -502,7 +524,9 @@ const RequestForm: React.FC = () => {
                   <div className="destination-location-tools">
                     <Input
                       id="destination-address"
-                      label="Dirección o referencia"
+                      label="Dirección o referencia (opcional)"
+                      maxLength={255}
+                      error={errors?.destination_address?.[0]}
                       placeholder="Ej. Av. Malecón y calle 10, Manta"
                       value={destinationAddress}
                       onChange={(e) => {
@@ -558,6 +582,8 @@ const RequestForm: React.FC = () => {
               <Input
                 type="date"
                 label="Fecha de retorno"
+                min={departureDate || undefined}
+                hint="Debe ser igual o posterior a la salida; máximo 30 días por comisión."
                 className="trip-date-input"
                 value={returnDate}
                 onChange={(e) => setReturnDate(e.target.value)}
@@ -582,6 +608,7 @@ const RequestForm: React.FC = () => {
               <Input
                 type="time"
                 label="Hora de retorno"
+                hint="Si retorna el mismo día, la hora debe ser posterior a la salida."
                 className="trip-date-input"
                 value={returnTime}
                 onChange={(e) => setReturnTime(e.target.value)}
@@ -591,9 +618,12 @@ const RequestForm: React.FC = () => {
             </div>
 
             <div className="form-group">
-              <label htmlFor="travel-reason" className="form-label">Motivo del Viaje</label>
+              <label htmlFor="travel-reason" className="form-label">Motivo del viaje * </label>
               <textarea
                 id="travel-reason"
+                maxLength={500}
+                aria-invalid={!!errors?.travel_reason}
+                aria-describedby={`travel-reason-hint${errors?.travel_reason ? " travel-reason-error" : ""}`}
                 rows={3}
                 placeholder="Describa el propósito académico o administrativo de la comisión..."
                 value={travelReason}
@@ -602,8 +632,9 @@ const RequestForm: React.FC = () => {
                 style={{ paddingLeft: '16px', resize: 'vertical' }}
                 required
               />
+              <p id="travel-reason-hint" className="ops-muted">Indique el propósito académico o administrativo. Máximo 500 caracteres ({travelReason.length}/500).</p>
               {errors?.travel_reason && (
-                <span
+                <span id="travel-reason-error" role="alert"
                   style={{
                     fontSize: '11px',
                     color: 'var(--danger)',
@@ -621,6 +652,11 @@ const RequestForm: React.FC = () => {
               <Input
                 type="number"
                 label="N.º ocupantes"
+                required
+                max={80}
+                step={1}
+                error={errors?.occupant_count?.[0]}
+                hint="Total de personas de la solicitud. Se usa para comprobar la capacidad del vehículo."
                 min={1}
                 value={occupantCount}
                 onChange={(e) => setOccupantCount(e.target.value)}
@@ -628,6 +664,11 @@ const RequestForm: React.FC = () => {
               <Input
                 type="number"
                 label="Servidores públicos"
+                required
+                max={Math.min(80, Number(occupantCount) || 1)}
+                step={1}
+                error={errors?.public_servants_count?.[0]}
+                hint="De los ocupantes indicados, cuántos son servidores públicos. Escriba 0 si no corresponde."
                 min={0}
                 value={publicServantsCount}
                 onChange={(e) => setPublicServantsCount(e.target.value)}
@@ -635,13 +676,18 @@ const RequestForm: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <Input
-                label="N.º de comunicación"
+                label="N.º de comunicación (opcional)"
+                maxLength={80}
+                error={errors?.communication_number?.[0]}
+                hint="Si lo deja vacío, el sistema genera el número. Si escribe uno, no debe estar repetido."
                 placeholder="Oficio / memo"
                 value={communicationNumber}
                 onChange={(e) => setCommunicationNumber(e.target.value)}
               />
               <Input
-                label="Carrera / programa"
+                label="Carrera / programa (opcional)"
+                maxLength={150}
+                error={errors?.academic_program?.[0]}
                 value={academicProgram}
                 onChange={(e) => setAcademicProgram(e.target.value)}
               />
@@ -702,9 +748,10 @@ const RequestForm: React.FC = () => {
                 isLoading={loading}
                 icon={<FileCheck2 size={16} />}
               >
-                Registrar y Simular
+                Revisar estimación
               </Button>
             </div>
+            </fieldset>
           </form>
         </div>
 
@@ -721,6 +768,7 @@ const RequestForm: React.FC = () => {
             </div>
             <button
               onClick={fetchRequests}
+              disabled={historyLoading}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer"
               title="Actualizar listado"
               aria-label="Actualizar historial de solicitudes"
@@ -733,7 +781,7 @@ const RequestForm: React.FC = () => {
             <ShowFinishedToggle checked={showFinished} onChange={setShowFinished} />
           </div>
 
-          {visibleRequests.length === 0 ? (
+          {historyLoading ? <p role="status">Cargando historial de solicitudes…</p> : historyError ? <p role="alert" className="alert alert-danger">{historyError}</p> : visibleRequests.length === 0 ? (
             <div className="text-center py-12">
               <FileText className="mx-auto text-slate-300 mb-4" size={48} />
               <p className="text-slate-600 font-medium">
@@ -742,7 +790,7 @@ const RequestForm: React.FC = () => {
                   : 'No tienes solicitudes activas.'}
               </p>
               <p className="text-slate-500 text-xs mt-1">
-                Completa el formulario de la izquierda para ingresar tu primera solicitud.
+                {pastRequests.length === 0 ? 'Complete el formulario para registrar su primera solicitud.' : 'Active «Mostrar finalizadas» para consultar las solicitudes cerradas.'}
               </p>
             </div>
           ) : (
@@ -842,6 +890,7 @@ const RequestForm: React.FC = () => {
             <Button
               variant="dark-submit"
               onClick={handleConfirm}
+              isLoading={loading}
               fullWidth={false}
             >
               Confirmar y Declarar

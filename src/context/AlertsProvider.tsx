@@ -18,6 +18,9 @@ export const AlertsProvider: React.FC<{ children: React.ReactNode }> = ({
   const [importantUnreadCount, setImportantUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const firstLoad = useRef(true);
+  const requestPending = useRef(false);
+  const refreshQueued = useRef(false);
+  const lastRequestAt = useRef(0);
 
   const applyPayload = useCallback((data: AlertsPayload | null) => {
     setAlerts(data?.alerts ?? []);
@@ -25,14 +28,27 @@ export const AlertsProvider: React.FC<{ children: React.ReactNode }> = ({
     setImportantUnreadCount(data?.important_unread_count ?? 0);
   }, []);
 
-  const fetchAlerts = useCallback((silent = false) => {
+  const fetchAlerts = useCallback(function pullAlerts(silent = false, force = false) {
+    if (requestPending.current) {
+      if (force) refreshQueued.current = true;
+      return;
+    }
+    // Agrupar eventos de foco y navegación; una actualización explícita conserva prioridad.
+    if (silent && !force && Date.now() - lastRequestAt.current < 10000) return;
+    requestPending.current = true;
+    lastRequestAt.current = Date.now();
     if (!silent) setLoading(true);
     api
       .get('/alertas')
       .then(({ data }) => applyPayload(data))
-      .catch(() => applyPayload(null))
+      .catch(() => { /* Conservar los avisos conocidos ante un fallo temporal. */ })
       .finally(() => {
+        requestPending.current = false;
         if (!silent) setLoading(false);
+        if (refreshQueued.current) {
+          refreshQueued.current = false;
+          pullAlerts(true, true);
+        }
       });
   }, [applyPayload]);
 
@@ -66,7 +82,7 @@ export const AlertsProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       await api.post(`/alertas/${id}/leida`);
     } catch {
-      fetchAlerts(true);
+      fetchAlerts(true, true);
     }
   };
 
@@ -77,7 +93,7 @@ export const AlertsProvider: React.FC<{ children: React.ReactNode }> = ({
         unreadCount,
         importantUnreadCount,
         loading,
-        refresh: () => fetchAlerts(true),
+        refresh: () => fetchAlerts(true, true),
         markRead,
       }}
     >

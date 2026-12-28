@@ -1,6 +1,6 @@
 import { useFetch } from '@/lib/usePaged';
 import Pagination from '@/components/Pagination';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   CalendarDays,
   Car,
@@ -43,6 +43,9 @@ type Trip = {
 };
 
 export default function ConductorTripsPage() {
+  const actionBusy = useRef(false);
+  const [processingAction, setProcessingAction] = useState<'accept' | 'reject' | null>(null);
+  const [invalidReasonId, setInvalidReasonId] = useState<number | null>(null);
   const [reason, setReason] = useState<Record<number, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [actionError, setError] = useState<string | null>(null);
@@ -60,7 +63,21 @@ export default function ConductorTripsPage() {
   const total = result?.summary.total ?? 0;
   const error = actionError ?? (failed ? 'No se pudieron cargar viajes. Intente actualizar nuevamente.' : null);
 
+  const prepareReject = (id: number) => {
+    setMsg(null);
+    if (!reason[id]?.trim()) {
+      setInvalidReasonId(id);
+      setError('Escriba un motivo antes de rechazar el viaje.');
+      document.getElementById(`trip-reason-${id}`)?.focus();
+      return;
+    }
+    setInvalidReasonId(null);
+    setError(null);
+    setPendingReject(id);
+  };
+
   const respond = async (id: number, action: 'accept' | 'reject') => {
+    if (actionBusy.current) return;
     if (action === 'reject' && !reason[id]?.trim()) {
       setError('Escriba un motivo antes de rechazar el viaje.');
       return;
@@ -68,6 +85,8 @@ export default function ConductorTripsPage() {
 
     setMsg(null);
     setError(null);
+    actionBusy.current = true;
+    setProcessingAction(action);
     setProcessingId(id);
     try {
       const { data } = await modulesApi.respondTrip(id, {
@@ -81,6 +100,8 @@ export default function ConductorTripsPage() {
       const err = e as { response?: { data?: { message?: string } } };
       setError(err.response?.data?.message || 'Error al responder.');
     } finally {
+      actionBusy.current = false;
+      setProcessingAction(null);
       setProcessingId(null);
     }
   };
@@ -92,6 +113,7 @@ export default function ConductorTripsPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         title="Mis Asignaciones y Comisiones Institucionales"
         description="Gestione sus asignaciones de viaje emitidas por Secretaría General. Acepte o rechace comisiones oportunamente para habilitar el despacho vehicular e iniciar la navegación en ruta."
         metricValue={String(total)}
@@ -229,12 +251,22 @@ export default function ConductorTripsPage() {
                           id={`trip-reason-${t.id}`}
                           className="form-input text-xs w-full"
                           rows={2}
+                          maxLength={500}
+                          aria-invalid={invalidReasonId === t.id || undefined}
+                          aria-describedby={invalidReasonId === t.id ? `trip-reason-error-${t.id}` : undefined}
                           placeholder="Explique el motivo si no puede atender este viaje (licencia, descanso, turno)..."
                           value={reason[t.id] || ''}
-                          onChange={(e) =>
-                            setReason((s) => ({ ...s, [t.id]: e.target.value }))
-                          }
+                          onChange={(e) => {
+                            setReason((s) => ({ ...s, [t.id]: e.target.value }));
+                            if (invalidReasonId === t.id && e.target.value.trim()) {
+                              setInvalidReasonId(null);
+                              setError(null);
+                            }
+                          }}
                         />
+                        {invalidReasonId === t.id && (
+                          <p id={`trip-reason-error-${t.id}`} className="text-xs text-rose-800 mt-1">Indique el motivo para que Secretaría pueda reasignar el viaje.</p>
+                        )}
                       </div>
                     )}
                   </div>
@@ -247,15 +279,15 @@ export default function ConductorTripsPage() {
                         disabled={processingId !== null}
                         onClick={() => void respond(t.id, 'accept')}
                       >
-                        {processingId === t.id ? 'Aceptando…' : 'Aceptar Viaje'}
+                        {processingId === t.id && processingAction === 'accept' ? 'Aceptando…' : 'Aceptar Viaje'}
                       </button>
                       <button
                         type="button"
                         className="btn btn-danger text-xs uppercase tracking-wider px-5 py-2.5"
                         disabled={processingId !== null}
-                        onClick={() => setPendingReject(t.id)}
+                        onClick={() => prepareReject(t.id)}
                       >
-                        Rechazar
+                        {processingId === t.id && processingAction === 'reject' ? 'Rechazando…' : 'Rechazar'}
                       </button>
                     </div>
                   )}
