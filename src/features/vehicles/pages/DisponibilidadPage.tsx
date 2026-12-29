@@ -191,11 +191,12 @@ export default function DisponibilidadPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         badge="Consultas Operativas"
         badgeVariant="indigo"
         title="Disponibilidad Operativa de Flota y Choferes"
         description="Monitoreo en tiempo real de unidades vehiculares y conductores habilitados para asignación inmediata a comisiones institucionales."
-        metricValue={`${vehicles.length ? Math.round((vehiclesAvailable / vehicles.length) * 100) : 100}%`}
+        metricValue={vehicles.length ? `${Math.round((vehiclesAvailable / vehicles.length) * 100)}%` : '—'}
         metricLabel="DISPONIBILIDAD FLOTA"
       />
 
@@ -329,14 +330,18 @@ export default function DisponibilidadPage() {
                     {filteredDriversPage.rows.map((d) => (
                       <tr key={d.id}>
                         <td>
-                          <strong>{d.name}</strong>
+                          <strong>
+                            {[d.user?.first_name ?? d.first_name, d.user?.last_name ?? d.last_name]
+                              .filter(Boolean)
+                              .join(' ') || d.name || '—'}
+                          </strong>
                           <br />
                           <span className="ops-muted">
-                            Lic. {d.license_type} · {d.points} pts
+                            Lic. {d.license_type ?? '—'} · {d.points ?? '—'} pts
                           </span>
                         </td>
                         <td>
-                          {badge(d.status_label, DRIVER_STATUS)}
+                          {badge(d.status ?? d.status_label, DRIVER_STATUS)}
                           {!d.is_selectable && (
                             <span
                               className="ops-muted"
@@ -393,7 +398,7 @@ export default function DisponibilidadPage() {
                           </span>
                         </td>
                         <td>
-                          {badge(v.status_label, VEHICLE_STATUS)}
+                          {badge(v.status ?? v.status_label, VEHICLE_STATUS)}
                           {!v.is_selectable && (
                             <span
                               className="ops-muted"

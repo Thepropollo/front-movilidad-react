@@ -11,11 +11,13 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import AppShell from './components/AppShell';
 import RoleRoute from './components/RoleRoute';
 import RoleHomePage from '@features/shared/RoleHomePage';
+import RouteErrorPage from '@features/shared/RouteErrorPage';
 import NotFoundPage from '@features/shared/NotFoundPage';
 import { homeForRoles, type RoleId } from './config/roles';
 
 const LoginPage = lazy(() => import('@features/auth/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@features/auth/pages/RegisterPage'));
+const ChangePasswordPage = lazy(() => import('@features/auth/pages/ChangePasswordPage'));
 const ChecklistDigitalPage = lazy(() => import('@features/workshop/pages/ChecklistDigitalPage'));
 const DriverFuelTicketsPage = lazy(() => import('@features/fuel/pages/DriverFuelTicketsPage'));
 const GasStationDispatcherPage = lazy(() => import('@features/fuel/pages/GasStationDispatcherPage'));
@@ -38,6 +40,7 @@ const UsersRolesPage = lazy(() =>
 const AuditRequestsPage = lazy(() =>
   import('@features/admin/pages/AuditRequestsPage')
 );
+const MobilizationOverviewPage = lazy(() => import('@features/admin/pages/MobilizationOverviewPage'));
 const DisponibilidadPage = lazy(() => import('@features/vehicles/pages/DisponibilidadPage'));
 const FleetDriversPage = lazy(() => import('@features/vehicles/pages/FleetDriversPage'));
 const FleetStatusPage = lazy(() => import('@features/vehicles/pages/FleetStatusPage'));
@@ -120,7 +123,7 @@ function HomeOrLogin() {
 }
 
 function AppLayout() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [forbidden, setForbidden] = useState(false);
 
   useEffect(() => {
@@ -137,7 +140,7 @@ function AppLayout() {
         </div>
       }
     >
-      {isAuthenticated && <PendingFeedbackBanner />}
+      {isAuthenticated && !user?.must_change_password && <PendingFeedbackBanner />}
       {forbidden && (
         <div className="alert alert-danger" role="alert">
           <span>No tienes permiso para completar esa acción.</span>
@@ -153,7 +156,7 @@ function AppLayout() {
 
 const router = createBrowserRouter(
   createRoutesFromElements(
-    <Route element={<AppLayout />}>
+    <Route element={<AppLayout />} errorElement={<RouteErrorPage />}>
         <Route
           path="/"
           element={<HomeOrLogin />}
@@ -168,6 +171,8 @@ const router = createBrowserRouter(
             allowRegister ? <RegisterPage /> : <Navigate to="/login" replace />
           }
         />
+
+        <Route path="/cambiar-contrasena" element={<ChangePasswordPage />} />
 
         <Route
           path="/app/conductor/en-ruta"
@@ -198,6 +203,7 @@ const router = createBrowserRouter(
           }
         >
           <Route index element={<AppHome />} />
+          <Route path="evaluar" element={<TripEvaluationPage />} />
           <Route path="solicitudes/nueva" element={<NewRequestRedirect />} />
           <Route
             path="solicitudes"
@@ -300,6 +306,7 @@ const router = createBrowserRouter(
               }
             />
             <Route path="solicitudes" element={<TransportPanelPage />} />
+            <Route path="consultar" element={<MobilizationOverviewPage />} />
             <Route path="asignar" element={<TransportPanelPage />} />
             <Route path="disponibilidad" element={<DisponibilidadPage />} />
             <Route path="flota/estado" element={<FleetStatusPage />} />
@@ -334,6 +341,7 @@ const router = createBrowserRouter(
           >
             <Route index element={<Navigate to="usuarios" replace />} />
             <Route path="usuarios" element={<UsersRolesPage />} />
+            <Route path="movilizaciones" element={<MobilizationOverviewPage />} />
           </Route>
 
           <Route

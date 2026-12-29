@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom';
+import ConfirmModal from '@/components/ConfirmModal';
 import Pagination from '@/components/Pagination';
 import { usePaged } from '@/lib/usePaged';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldCheck,
   FileCheck,
@@ -17,10 +19,29 @@ import { HeroMetricCard, StatCard } from '@/components/Cards';
 import {
   fetchPendingLiquidations,
   approveLiquidation,
+  downloadCompensationReceipt,
   type DriverCompensation,
 } from '../../workshop/api/postTrip';
 import { revealOnMount } from '@/lib/reveal';
 import Skeleton from '@/components/Skeleton';
+import StuckRouteSheetsSection from '../components/StuckRouteSheetsSection';
+
+/** Tarifas congeladas al liquidar (snapshot). Solo presentación; el cálculo no cambia. */
+type RateKey =
+  | 'lodging_rate_applied'
+  | 'food_rate_applied'
+  | 'overtime_50_rate_applied'
+  | 'overtime_100_rate_applied';
+
+const RATE_ROWS: Array<[RateKey, string]> = [
+  ['lodging_rate_applied', 'Tarifa alojamiento'],
+  ['food_rate_applied', 'Tarifa alimentación'],
+  ['overtime_50_rate_applied', 'Tarifa hora suplementaria (50%)'],
+  ['overtime_100_rate_applied', 'Tarifa hora extraordinaria (100%)'],
+];
+
+const formatRate = (value: string | number | null | undefined): string =>
+  value === null || value === undefined ? '—' : `$${Number(value).toFixed(2)}`;
 
 const TransportAuditPanelPage: React.FC = () => {
   const [liquidations, setLiquidations] = useState<DriverCompensation[]>([]);
@@ -31,17 +52,19 @@ const TransportAuditPanelPage: React.FC = () => {
   // UI states
   const [loading, setLoading] = useState<boolean>(true);
   const [approving, setApproving] = useState<boolean>(false);
+  const approvingRef = useRef(false);
+  const [pendingApproval, setPendingApproval] = useState<DriverCompensation | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadLiquidations = async () => {
+    setErrorMsg(null);
     try {
       setLoading(true);
       const data = await fetchPendingLiquidations();
       setLiquidations(data);
       setSelectedLiq(null);
-    } catch (err: unknown) {
-      console.error(err);
+    } catch {
       setErrorMsg('Error al cargar liquidaciones pendientes de auditoría.');
     } finally {
       setLoading(false);
@@ -57,9 +80,8 @@ const TransportAuditPanelPage: React.FC = () => {
           setSelectedLiq(null);
         }
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (!ignore) {
-          console.error(err);
           setErrorMsg('Error al cargar liquidaciones pendientes de auditoría.');
         }
       })
@@ -73,35 +95,59 @@ const TransportAuditPanelPage: React.FC = () => {
     };
   }, []);
 
-  const handleApprove = async () => {
-    if (!selectedLiq) return;
-    if (
-      !window.confirm(
-        `¿Confirmas la aprobación y cierre financiero de la comisión #${selectedLiq.route_sheet_id}?`
-      )
-    ) {
-      return;
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState<{ url: string; isPdf: boolean; routeSheetId: number } | null>(null);
+
+  // El comprobante es un archivo privado: se pide con la sesión y se muestra dentro de la pantalla.
+  const handleViewReceipt = async (routeSheetId: number) => {
+    setReceiptError(null);
+    try {
+      const blob = await downloadCompensationReceipt(routeSheetId);
+      const url = URL.createObjectURL(blob);
+      setReceiptPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev.url);
+        return { url, isPdf: blob.type === 'application/pdf', routeSheetId };
+      });
+    } catch {
+      setReceiptError('No se pudo cargar el comprobante.');
     }
+  };
+
+  useEffect(() => {
+    return () => {
+      setReceiptPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev.url);
+        return null;
+      });
+    };
+  }, []);
+
+  const handleApprove = async () => {
+    if (!pendingApproval || approvingRef.current || pendingApproval.payment_status === 'en_disputa') return;
+    const target = pendingApproval;
+    approvingRef.current = true;
 
     setApproving(true);
     setErrorMsg(null);
     setSuccessMsg(null);
 
     try {
-      await approveLiquidation(selectedLiq.route_sheet_id);
+      await approveLiquidation(target.route_sheet_id);
+      setPendingApproval(null);
+      setLiquidations(rows => rows.filter(row => row.id !== target.id));
       setSuccessMsg(
-        `Comisión de viaje #${selectedLiq.route_sheet_id} aprobada y cerrada financieramente. Chofer liberado.`
+        `Comisión de viaje #${target.route_sheet_id} aprobada y cerrada financieramente. Chofer liberado.`
       );
       setSelectedLiq(null);
       // Reload
       await loadLiquidations();
     } catch (err: unknown) {
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(
         er.response?.data?.message || 'Error al aprobar la liquidación.'
       );
     } finally {
+      approvingRef.current = false;
       setApproving(false);
     }
   };
@@ -113,6 +159,14 @@ const TransportAuditPanelPage: React.FC = () => {
       className="glass-panel wide-container mx-auto"
       style={{ textAlign: 'left' }}
     >
+      <ConfirmModal isOpen={pendingApproval !== null} title="Revisar cierre de la comisión"
+        message={<><p>Hoja #{pendingApproval?.route_sheet_id} · {pendingApproval?.route_sheet.vehicle.plate} · {pendingApproval?.route_sheet.driver.user.first_name} {pendingApproval?.route_sheet.driver.user.last_name}.</p>
+          <p>Total: ${Number(pendingApproval?.total_payout ?? 0).toFixed(2)}. Al confirmar se cierra el viaje y se liberan los recursos. El cierre guardado no se puede deshacer desde esta pantalla.</p>
+          {errorMsg && <span role="alert">{errorMsg}</span>}</>}
+        confirmLabel="Aprobar y cerrar" cancelLabel="Volver a revisar" isLoading={approving}
+        onConfirm={() => void handleApprove()} onCancel={() => { if (!approvingRef.current) setPendingApproval(null); }} />
+      <div className="mb-4 flex flex-wrap gap-4"><Link className="underline" to="/app/secretaria/liquidar">Registrar o corregir un comprobante</Link>
+        <button type="button" className="btn btn-outline" disabled={loading || approving} onClick={() => void loadLiquidations()}>Actualizar liquidaciones</button></div>
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
@@ -128,7 +182,7 @@ const TransportAuditPanelPage: React.FC = () => {
       </div>
 
       {successMsg && (
-        <div className="success-banner mb-6 flex items-start gap-3">
+        <div role="status" className="success-banner mb-6 flex items-start gap-3">
           <CheckCircle
             className="text-success flex-shrink-0 mt-0.5"
             size={18}
@@ -146,6 +200,8 @@ const TransportAuditPanelPage: React.FC = () => {
           <p className="text-danger-text text-sm">{errorMsg}</p>
         </div>
       )}
+
+      <StuckRouteSheetsSection />
 
       {/* Hero Metric Banner Card */}
       <div className="mb-6">
@@ -196,7 +252,7 @@ const TransportAuditPanelPage: React.FC = () => {
                 movilidad.
               </p>
 
-              {liquidations.length === 0 ? (
+              {errorMsg && liquidations.length === 0 ? (<p role="alert">No se pudo obtener el listado. Use Actualizar liquidaciones para reintentar.</p>) : liquidations.length === 0 ? (
                 <div className="border border-dashed border-gray-200 rounded-xl p-6 text-center bg-gray-50/50">
                   <ShieldCheck
                     className="text-gray-300 mb-2 mx-auto"
@@ -215,6 +271,9 @@ const TransportAuditPanelPage: React.FC = () => {
                   {liquidationsPage.rows.map((liq) => (
                     <button
                       key={liq.id}
+                      type="button"
+                      disabled={approving}
+                      aria-pressed={selectedLiq?.id === liq.id}
                       onClick={() => setSelectedLiq(liq)}
                       className={`p-4 rounded-2xl border text-left transition-all ${
                         selectedLiq?.id === liq.id
@@ -224,7 +283,7 @@ const TransportAuditPanelPage: React.FC = () => {
                     >
                       <div className="flex justify-between items-start gap-2 mb-2">
                         <span className="text-[10px] text-gray-400 ">
-                          Viaje #{liq.route_sheet_id}
+                          Hoja #{liq.route_sheet_id} · {liq.payment_status === 'en_disputa' ? 'En disputa' : liq.payment_status === 'confirmado_conductor' ? 'Confirmada por conductor' : 'Pendiente de revisión'}
                         </span>
                       </div>
                       <p className="font-bold text-primary text-sm">
@@ -296,7 +355,7 @@ const TransportAuditPanelPage: React.FC = () => {
                       <div>
                         <p className="text-gray-400">Ruta y Comisión</p>
                         <p className="font-bold text-primary">
-                          Manta → {selectedLiq.route_sheet.request.destination}
+                          {selectedLiq.route_sheet.request.origin || '—'} → {selectedLiq.route_sheet.request.destination}
                         </p>
                       </div>
                     </div>
@@ -322,6 +381,14 @@ const TransportAuditPanelPage: React.FC = () => {
                   </h2>
 
                   <div className="flex flex-col gap-3 text-sm">
+                    {RATE_ROWS.map(([key, label]) => (
+                      <div key={key} className="flex justify-between py-2 border-b border-gray-100">
+                        <span className="text-gray-500">{label}</span>
+                        <span className="font-semibold text-gray-700">
+                          {formatRate(selectedLiq[key])}
+                        </span>
+                      </div>
+                    ))}
                     <div className="flex justify-between py-2 border-b border-gray-100">
                       <span className="text-gray-500">
                         Viáticos de Comisión Exterior
@@ -365,27 +432,60 @@ const TransportAuditPanelPage: React.FC = () => {
                   </h2>
 
                   <div className="border border-gray-200 rounded-2xl p-6 bg-gray-50/50">
+                    {(selectedLiq.payment_dispute_reason || selectedLiq.dispute_observation) && (
+                      <p className="mb-4 text-sm text-amber-900" role="status">
+                        Observación del conductor: {selectedLiq.payment_dispute_reason || selectedLiq.dispute_observation}
+                      </p>
+                    )}
                     {selectedLiq.payment_receipt_url?.startsWith('DISPUTA:') ? (
                       <p className="text-sm text-amber-900" role="status">
                         Observación del conductor:{' '}
                         {selectedLiq.payment_receipt_url.slice('DISPUTA:'.length).trim()}
                       </p>
+                    ) : null}
+                    {selectedLiq.payment_receipt_url?.startsWith('comprobantes-compensacion/') ? (
+                      <div className="flex flex-col gap-3">
+                        <p className="text-sm text-primary">Comprobante de pago adjunto.</p>
+                        <Button
+                          variant="outline"
+                          fullWidth={false}
+                          onClick={() => void handleViewReceipt(selectedLiq.route_sheet_id)}
+                        >
+                          Ver comprobante
+                        </Button>
+                        {receiptError && (
+                          <p className="text-xs text-red-600" role="alert">{receiptError}</p>
+                        )}
+                        {receiptPreview && receiptPreview.routeSheetId === selectedLiq.route_sheet_id && (
+                          receiptPreview.isPdf ? (
+                            <iframe
+                              title="Comprobante de pago"
+                              src={receiptPreview.url}
+                              className="w-full h-[480px] rounded-xl border border-gray-200 bg-white"
+                            />
+                          ) : (
+                            <img
+                              src={receiptPreview.url}
+                              alt="Comprobante de pago"
+                              className="max-h-[480px] rounded-xl border border-gray-200 bg-white object-contain"
+                            />
+                          )
+                        )}
+                      </div>
                     ) : selectedLiq.payment_receipt_url ? (
                       <p className="text-sm text-primary break-all">
-                        Referencia registrada:{' '}
+                        Referencia registrada (sin archivo):{' '}
                         {selectedLiq.payment_receipt_url}
                       </p>
                     ) : (
                       <p className="text-sm text-muted" role="status">
-                        No hay referencia de comprobante registrada.
+                        No hay comprobante registrado.
                       </p>
                     )}
-                    <p className="text-xs text-muted mt-2">
-                      El comprobante no puede visualizarse desde aquí.
-                    </p>
                   </div>
                 </div>
 
+                {selectedLiq.payment_status === 'en_disputa' && <p role="status" className="alert alert-warning">Esta liquidación requiere corregir el comprobante antes del cierre. <Link className="underline" to="/app/secretaria/liquidar">Ir a registrar o corregir comprobante</Link>.</p>}
                 {/* Acciones de Auditoría */}
                 <div className="p-6 rounded-2xl border border-gray-200 bg-white shadow-xs">
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -400,7 +500,8 @@ const TransportAuditPanelPage: React.FC = () => {
                       variant="success"
                       isLoading={approving}
                       fullWidth={false}
-                      onClick={handleApprove}
+                      disabled={selectedLiq.payment_status === 'en_disputa'}
+                      onClick={() => { setErrorMsg(null); setPendingApproval(selectedLiq); }}
                       icon={<ShieldCheck size={18} />}
                       className="px-6 py-3 whitespace-nowrap bg-green-600 hover:bg-green-700"
                     >

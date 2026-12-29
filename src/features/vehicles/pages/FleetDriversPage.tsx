@@ -23,6 +23,8 @@ interface DriverRecord {
   points?: number;
   expiration_date?: string;
   is_available: boolean;
+  is_selectable?: boolean;
+  status_details?: string;
   user?: {
     first_name?: string;
     last_name?: string;
@@ -190,14 +192,15 @@ export default function FleetDriversPage() {
       })
     : drivers;
 
-  const availableCount = drivers.filter((d) => d.is_available).length;
-  const fullPointsCount = drivers.filter((d) => (d.current_points ?? 30) >= 20).length;
+  const availableCount = drivers.filter((d) => d.is_selectable ?? d.is_available).length;
+  const fullPointsCount = drivers.filter((d) => (d.points ?? d.current_points ?? 30) >= 20).length;
 
   const filteredDriversPage = usePaged(filteredDrivers);
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         badge="Gestión de Flota"
         badgeVariant="indigo"
         title="Directorio de Choferes Institucionales"
@@ -319,6 +322,7 @@ export default function FleetDriversPage() {
               id="driver-password"
               label="Contraseña inicial"
               type="password"
+              maxLength={72}
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               required
@@ -465,10 +469,12 @@ export default function FleetDriversPage() {
                         />
                         <div>
                           <span className="font-bold text-slate-900 block">
-                            {d.user?.first_name || d.name} {d.user?.last_name}
+                            {[d.user?.first_name || d.first_name, d.user?.last_name || d.last_name]
+                              .filter(Boolean)
+                              .join(' ') || d.name || '—'}
                           </span>
                           <span className="text-xs text-slate-500">
-                            {d.user?.email || d.national_id || '—'}
+                            {d.user?.email || d.email || (d.national_id ? `C.I. ${d.national_id}` : '—')}
                           </span>
                         </div>
                       </div>
@@ -476,11 +482,16 @@ export default function FleetDriversPage() {
                     <td>
                       <span
                         className={`sgv-pill-capsule ${
-                          d.is_available ? 'is-active' : 'is-suspended'
+                          (d.is_selectable ?? d.is_available) ? 'is-active' : 'is-suspended'
                         }`}
                       >
-                        {d.is_available ? 'Disponible' : 'No disponible'}
+                        {(d.is_selectable ?? d.is_available) ? 'Disponible' : 'No disponible'}
                       </span>
+                      {!(d.is_selectable ?? d.is_available) && d.status_details && (
+                        <span className="block text-xs text-rose-700 mt-1">
+                          {d.status_details}
+                        </span>
+                      )}
                     </td>
                     <td>
                       <span className="text-slate-700">

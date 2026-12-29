@@ -292,7 +292,7 @@ export default function RateConfigurationPage() {
                     disabled={savingId === rate.id}
                   >
                     <Save size={14} aria-hidden />
-                    <span>{savingId === rate.id ? '…' : 'Guardar'}</span>
+                    <span>{savingId === rate.id ? 'Guardando…' : 'Guardar'}</span>
                   </button>
                 </div>
                 <button
@@ -322,6 +322,7 @@ export default function RateConfigurationPage() {
   return (
     <section className="module-page rates-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         title="Tarifas y costos"
         description="Valores que el sistema usa para calcular viáticos, horas extra y combustible. Cámbielos solo cuando la normativa institucional lo indique."
         metricValue={hasDailyRates ? `$${dailyTotal.toFixed(2)}` : '—'}

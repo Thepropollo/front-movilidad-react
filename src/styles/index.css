@@ -28,7 +28,7 @@
   --color-danger-text: #9b1c1c;
   --color-warning: #b35f00;
   --color-info: #0b63b4;
-  --color-muted: #6b7a8c;
+  --color-muted: #526277;
   --color-gold: #22a3cf;
   --color-gold-dark: #1486ad;
   --color-gold-light: #ebf7fb;
@@ -2976,7 +2976,7 @@ body,
 .guide-step-complete {
   display: block;
   margin-top: 2px;
-  color: var(--success);
+  color: #166534;
   font-size: 11px;
   font-weight: 700;
 }
@@ -3170,8 +3170,9 @@ body,
 
   .guide-mobile-nav {
     position: absolute;
-    top: 12px;
+    top: auto;
     right: 12px;
+    bottom: 26px;
     left: 12px;
     z-index: 1001;
     display: grid;
@@ -4756,6 +4757,7 @@ button:disabled {
 
 .rating-option:hover,
 .rating-option:focus-visible,
+.rating-option:focus-within,
 .rating-option.is-selected {
   border-color: rgba(197, 160, 89, 0.45);
   background: #fff8e8;
@@ -7422,7 +7424,7 @@ button:disabled {
   }
 
   .phase-line-copy em {
-    display: none;
+    display: block;
   }
 }
 

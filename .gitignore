@@ -27,3 +27,8 @@ public/uleam-local-rootCA.pem
 AGENTS.md
 public/__dev_auth.html
 .wrangler
+
+# Configuración privada local; conservar solo la plantilla de ejemplo nueva.
+/.env
+/.env.*
+!/.env.example

@@ -39,6 +39,7 @@ export const CONTRACT_TYPE_LABEL: Record<string, string> = {
 };
 
 export const REQUEST_STATUS_LABEL: Record<string, string> = {
+  pendiente_estudiantes: 'Pendiente de estudiantes',
   pendiente: 'Pendiente',
   pendiente_secretaria: 'Pendiente de Secretaría',
   pendiente_gerencia: 'Pendiente de Gerencia Administrativa',
@@ -53,6 +54,17 @@ export const REQUEST_STATUS_LABEL: Record<string, string> = {
   rechazado_gerencia: 'Rechazado por Gerencia Administrativa',
   cancelada: 'Cancelada',
 };
+
+/** Opciones canónicas de estado para filtros (sin duplicados legado por género). */
+export const REQUEST_STATUS_FILTER_OPTIONS: Array<[string, string]> = [
+  ['pendiente_secretaria', REQUEST_STATUS_LABEL.pendiente_secretaria],
+  ['autorizada_secretaria', REQUEST_STATUS_LABEL.autorizada_secretaria],
+  ['pendiente_gerencia', REQUEST_STATUS_LABEL.pendiente_gerencia],
+  ['aprobado_gerencia', REQUEST_STATUS_LABEL.aprobado_gerencia],
+  ['aprobada', REQUEST_STATUS_LABEL.aprobada],
+  ['finalizada', REQUEST_STATUS_LABEL.finalizada],
+  ['rechazada', REQUEST_STATUS_LABEL.rechazada],
+];
 
 export const COMPENSATION_STATUS_LABEL: Record<string, string> = {
   pendiente_comprobante: 'Pendiente de confirmación',
@@ -82,3 +94,15 @@ export function labelOf(
   if (value === null || value === undefined || value === '') return '—';
   return map[value] ?? value;
 }
+
+/** Estado de la constancia de fondos (regla 7): claves de FUND_DECLARATION_STATUS_LABEL. */
+export const FUND_DECLARATION_DECLARED = 'cargada';
+export const FUND_DECLARATION_PENDING = 'pendiente';
+
+export const FUND_DECLARATION_STATUS_LABEL: Record<string, string> = {
+  [FUND_DECLARATION_DECLARED]: 'Constancia cargada',
+  [FUND_DECLARATION_PENDING]: 'Pendiente de constancia',
+};
+
+export const FUND_DECLARATION_MISSING_MESSAGE =
+  'Falta la declaración de fondos del docente';

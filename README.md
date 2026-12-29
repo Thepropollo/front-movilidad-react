@@ -40,15 +40,25 @@ tiempo de ejecución.
 ## Comprobaciones y build
 
 ```sh
+npm test
 npm run lint
 npx tsc --noEmit -p tsconfig.app.json
 npm run build
 npm run preview -- --host 127.0.0.1
 ```
 
-El resultado estático queda en `dist/`. `npm run test` no está configurado aún;
-los recorridos de la aplicación requieren una API disponible y cuentas de
-prueba por rol.
+El resultado estático queda en `dist/`. `npm test` ejecuta las regresiones de
+usabilidad sin conexión a la API; requiere Node con soporte para
+`--experimental-strip-types`. Los recorridos completos requieren una API de
+pruebas y cuentas por rol.
+
+`npm run dev:a11y` habilita el panel local de axe para revisión manual. No se
+incluye en el build habitual. Use una API aislada para las operaciones de prueba;
+no ejecute pruebas con datos reales. Las pantallas `tests/ui-fixture.html` son
+controles sintéticos y no envían evaluaciones al servidor.
+
+Los cambios, dependencias de actualización y alcance de validación están en
+[VERSION_AMIGABLE.md](VERSION_AMIGABLE.md).
 
 ## Despliegue estático
 

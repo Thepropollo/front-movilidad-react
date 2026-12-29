@@ -43,6 +43,12 @@ const VINCULOS_POR_FORMATO: Record<string, Array<'request' | 'work' | 'issue'>> 
   control_aceite: [],
 };
 
+const ETIQUETA_VINCULO: Record<'request' | 'work' | 'issue', string> = {
+  request: 'Solicitud',
+  work: 'Orden de taller',
+  issue: 'Novedad',
+};
+
 const DOCUMENT_HELP: Record<string, string> = {
   orden_movilizacion: 'Autoriza el viaje del conductor y del vehículo.',
   hoja_ruta: 'Registra el recorrido, kilometraje y paradas del viaje.',
@@ -52,6 +58,21 @@ const DOCUMENT_HELP: Record<string, string> = {
   provision_lubricantes: 'Lubricantes y filtros descontados en una orden de taller.',
   informe_mensual: 'Resumen mensual de viajes para la Dirección.',
   control_aceite: 'Vehículos con cambio de aceite vencido o próximo.',
+};
+
+const INFORME_MENSUAL = 'informe_mensual';
+
+const mesActual = () => {
+  const hoy = new Date();
+  return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
+};
+
+/** Primer y último día del mes (YYYY-MM) para el período del informe. Sin mes, no envía período. */
+const periodoDeMes = (mes: string): { from?: string; to?: string } => {
+  if (!mes) return {};
+  const [anio, numeroMes] = mes.split('-').map(Number);
+  const ultimoDia = new Date(anio, numeroMes, 0).getDate();
+  return { from: `${mes}-01`, to: `${mes}-${String(ultimoDia).padStart(2, '0')}` };
 };
 
 // El backend devuelve PDF desde vista-previa; las imágenes conservan su formato.
@@ -68,6 +89,13 @@ const blobErrorMessage = async (err: unknown): Promise<string | undefined> => {
     return undefined;
   }
 };
+
+function optionalResource<T>(fallback: T) {
+  return (error: unknown): T => {
+    if ((error as { response?: { status?: number } }).response?.status === 403) return fallback;
+    throw error;
+  };
+}
 
 export default function InstitutionalDocumentsPage() {
   const { roleIds } = useAuth();
@@ -98,9 +126,13 @@ export default function InstitutionalDocumentsPage() {
   const [genMsg, setGenMsg] = useState<string | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<DocRow | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [mes, setMes] = useState(mesActual);
+  // Datos que el backend dice que faltan para el formato y vínculo elegidos.
+  const [requisitos, setRequisitos] = useState<{ can_generate: boolean; missing: string[] } | null>(null);
 
   const isSecretaria = roleIds.includes('secretaria');
   const isMechanic = roleIds.includes('mecanico');
@@ -110,6 +142,7 @@ export default function InstitutionalDocumentsPage() {
   const usaSolicitud = vinculos.includes('request');
   const usaOrdenTaller = vinculos.includes('work');
   const usaNovedad = vinculos.includes('issue');
+  const usaPeriodo = type === INFORME_MENSUAL;
 
   const allowedTypes = useMemo(() => {
     const keys = Object.keys(catalog);
@@ -128,15 +161,15 @@ export default function InstitutionalDocumentsPage() {
     const [{ data: cat }, { data: list }, solicitudesRes] = await Promise.all([
       api.get('/documentos/catalogo'),
       api.get('/documentos'),
-      modulesApi.listSolicitudes().catch(() => ({ data: { data: [] } })),
+      modulesApi.allSolicitudes().catch(optionalResource({ data: { data: [] } })),
     ]);
     setCatalog(cat || {});
     setDocs(list || []);
     setSolicitudes(solicitudesRes.data.data || []);
     if (isMechanic || isSecretaria) {
-      const { data: ot } = await modulesApi.workOrders().catch(() => ({ data: [] }));
+      const { data: ot } = await modulesApi.workOrders().catch(optionalResource({ data: [] }));
       setOrders(ot || []);
-      const { data: nov } = await modulesApi.listNovelties().catch(() => ({ data: { issues: [] } }));
+      const { data: nov } = await modulesApi.listNovelties().catch(optionalResource({ data: { issues: [] } }));
       setIssues(nov?.issues || []);
     }
   };
@@ -146,7 +179,7 @@ export default function InstitutionalDocumentsPage() {
     Promise.all([
       api.get('/documentos/catalogo'),
       api.get('/documentos'),
-      modulesApi.listSolicitudes().catch(() => ({ data: { data: [] } })),
+      modulesApi.allSolicitudes().catch(optionalResource({ data: { data: [] } })),
     ])
       .then(async ([{ data: cat }, { data: list }, solicitudesRes]) => {
         if (ignore) return;
@@ -154,16 +187,19 @@ export default function InstitutionalDocumentsPage() {
         setDocs(list || []);
         setSolicitudes(solicitudesRes.data.data || []);
         if (isMechanic || isSecretaria) {
-          const { data: ot } = await modulesApi.workOrders().catch(() => ({ data: [] }));
+          const { data: ot } = await modulesApi.workOrders().catch(optionalResource({ data: [] }));
           if (ignore) return;
           setOrders(ot || []);
-          const { data: nov } = await modulesApi.listNovelties().catch(() => ({ data: { issues: [] } }));
+          const { data: nov } = await modulesApi.listNovelties().catch(optionalResource({ data: { issues: [] } }));
           if (ignore) return;
           setIssues(nov?.issues || []);
         }
       })
       .catch(() => {
-        if (!ignore) setError('No se pudieron cargar documentos.');
+        if (!ignore) {
+          setLoadFailed(true);
+          setError('No se pudieron cargar los documentos. Sus registros se conservan; vuelva a intentar.');
+        }
       })
       .finally(() => {
         if (!ignore) setLoading(false);
@@ -180,12 +216,61 @@ export default function InstitutionalDocumentsPage() {
     };
   }, [previewUrl]);
 
+  // Vínculo obligatorio sin elegir: se avisa sin consultar al backend.
+  const vinculoFaltante = (VINCULOS_POR_FORMATO[type] ?? []).find(
+    (v) => ({ request: requestId, work: workOrderId, issue: issueLogId })[v] === ''
+  );
+  const requisitosVigentes = vinculoFaltante
+    ? { can_generate: false, missing: [ETIQUETA_VINCULO[vinculoFaltante]] }
+    : requisitos;
+
+  useEffect(() => {
+    if (vinculoFaltante) return;
+    let ignore = false;
+    const vinculosFormato = VINCULOS_POR_FORMATO[type] ?? [];
+    api
+      .get('/documentos/requisitos', {
+        params: {
+          type,
+          request_id: vinculosFormato.includes('request') ? requestId || undefined : undefined,
+          work_order_id: vinculosFormato.includes('work') ? workOrderId || undefined : undefined,
+          issue_log_id: vinculosFormato.includes('issue') ? issueLogId || undefined : undefined,
+          ...(type === INFORME_MENSUAL ? periodoDeMes(mes) : {}),
+        },
+      })
+      .then(({ data }) => {
+        if (!ignore) setRequisitos(data);
+      })
+      .catch((e: unknown) => {
+        if (ignore) return;
+        const message = (e as { response?: { data?: { message?: string } } }).response?.data?.message;
+        setRequisitos({ can_generate: false, missing: [message || 'verificar el documento'] });
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [type, requestId, workOrderId, issueLogId, vinculoFaltante, mes]);
+
+  const retryLoad = async () => {
+    setLoading(true);
+    setLoadFailed(false);
+    setError(null);
+    try {
+      await load();
+    } catch {
+      setLoadFailed(true);
+      setError('No se pudieron cargar los documentos. Sus registros se conservan; vuelva a intentar.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const openDocument = async (doc: DocRow) => {
     if (!doc.can_download) return;
     setError(null);
     setBusy(true);
     try {
-      const blob = await fetchApiBlob(`/documentos/${doc.id}/vista-previa`);
+      const blob = await fetchApiBlob(`/documentos/${doc.id}/vista-previa`, 150_000);
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(URL.createObjectURL(blob));
       setActive(doc);
@@ -204,7 +289,7 @@ export default function InstitutionalDocumentsPage() {
     setError(null);
     setBusy(true);
     try {
-      await downloadApiFile(`/documentos/${id}/vista-previa`, previewFilename(filename));
+      await downloadApiFile(`/documentos/${id}/vista-previa`, previewFilename(filename), undefined, 150_000);
     } catch (err: unknown) {
       setError((await blobErrorMessage(err)) || 'No se pudo descargar el documento.');
     } finally {
@@ -214,7 +299,7 @@ export default function InstitutionalDocumentsPage() {
 
   const shareById = async (id: number, filename: string) => {
     const name = previewFilename(filename);
-    const blob = await fetchApiBlob(`/documentos/${id}/vista-previa`);
+    const blob = await fetchApiBlob(`/documentos/${id}/vista-previa`, 150_000);
     const file = new File([blob], name, {
       type: blob.type || 'application/pdf',
     });
@@ -222,7 +307,7 @@ export default function InstitutionalDocumentsPage() {
       await navigator.share({ files: [file], title: name });
       return;
     }
-    await downloadApiFile(`/documentos/${id}/vista-previa`, name);
+    await downloadApiFile(`/documentos/${id}/vista-previa`, name, undefined, 150_000);
     setMsg('Documento descargado. Puede compartirlo desde su dispositivo.');
   };
 
@@ -236,9 +321,14 @@ export default function InstitutionalDocumentsPage() {
         request_id: usaSolicitud ? requestId || undefined : undefined,
         work_order_id: usaOrdenTaller ? workOrderId || undefined : undefined,
         issue_log_id: usaNovedad ? issueLogId || undefined : undefined,
+        ...(usaPeriodo ? periodoDeMes(mes) : {}),
       });
-      setGenMsg('Documento listo para revisar.');
-      await load();
+      setGenMsg('Documento guardado. Puede descargar el original o abrir la vista en PDF.');
+      try {
+        await load();
+      } catch {
+        setError('El documento se guardó, pero no se pudo actualizar la lista. Recargue la página.');
+      }
       if (data.document) await openDocument(data.document);
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } };
@@ -263,11 +353,12 @@ export default function InstitutionalDocumentsPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6" aria-labelledby="docs-title">
       <HeroMetricCard
+        as="h1"
         badge="Documentos"
         badgeVariant="indigo"
         title="Documentos oficiales"
         description="Elija un formato, genérelo con los datos de la solicitud y descárguelo. Los documentos generados quedan registrados para verificación."
-        metricValue={String(docs.length)}
+        metricValue={loading || loadFailed ? '—' : String(docs.length)}
         metricLabel="DOCUMENTOS ARCHIVADOS"
       />
 
@@ -280,6 +371,12 @@ export default function InstitutionalDocumentsPage() {
         <div key={error} ref={revealOnMount} className="alert alert-danger" role="alert">
           {error}
         </div>
+      )}
+
+      {busy && (
+        <p role="status" aria-live="polite" className="alert alert-info">
+          Preparando documento… La conversión a PDF puede tardar hasta dos minutos.
+        </p>
       )}
 
       {/* Formatos disponibles para su rol: una tarjeta por formato del catálogo */}
@@ -366,6 +463,20 @@ export default function InstitutionalDocumentsPage() {
             </label>
           </>
         )}
+        {usaPeriodo && (
+          <label htmlFor="doc-mes" style={{ flex: '1 1 200px', maxWidth: 260 }}>
+            Mes del informe
+            <p className="ops-muted text-xs">Viajes con salida en este mes.</p>
+            <input
+              id="doc-mes"
+              type="month"
+              className="form-input"
+              value={mes}
+              required
+              onChange={(e) => setMes(e.target.value)}
+            />
+          </label>
+        )}
         {genMsg && (
           <div className="alert alert-success" role="status" style={{ flexBasis: '100%' }}>
             {genMsg}
@@ -376,7 +487,17 @@ export default function InstitutionalDocumentsPage() {
             {genError}
           </div>
         )}
-        <button type="button" className="btn btn-primary" onClick={() => void generate()} disabled={busy}>
+        {requisitosVigentes && !requisitosVigentes.can_generate && (
+          <div className="alert alert-danger" role="status" style={{ flexBasis: '100%' }}>
+            No se puede generar este formato. Falta: {requisitosVigentes.missing.join(', ')}.
+          </div>
+        )}
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => void generate()}
+          disabled={busy || loading || loadFailed || (requisitosVigentes !== null && !requisitosVigentes.can_generate)}
+        >
           <FileText size={16} />{' '}
           {busy ? 'Generando…' : catalog[type] ? `Generar ${catalog[type].label}` : 'Generar y revisar'}
         </button>
@@ -385,6 +506,13 @@ export default function InstitutionalDocumentsPage() {
       <div className="sgv-table-card" style={{ marginTop: 20 }}>
         {loading ? (
           <Skeleton label="Cargando documentos…" rows={5} />
+        ) : loadFailed ? (
+          <div className="p-8 text-center text-slate-700 text-sm">
+            <p>No fue posible consultar el archivo de documentos.</p>
+            <button type="button" className="btn btn-secondary mt-3" onClick={() => void retryLoad()}>
+              Reintentar carga
+            </button>
+          </div>
         ) : docs.length === 0 ? (
           <div className="p-8 text-center text-slate-500 text-sm">
             Aún no hay documentos emitidos o archivados en el repositorio.
@@ -411,7 +539,7 @@ export default function InstitutionalDocumentsPage() {
                       <td className="font-semibold text-slate-800">#{d.id}</td>
                       <td>
                         <span className="font-semibold text-primary block">
-                          {catalog[d.document_type]?.label || d.document_type}
+                          {catalog[d.document_type]?.label || 'Formato institucional'}
                         </span>
                         <span className="text-xs text-slate-500">
                           {catalog[d.document_type]?.code || 'DOC-ULEAM'}
@@ -435,6 +563,20 @@ export default function InstitutionalDocumentsPage() {
                       </td>
                       <td className="text-right">
                         <div className="inline-flex items-center gap-1.5 justify-end">
+                          {!d.can_download && <span className="text-xs text-slate-500">Sin archivo disponible</span>}
+                          {d.can_download && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              aria-label={`Descargar original de ${d.original_filename}`}
+                              disabled={busy}
+                              onClick={() => void downloadById(d.id, d.original_filename).catch(() =>
+                                setError('No se pudo descargar el original. Intente nuevamente.')
+                              )}
+                            >
+                              <Download size={13} aria-hidden /> Original
+                            </button>
+                          )}
                           {d.can_download && (
                             <button
                               type="button"
@@ -493,7 +635,14 @@ export default function InstitutionalDocumentsPage() {
                     )
                   }
                 >
-                  <Download size={16} /> Descargar
+                  <Download size={16} /> Descargar original
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => void downloadPdf(active.id, active.original_filename)}
+                >
+                  <Download size={16} /> Descargar PDF
                 </button>
                 <button
                   type="button"
@@ -524,9 +673,13 @@ export default function InstitutionalDocumentsPage() {
             )}
           </div>
           <aside className="sign-side">
+            <p>Si la vista aparece en blanco, use Descargar para abrir el PDF en su lector de documentos.</p>
             <p className="ops-muted">
               {catalog[active?.document_type || '']?.label || 'Documento'} ·{' '}
-              {active?.request?.destination || 'Sin solicitud'}
+              {active?.request_id ? `Solicitud #${active.request_id}${active.request?.destination ? ` · ${active.request.destination}` : ''}`
+                : active?.work_order_id ? `Orden de taller #${active.work_order_id}`
+                : active?.issue_log_id ? `Novedad #${active.issue_log_id}`
+                : 'Documento general'}
             </p>
           </aside>
         </div>

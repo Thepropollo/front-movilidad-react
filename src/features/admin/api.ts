@@ -21,6 +21,10 @@ export interface AdminUserRecord {
   name: string;
   email: string;
   national_id?: string | null;
+  first_name: string;
+  last_name: string;
+  faculty_institution?: string | null;
+  job_title?: string | null;
   is_active: boolean;
   roles: Array<{ name: string }>;
 }
@@ -30,10 +34,18 @@ export interface AdminUserPayload {
   email: string;
   password: string;
   job_title: string;
+  national_id?: string;
+  faculty_institution?: string;
   roles: string[];
 }
 
 export interface AdminUserUpdatePayload {
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  national_id?: string;
+  faculty_institution?: string;
+  job_title?: string;
   is_active?: boolean;
   roles?: string[];
 }
@@ -49,6 +61,8 @@ export const adminApi = {
     api.post<{ message?: string; user?: AdminUserRecord }>('/admin/usuarios', body),
   updateUser: (id: number, body: AdminUserUpdatePayload) =>
     api.patch<{ message?: string; user?: AdminUserRecord }>(`/admin/usuarios/${id}`, body),
+  resetPassword: (id: number) =>
+    api.post<{ message?: string }>(`/admin/usuarios/${id}/restablecer-contrasena`),
   updateRolePermissions: (roleId: number, permissions: string[]) =>
     api.put<{ message?: string; role?: AdminRoleRecord }>(`/admin/roles/${roleId}/permisos`, {
       permissions,

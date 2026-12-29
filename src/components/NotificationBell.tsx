@@ -177,7 +177,7 @@ export default function NotificationBell({
         className="notif-btn"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={menuId}
+        aria-controls={open ? menuId : undefined}
         aria-label={label}
         onClick={toggle}
       >

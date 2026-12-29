@@ -1,3 +1,6 @@
+import { createPositionPublisher, type PositionSample, type PublicationState } from '../positionPublisher';
+import { prepareStop } from '../stopRegistration';
+import { collectPages } from '@/lib/collectPages';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -181,13 +184,12 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
     [detail]
   );
 
-  // Cargar viajes aceptados, auto-seleccionar el activo y arrancar GPS en vivo.
+  // Cargar viajes aceptados y seleccionar el activo. El GPS se activa desde sus controles.
   useEffect(() => {
-    void modulesApi
-      // shortcut: el selector del mapa ofrece las 100 asignaciones más recientes; upgrade: búsqueda en servidor.
-      .myTrips<Trip>({ per_page: 100 })
-      .then((r) => {
-        const list = r.data.data;
+    let current = true;
+    void collectPages<Trip>(async page => (await modulesApi.myTrips<Trip>({ per_page: 100, page })).data)
+      .then((list) => {
+        if (!current) return;
         setTrips(list);
         const acceptedList = list.filter((t) => t.driver_response === 'aceptado');
         const active =
@@ -198,42 +200,104 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
           setBuilding(true);
         }
       })
-      .catch(() => setError('No se pudieron cargar sus viajes.'))
-      .finally(() => setLoading(false));
+      .catch(() => { if (current) setError('No se pudieron cargar sus viajes.'); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
 
   }, []);
 
+  // La ubicación solo se obtiene y comparte después de una acción explícita.
+  const [gpsEnabled, setGpsEnabled] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [publication, setPublication] = useState<PublicationState | null>(null);
+  const [lastSentAt, setLastSentAt] = useState<number | null>(null);
+  const liveRef = useRef<PositionSample | null>(null);
+  const watcherRef = useRef<number | null>(null);
+  const publisherRef = useRef<ReturnType<typeof createPositionPublisher> | null>(null);
+  const registeringRef = useRef(false);
+
   useEffect(() => {
+    if (!gpsEnabled) return;
+    let current = true;
     const watcher = watchPosition(
-      (p) => {
+      p => {
+        if (!current) return;
+        liveRef.current = { ...p, capturedAt: Date.now() };
         setLive(p);
         setGpsError(null);
       },
-      (e) => setGpsError(e.message)
+      error => {
+        if (!current) return;
+        liveRef.current = null;
+        setLive(null);
+        setGpsError(error.message);
+      }
     );
-
-    return () => clearWatch(watcher);
-  }, [gpsRetry]);
-
-  // Con el viaje en curso, Transporte ve la ubicación: se envía cada 20 s mientras la guía siga abierta.
-  const liveRef = useRef<LatLng | null>(null);
-  useEffect(() => {
-    liveRef.current = live;
-  }, [live]);
-  const sharingId =
-    trips.find((t) => t.id === selectedId && t.driver_response === 'aceptado' && t.trip_status === 'en_ruta')?.id;
-  const hasFix = live !== null;
-  useEffect(() => {
-    if (!sharingId || !hasFix) return;
-    const send = () => {
-      const p = liveRef.current;
-      // Sin señal se omite; el siguiente envío lo reintenta.
-      if (p) void modulesApi.sendPosition(sharingId, p.lat, p.lng).catch(() => {});
+    watcherRef.current = watcher;
+    return () => {
+      current = false;
+      clearWatch(watcher);
+      watcherRef.current = null;
+      liveRef.current = null;
     };
-    send();
-    const timer = window.setInterval(send, 20000);
-    return () => window.clearInterval(timer);
-  }, [sharingId, hasFix]);
+  }, [gpsEnabled, gpsRetry]);
+
+  const sharingId = trips.find(t => t.id === selectedId && t.driver_response === 'aceptado' && t.trip_status === 'en_ruta')?.id;
+  useEffect(() => {
+    if (!sharing || !gpsEnabled || !sharingId) return;
+    const publisher = createPositionPublisher({
+      read: () => liveRef.current,
+      send: (sample, signal) => modulesApi.sendPosition(sharingId, sample.lat, sample.lng, signal),
+      onState: state => {
+        setPublication(state);
+        if (state.confirmedAt) setLastSentAt(state.confirmedAt);
+      },
+    });
+    publisherRef.current = publisher;
+    return () => { publisher.stop(); publisherRef.current = null; };
+  }, [sharing, gpsEnabled, sharingId]);
+
+  const stopSharing = () => {
+    publisherRef.current?.stop();
+    publisherRef.current = null;
+    setSharing(false);
+    setPublication(null);
+  };
+  const stopGps = () => {
+    stopSharing();
+    clearWatch(watcherRef.current);
+    watcherRef.current = null;
+    liveRef.current = null;
+    setGpsEnabled(false);
+    setLive(null);
+    setNavigationStart(null);
+    setGpsError(null);
+  };
+  const locationControls = (
+    <section aria-label="Control de ubicación" className="rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900">
+      <p><strong>Ubicación:</strong> {gpsEnabled ? (live ? 'GPS disponible' : 'Esperando señal GPS') : 'GPS desactivado'}</p>
+      <p role={publication?.kind === 'error' || publication?.kind === 'blocked' ? 'alert' : 'status'} aria-live="polite">
+        {sharing ? (publication?.message || 'Preparando envío…') : 'No se está compartiendo la ubicación.'}
+      </p>
+      {lastSentAt && <p>Último envío confirmado: {new Date(lastSentAt).toLocaleTimeString('es-EC')}. Detener no borra la última posición recibida.</p>}
+      {gpsError && <p role="alert">{gpsError} Puede reintentar o continuar sin compartir.</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className="btn btn-outline" onClick={() => {
+          if (gpsEnabled) stopGps();
+          else { setGpsError(null); setGpsEnabled(true); }
+        }}>{gpsEnabled ? 'Desactivar GPS' : 'Activar GPS'}</button>
+        <button type="button" className="btn btn-outline" disabled={!gpsEnabled || !sharingId} onClick={() => {
+          if (sharing) stopSharing();
+          else { setPublication(null); setLastSentAt(null); setSharing(true); }
+        }}>{sharing ? 'Detener envío de ubicación' : 'Compartir ubicación con Secretaría'}</button>
+        {gpsEnabled && gpsError && <button type="button" className="btn btn-outline" onClick={() => setGpsRetry(n => n + 1)}>Reintentar GPS</button>}
+        {sharing && publication?.kind === 'error' && <button type="button" className="btn btn-outline" onClick={() => publisherRef.current?.retry()}>Reintentar envío</button>}
+      </div>
+      {(!gpsEnabled || !sharingId) && <p className="mt-2 text-xs" role="note">{!sharingId ? 'Para compartir ubicación, el viaje debe estar aceptado y en ruta.' : 'Active el GPS para poder compartir ubicación.'}</p>}
+      <p className="mt-2 text-xs">Solo se comparte mientras el viaje está en ruta y esta pantalla permanece abierta. Al cambiar de viaje o salir, el envío se detiene.</p>
+    </section>
+  );
+
 
   // Cargar detalle (origen, destino, paradas) cuando cambia la selección.
   useEffect(() => {
@@ -305,7 +369,14 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
   }, [detail, live, markers, selectedId, stops]);
 
   const selectTrip = (value: string) => {
+    if (registeringRef.current) return;
     const id = value ? Number(value) : '';
+    if (id === selectedId) return;
+    stopSharing();
+    setLastSentAt(null);
+    setStopName('');
+    setOdometer('');
+    setNote('');
     setRouteError(null);
     setSelectedId(id);
     setError(null);
@@ -327,23 +398,26 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
     }
   };
 
-  const registerStop = async () => {
-    if (!selectedId) return;
+  const registerStop = async (mode: 'manual' | 'gps' = 'manual') => {
+    if (!selectedId || registeringRef.current) return;
+    const prepared = prepareStop({
+      mode, inProgress: !!sharingId, name: stopName, odometer, note,
+      sample: gpsEnabled ? liveRef.current : null, now: Date.now(),
+    });
+    if (!prepared.ok) {
+      setMsg(null);
+      setError(prepared.message);
+      if (prepared.field) document.getElementById(prepared.field)?.focus();
+      return;
+    }
+    registeringRef.current = true;
     setRegistering(true);
     setMsg(null);
     setError(null);
     try {
       const { data } = await modulesApi.addStop(Number(selectedId), {
-        location:
-          stopName.trim() ||
-          (live
-            ? `Parada GPS ${live.lat.toFixed(5)}, ${live.lng.toFixed(5)}`
-            : 'Parada sin nombre'),
-        odometer_km: odometer ? Number(odometer) : undefined,
-        notes: note.trim() || undefined,
+        ...prepared.data,
         arrival_time: new Date().toISOString(),
-        latitude: live?.lat,
-        longitude: live?.lng,
       });
       setMsg(data.message);
       setStopName('');
@@ -353,6 +427,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
       setError(err.response?.data?.message || 'No se pudo registrar la parada.');
+      registeringRef.current = false;
       setRegistering(false);
       return;
     }
@@ -367,6 +442,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
     } catch {
       setError('La parada se guardó, pero no se pudo refrescar el mapa. Recargue la página.');
     } finally {
+      registeringRef.current = false;
       setRegistering(false);
     }
   };
@@ -444,6 +520,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
           {nextInstruction && <small>Próximo giro en {formatDistance(nextInstruction.distanceMeters)}</small>}
         </div>
         <div className="driver-fs-panel">
+          {locationControls}
           {error && <p className="driver-fs-msg" role="alert">{error}</p>}
           {routeError && (
             <p className="driver-fs-msg" role="alert">
@@ -458,11 +535,11 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
             <button
               type="button"
               className="driver-fs-btn driver-fs-primary"
-              onClick={() => void registerStop()}
-              disabled={registering || !selectedId}
+              onClick={() => void registerStop('gps')}
+              disabled={registering || !sharingId || !gpsEnabled || !live}
             >
               {registering ? <Loader2 size={26} className="spin" /> : <MapPin size={26} />}
-              Marcar llegada
+              Registrar parada GPS
             </button>
           )}
           <div className="driver-fs-actions">
@@ -474,12 +551,12 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                 onClick={toggleVoice}
               >
                 {voiceOn ? <Volume2 size={22} /> : <VolumeX size={22} />}
-                {voiceOn ? 'Voz: on' : 'Voz: off'}
+                {voiceOn ? 'Voz: activada' : 'Voz: desactivada'}
               </button>
             )}
-            <button type="button" className="driver-fs-btn" onClick={() => setFollow((v) => !v)}>
+            <button type="button" className="driver-fs-btn" disabled={!live} onClick={() => setFollow((v) => !v)}>
               <Crosshair size={22} />
-              {follow ? 'Siguiendo' : 'Centrar en mí'}
+              {!live ? 'Sin ubicación GPS' : follow ? 'Siguiendo' : 'Centrar en mí'}
             </button>
             <button
               type="button"
@@ -507,9 +584,10 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
       </button>
 
       <HeroMetricCard
+        as="h1"
         title="Navegación en Ruta y Registro de Paradas GPS"
         description="Siga la ruta paso a paso y registre las paradas con odómetro."
-        metricValue={selectedTrip ? `${progressPercent}%` : (live ? 'GPS ON' : 'SIN GPS')}
+        metricValue={selectedTrip ? `${progressPercent}%` : (live ? 'GPS activo' : 'SIN GPS')}
         metricLabel={selectedTrip ? 'PROGRESO DE RUTA' : 'ESTADO GPS'}
       />
 
@@ -556,27 +634,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
           {msg}
         </div>
       )}
-      {gpsError && !live && (
-        <div className="alert alert-warning" role="alert">
-          <div>
-            <strong>Ubicación no disponible</strong>
-            <span>
-              {gpsError} Permita el acceso a la ubicación en el navegador. Si usa
-              un teléfono, abra la aplicación con HTTPS o desde localhost.
-            </span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-outline gps-retry"
-            onClick={() => {
-              setGpsError(null);
-              setGpsRetry((attempt) => attempt + 1);
-            }}
-          >
-            Reintentar GPS
-          </button>
-        </div>
-      )}
+      {locationControls}
 
       <div className="guide-trip-picker">
         <label className="form-label" htmlFor="guide-trip">
@@ -586,7 +644,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
           id="guide-trip"
           value={selectedId}
           placeholder="Seleccione un viaje…"
-          disabled={loading}
+          disabled={loading || registering}
           clearable
           onChange={(next) => selectTrip(String(next))}
           filters={[
@@ -610,9 +668,9 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
           {accepted.length === 0 && !loading ? (
             <div className="guide-empty">
               <Route className="guide-empty-icon" size={48} />
-              <p className="guide-empty-title">No tiene viajes aceptados</p>
+              <p className="guide-empty-title">{error ? 'No se pudieron cargar sus viajes' : 'No tiene viajes aceptados'}</p>
               <p className="guide-empty-sub">
-                Acepte una asignación en «Mis viajes» para ver su ruta aquí.
+                {error ?? 'Acepte una asignación en «Mis viajes» para ver su ruta aquí.'}
               </p>
             </div>
           ) : (
@@ -643,16 +701,18 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                   type="button"
                   className={`guide-btn ${follow ? 'is-active' : ''}`}
                   onClick={() => setFollow((v) => !v)}
+                  disabled={!live}
                   title="Centrar el mapa en su ubicación"
                 >
                   <Crosshair size={16} />
-                  {follow ? 'Siguiendo' : 'Centrar en mí'}
+                  {!live ? 'Sin ubicación GPS' : follow ? 'Siguiendo' : 'Centrar en mí'}
                 </button>
                 <button
                   type="button"
                   className="guide-btn guide-btn-register"
-                  onClick={() => void registerStop()}
-                  disabled={registering || !selectedId}
+                  onClick={() => void registerStop('gps')}
+                  disabled={registering || !sharingId || !gpsEnabled || !live}
+                  title={!gpsEnabled || !live ? 'Active el GPS o complete el formulario para registrar una parada sin coordenadas.' : 'Registrar la ubicación GPS actual'}
                 >
                   {registering ? (
                     <Loader2 size={16} className="spin" />
@@ -661,6 +721,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                   )}
                   Registrar parada aquí
                 </button>
+                {(!sharingId || !gpsEnabled || !live) && <p className="guide-gps-warn">Para registrar con GPS: viaje aceptado y en ruta, GPS activo y señal disponible.</p>}
               </div>
               {building && (
                 <div className="map-loading" role="status">
@@ -678,7 +739,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
             <div className="guide-live-strip">
               <span className={`guide-live-indicator ${live ? 'is-on' : 'is-off'}`} />
               <div>
-                <strong>{live ? 'GPS activo' : 'GPS sin señal'}</strong>
+                <strong>{live ? 'GPS activo' : gpsEnabled ? 'GPS sin señal' : 'GPS desactivado'}</strong>
                 <span>{live ? 'Ubicación actualizada en vivo' : 'La ruta sigue disponible'}</span>
               </div>
               <span className={`guide-trip-status status-${detail.trip_status}`}>
@@ -711,7 +772,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                   </h2>
                   {rerouting ? (
                     <span className="guide-following-label is-recalculating">Recalculando ruta</span>
-                  ) : follow ? (
+                  ) : follow && live ? (
                     <span className="guide-following-label">Siguiendo GPS</span>
                   ) : null}
                 </div>
@@ -757,7 +818,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                         <span><ListChecks size={14} /> Progreso por puntos</span>
                         <strong>{completedStops}/{progressTotal}</strong>
                       </div>
-                      <div className="guide-progress-track" aria-label={`${progressPercent}% de puntos completados`}>
+                      <div className="guide-progress-track" role="progressbar" aria-label="Puntos del itinerario completados" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent}>
                         <span style={{ width: `${progressPercent}%` }} />
                       </div>
                       <small>
@@ -838,11 +899,14 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                 <h2 className="guide-section-title">
                   <CircleDot size={16} /> Registrar parada
                 </h2>
+                <p className="ops-muted text-sm">Indique el lugar y el odómetro. Sin GPS, se guarda el registro manual sin coordenadas. El botón «Registrar parada aquí» requiere una ubicación GPS reciente.</p>
                 <div className="guide-form-grid">
                   <div className="guide-field">
                     <label htmlFor="guide-stop-name">Lugar de la parada</label>
                     <input
                       id="guide-stop-name"
+                      required
+                      maxLength={255}
                       className="form-input"
                       placeholder="Ej. Portoviejo"
                       value={stopName}
@@ -853,6 +917,8 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                     <label htmlFor="guide-odometer">Odómetro (km)</label>
                     <input
                       id="guide-odometer"
+                      required
+                      step="1"
                       className="form-input"
                       type="number"
                       min="0"
@@ -877,7 +943,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                   className="btn btn-primary"
                   style={{ width: '100%', marginTop: 8 }}
                   onClick={() => void registerStop()}
-                  disabled={registering || !selectedId}
+                  disabled={registering || !sharingId}
                 >
                   {registering ? (
                     <Loader2 size={16} className="spin" />
@@ -886,15 +952,16 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                   )}
                   Guardar parada
                 </button>
+                {!sharingId && <p className="guide-gps-warn">Para guardar paradas, el viaje debe estar aceptado y en ruta.</p>}
                 {live ? (
                   <p className="guide-gps-ok">
                     <LocateFixed size={14} /> GPS en vivo: {live.lat.toFixed(5)},{' '}
                     {live.lng.toFixed(5)}
-                    {sharingId && ' · Transporte ve su ubicación'}
+                    {sharing && publication?.kind === 'sent' ? ' · Ubicación recibida por Secretaría' : ' · El seguimiento continuo no está confirmado'}
                   </p>
                 ) : (
                   <p className="guide-gps-warn">
-                    <LocateFixed size={14} /> Sin señal GPS.
+                    <LocateFixed size={14} /> {gpsEnabled ? 'Sin señal GPS. La parada se guardará sin coordenadas.' : 'GPS desactivado. La parada se guardará sin coordenadas.'}
                   </p>
                 )}
               </div>

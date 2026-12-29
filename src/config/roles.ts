@@ -14,6 +14,8 @@ export const ROLE_ALIASES: Record<string, RoleId> = {
   solicitante: 'docente',
   rector: 'gerencia_administrativa',
   pasajero: 'estudiante',
+  // Electricista usa el mismo panel de taller que el mecánico.
+  electricista: 'mecanico',
 };
 
 export const ROLE_LABELS: Record<RoleId, string> = {

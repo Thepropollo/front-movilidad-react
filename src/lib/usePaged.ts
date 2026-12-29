@@ -5,6 +5,7 @@ export function useFetch<T>(fetcher: () => Promise<{ data: T }>) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [settled, setSettled] = useState<{ fetcher: typeof fetcher; version: number } | null>(null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -19,7 +20,7 @@ export function useFetch<T>(fetcher: () => Promise<{ data: T }>) {
         if (!ignore) setFailed(true);
       })
       .finally(() => {
-        if (!ignore) setLoading(false);
+        if (!ignore) { setLoading(false); setSettled({ fetcher, version }); }
       });
     return () => {
       ignore = true;
@@ -31,7 +32,8 @@ export function useFetch<T>(fetcher: () => Promise<{ data: T }>) {
     setVersion((v) => v + 1);
   }, []);
 
-  return { data, loading, failed, reload };
+  const pending = loading || settled?.fetcher !== fetcher || settled?.version !== version;
+  return { data, loading: pending, failed: !pending && failed, reload };
 }
 
 /** Paginado en pantalla para listas acotadas que ya se necesitan completas (totales, desplegables). */

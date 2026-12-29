@@ -1,6 +1,6 @@
 import Pagination from '@/components/Pagination';
 import { usePaged } from '@/lib/usePaged';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Car,
   CheckCircle2,
@@ -18,6 +18,7 @@ import ProcessPhaseLine, {
 } from '@/features/shared/ProcessPhaseLine';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import Skeleton from '@/components/Skeleton';
+import FundDeclarationBadge from '@/components/FundDeclarationBadge';
 
 type Solicitud = {
   id: number;
@@ -30,6 +31,8 @@ type Solicitud = {
   return_date?: string;
   occupant_count?: number;
   travel_reason: string;
+  fund_declaration_accepted_at?: string | null;
+  fund_declaration_amount?: number | string | null;
   phases?: ProcessPhase[];
   requester?: {
     first_name: string;
@@ -39,6 +42,7 @@ type Solicitud = {
 };
 
 export default function AuthorizePage() {
+  const actionBusy = useRef(false);
   const { refresh } = useAlerts();
   const [rows, setRows] = useState<Solicitud[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -46,6 +50,8 @@ export default function AuthorizePage() {
   const [observation, setObservation] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<number | null>(null);
+  const [pendingApprove, setPendingApprove] = useState<number | null>(null);
+  const [invalidObservationId, setInvalidObservationId] = useState<number | null>(null);
   const [pendingReject, setPendingReject] = useState<number | null>(null);
   const [destinationFilter, setDestinationFilter] = useState('');
 
@@ -53,7 +59,7 @@ export default function AuthorizePage() {
     setLoading(true);
     setError(null);
     try {
-      const { data } = await modulesApi.listSolicitudes({
+      const { data } = await modulesApi.allSolicitudes({
         status: 'pendiente_secretaria',
       });
       setRows(data.data);
@@ -67,7 +73,7 @@ export default function AuthorizePage() {
   useEffect(() => {
     let ignore = false;
     modulesApi
-      .listSolicitudes({ status: 'pendiente_secretaria' })
+      .allSolicitudes({ status: 'pendiente_secretaria' })
       .then(({ data }) => {
         if (!ignore) setRows(data.data);
       })
@@ -83,7 +89,21 @@ export default function AuthorizePage() {
     };
   }, []);
 
+  const prepareReject = (id: number) => {
+    setMsg(null);
+    if (!observation[id]?.trim()) {
+      setInvalidObservationId(id);
+      setError('Escriba una observación antes de rechazar la solicitud.');
+      document.getElementById(`obs-${id}`)?.focus();
+      return;
+    }
+    setInvalidObservationId(null);
+    setError(null);
+    setPendingReject(id);
+  };
+
   const act = async (id: number, action: 'approve' | 'reject') => {
+    if (actionBusy.current) return;
     if (action === 'reject' && !observation[id]?.trim()) {
       setError('Escriba una observación antes de rechazar la solicitud.');
       return;
@@ -91,6 +111,7 @@ export default function AuthorizePage() {
 
     setMsg(null);
     setError(null);
+    actionBusy.current = true;
     setProcessingId(id);
     try {
       const { data } = await modulesApi.authorize(id, {
@@ -104,6 +125,7 @@ export default function AuthorizePage() {
       const err = e as { response?: { data?: { message?: string } } };
       setError(err.response?.data?.message || 'No se pudo procesar.');
     } finally {
+      actionBusy.current = false;
       setProcessingId(null);
     }
   };
@@ -129,6 +151,7 @@ export default function AuthorizePage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         title="Bandeja de Autorización de Solicitudes"
         description="Revisión y validación oficial de comisiones institucionales. Las solicitudes internas quedan listas para asignación vehicular; las externas pasan a la Gerencia Administrativa."
         metricValue={String(rows.length)}
@@ -233,6 +256,10 @@ export default function AuthorizePage() {
                   <p className="ops-muted text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100">
                     <span className="font-semibold text-slate-700">Motivo:</span> {r.travel_reason}
                   </p>
+                  <FundDeclarationBadge
+                    acceptedAt={r.fund_declaration_accepted_at}
+                    amount={r.fund_declaration_amount}
+                  />
                   {r.phases && r.phases.length > 0 && (
                     <div className="pt-1">
                       <ProcessPhaseLine phases={r.phases} compact />
@@ -248,10 +275,20 @@ export default function AuthorizePage() {
                       rows={2}
                       placeholder="Ingrese comentarios sobre la ruta, pertinencia institucional o motivo de rechazo..."
                       value={observation[r.id] || ''}
-                      onChange={(e) =>
-                        setObservation((s) => ({ ...s, [r.id]: e.target.value }))
-                      }
+                      maxLength={500}
+                      aria-invalid={invalidObservationId === r.id || undefined}
+                      aria-describedby={invalidObservationId === r.id ? `obs-error-${r.id}` : undefined}
+                      onChange={(e) => {
+                        setObservation((s) => ({ ...s, [r.id]: e.target.value }));
+                        if (invalidObservationId === r.id && e.target.value.trim()) {
+                          setInvalidObservationId(null);
+                          setError(null);
+                        }
+                      }}
                     />
+                    {invalidObservationId === r.id && (
+                      <p id={`obs-error-${r.id}`} className="text-xs text-rose-800 mt-1">Explique el motivo del rechazo para que el solicitante pueda corregirlo.</p>
+                    )}
                   </div>
                 </div>
                 <div className="ops-actions flex lg:flex-col gap-2 shrink-0">
@@ -259,7 +296,7 @@ export default function AuthorizePage() {
                     type="button"
                     className="btn btn-primary text-xs uppercase tracking-wider px-5 py-2.5"
                     disabled={processingId !== null}
-                    onClick={() => void act(r.id, 'approve')}
+                    onClick={() => { setError(null); setInvalidObservationId(null); setPendingApprove(r.id); }}
                   >
                     {processingId === r.id ? 'Procesando…' : 'Autorizar'}
                   </button>
@@ -267,7 +304,7 @@ export default function AuthorizePage() {
                     type="button"
                     className="btn btn-danger text-xs uppercase tracking-wider px-5 py-2.5"
                     disabled={processingId !== null}
-                    onClick={() => setPendingReject(r.id)}
+                    onClick={() => prepareReject(r.id)}
                   >
                     Rechazar
                   </button>
@@ -279,9 +316,21 @@ export default function AuthorizePage() {
         <Pagination meta={visibleRowsPage.meta} onPageChange={visibleRowsPage.setPage} />
       </div>
       <ConfirmModal
+        isOpen={pendingApprove !== null}
+        title="Autorizar solicitud"
+        message={`¿Autorizar la solicitud #${pendingApprove} · ${rows.find(row => row.id === pendingApprove)?.destination || ''}? ${rows.find(row => row.id === pendingApprove)?.mobilization_type === 'externa' ? 'Pasará a revisión de Gerencia Administrativa.' : 'Quedará disponible para asignar vehículo y conductor.'}`}
+        confirmLabel="Autorizar solicitud"
+        onConfirm={() => {
+          const id = pendingApprove;
+          setPendingApprove(null);
+          if (id !== null) void act(id, 'approve');
+        }}
+        onCancel={() => setPendingApprove(null)}
+      />
+      <ConfirmModal
         isOpen={pendingReject !== null}
         title="Rechazar solicitud"
-        message="¿Rechazar esta solicitud? Se usará la observación ingresada y no podrá revertirse desde aquí."
+        message={`¿Rechazar la solicitud #${pendingReject} · ${rows.find(row => row.id === pendingReject)?.destination || ''}? Se usará la observación ingresada.`}
         confirmLabel="Rechazar"
         variant="danger"
         onConfirm={() => {

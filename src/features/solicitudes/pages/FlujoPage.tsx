@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { formatDateReadable, formatDateTimeReadable } from '@/lib/datetime';
 import { MOBILIZATION_TYPE_LABEL, REQUEST_STATUS_LABEL, TRIP_STATUS_LABEL, DRIVER_RESPONSE_LABEL, INVITATION_STATUS_LABEL, labelOf } from '@/lib/labels';
 import { modulesApi } from '../../shared/api';
@@ -8,7 +8,8 @@ import type { ProcessPhase } from '@/features/shared/ProcessPhaseLine';
 import ProcessTimeline from '../../shared/components/ProcessTimeline';
 import HeroMetricCard from '@/components/HeroMetricCard';
 import SearchableSelect from '@/components/SearchableSelect';
-import { distinctFilterOptions } from '@/lib/selectFilters';
+import Pagination, { type PaginationMeta } from '@/components/Pagination';
+import { requestNextStep } from '@/lib/requestNextStep';
 import Skeleton from '@/components/Skeleton';
 
 type TimelineItem = {
@@ -32,6 +33,9 @@ type RequestDetail = {
   return_date?: string;
   estimated_days?: number;
   projected_cost?: number | string;
+  fund_declaration_accepted_at?: string | null;
+  fund_declaration_amount?: number | string | null;
+  fund_declaration_user?: { first_name: string; last_name: string } | null;
   created_at?: string;
   confirmation_deadline?: string | null;
   requester?: {
@@ -73,6 +77,23 @@ type RequestDetail = {
   }>;
 };
 
+const ACTION_LABEL: Record<string, string> = {
+  SOLICITUD_CREADA: 'Solicitud creada',
+  SECRETARIA_AUTORIZA: 'Autorizada por Secretaría',
+  SECRETARIA_RECHAZA: 'Rechazada por Secretaría',
+  SECRETARIA_CIERRA: 'Cerrada por Secretaría',
+  GERENCIA_APRUEBA: 'Aprobada por Gerencia',
+  GERENCIA_RECHAZA: 'Rechazada por Gerencia',
+  CONDUCTOR_ACEPTA: 'Aceptada por conductor',
+  CONDUCTOR_RECHAZA: 'Rechazada por conductor',
+  ACEPTACION: 'Aceptación',
+  REASIGNACION: 'Reasignación',
+  ASIGNACION_RECURSOS: 'Asignación de recursos',
+  DOCUMENTO_GENERADO: 'Documento generado',
+  ROUTE_SHEET_CREATED: 'Hoja de ruta creada',
+  HOJA_CERRADA_ADMINISTRATIVAMENTE: 'Hoja cerrada administrativamente',
+};
+
 type FlujoTab = 'solicitud' | 'asignacion' | 'historial';
 
 const FLUJO_TABS: Array<{ key: FlujoTab; label: string }> = [
@@ -87,6 +108,7 @@ const STATUS_BADGE: Record<string, string> = {
   autorizada_secretaria: 'bg-blue-100 text-blue-800',
   aprobado_gerencia: 'bg-blue-100 text-blue-800',
   aprobada: 'bg-green-100 text-green-800',
+  finalizada: 'bg-emerald-100 text-emerald-900',
   rechazada: 'bg-red-100 text-red-800',
 };
 
@@ -96,58 +118,60 @@ export default function FlujoPage() {
   const [solicitudes, setSolicitudes] = useState<
     Array<{ id: number; destination: string; status: string }>
   >([]);
-  const [selected, setSelected] = useState<number | ''>('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [destinationFilter, setDestinationFilter] = useState('');
-  const statusOptions = useMemo(
-    () =>
-      distinctFilterOptions(solicitudes, (s) => s.status, (v) =>
-        labelOf(REQUEST_STATUS_LABEL, v)
-      ),
-    [solicitudes]
-  );
-  const destinationOptions = useMemo(
-    () => distinctFilterOptions(solicitudes, (s) => s.destination),
-    [solicitudes]
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<PaginationMeta | null>(null);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
   const [phases, setPhases] = useState<ProcessPhase[]>([]);
   const [detail, setDetail] = useState<RequestDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ id: number; message: string } | null>(null);
   const [tab, setTab] = useState<FlujoTab>('solicitud');
 
   useEffect(() => {
-    void modulesApi
-      .listSolicitudes()
-      .then((res) => setSolicitudes(res.data.data))
-      .catch(() => setError('No se pudieron cargar solicitudes.'));
-  }, []);
+    let current = true;
+    modulesApi.listSolicitudes({ page: String(page), per_page: '20' })
+      .then(({ data }) => {
+        if (!current) return;
+        setSolicitudes(data.data);
+        setMeta(data);
+        setListError(null);
+      })
+      .catch(() => { if (current) setListError('No se pudo cargar la lista. Intente nuevamente.'); })
+      .finally(() => { if (current) setListLoading(false); });
+    return () => { current = false; };
+  }, [page, reload]);
 
-  const queryId = Number(new URLSearchParams(location.search).get('id') || '');
-  const defaultId = solicitudes.some((solicitud) => solicitud.id === queryId)
-    ? queryId
-    : solicitudes[0]?.id;
-  const activeId = selected || defaultId || '';
+  const idParam = searchParams.get('id');
+  const queryId = Number(idParam);
+  const invalidId = idParam !== null && (!/^\d+$/.test(idParam) || !Number.isSafeInteger(queryId) || queryId < 1);
+  const activeId = invalidId ? '' : idParam !== null ? queryId : solicitudes[0]?.id || '';
+  const error = invalidId ? 'El número de solicitud del enlace no es válido.' : failure?.id === activeId ? failure.message : null;
+  const visibleDetail = detail?.id === activeId && !error ? detail : null;
 
   useEffect(() => {
     if (!activeId) return;
     let current = true;
-    void modulesApi
-      .flujo(activeId)
+    modulesApi.flujo(activeId)
       .then(({ data }) => {
         if (!current) return;
-        setError(null);
+        setFailure(null);
         setTimeline(data.timeline || []);
         setPhases(data.phases || []);
         setDetail(data.request);
       })
-      .catch(() => {
-        if (current) setError('No se pudo cargar la trazabilidad.');
+      .catch((err) => {
+        if (!current) return;
+        const status = err.response?.status;
+        setFailure({ id: activeId, message: status === 403
+          ? 'No tiene permiso para consultar esta solicitud.'
+          : status === 404 ? 'La solicitud indicada no existe.'
+          : 'No se pudo cargar esta solicitud. Intente nuevamente.' });
       });
-    return () => {
-      current = false;
-    };
-  }, [activeId]);
+    return () => { current = false; };
+  }, [activeId, reload]);
 
   const mapPath = location.pathname.startsWith('/app/facultad/')
     ? '/app/facultad/mapa'
@@ -193,11 +217,12 @@ export default function FlujoPage() {
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <div className="page-header-group">
         <HeroMetricCard
+        as="h1"
           badge="Trazabilidad"
           badgeVariant="indigo"
           title="Flujo Completo y Ciclo de Vida de Solicitudes"
           description="Registro de auditoría y trazabilidad paso a paso: autorización, asignación vehicular, ejecución en ruta y cierre de la comisión."
-          metricValue={`${solicitudes.length}`}
+          metricValue={meta ? String(meta.total) : '—'}
           metricLabel="TOTAL DISPONIBLES"
         />
         <div className="page-select-row page-header-select">
@@ -209,30 +234,32 @@ export default function FlujoPage() {
             className="page-select"
             value={activeId}
             placeholder="Seleccione…"
-            clearable
-            filters={[
-              { key: 'estado', label: 'Estado', options: statusOptions, value: statusFilter, onChange: setStatusFilter },
-              { key: 'destino', label: 'Destino', options: destinationOptions, value: destinationFilter, onChange: setDestinationFilter },
-            ]}
+            disabled={listLoading}
             onChange={(next) => {
-              setSelected(next);
-              setError(null);
+              if (next === '') return;
+              setSearchParams({ id: String(next) });
+              setFailure(null);
+              setTab('solicitud');
             }}
-            options={solicitudes.map((s) => ({
+            options={(activeId && !solicitudes.some((s) => s.id === activeId) ? [{ id: Number(activeId), destination: visibleDetail?.destination ?? 'Solicitud del enlace', status: visibleDetail?.status ?? '' }, ...solicitudes] : solicitudes).map((s) => ({
               value: s.id,
               label: `#${s.id} · ${s.destination} · ${labelOf(REQUEST_STATUS_LABEL, s.status)}`,
-              filterValues: { estado: s.status, destino: s.destination },
             }))}
           />
         </div>
       </div>
-      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      <Pagination meta={meta} loading={listLoading} onPageChange={(next) => { setListLoading(true); setPage(next); }} />
+      {listLoading && <p role="status">Cargando lista de solicitudes…</p>}
+      {!listLoading && !listError && solicitudes.length === 0 && <p role="status">No hay solicitudes disponibles para su perfil.</p>}
+      {(error || listError) && <div className="alert alert-danger" role="alert">{error || listError}
+        <button type="button" className="btn btn-secondary" onClick={() => { setListLoading(true); setFailure(null); setReload((n) => n + 1); }}>Reintentar</button>
+      </div>}
 
       {!!activeId && detail?.id !== Number(activeId) && !error && (
         <Skeleton className="module-panel" label="Cargando trazabilidad…" rows={8} />
       )}
 
-      {detail && (
+      {visibleDetail && detail && (
         <>
           {detail.status === 'rechazada' && rejectEvent && (
             <div
@@ -279,6 +306,12 @@ export default function FlujoPage() {
                       {detail.origin} → {detail.destination}
                     </strong>
                   </div>
+                  <dl className="trace-meta-grid">
+                    <div><dt>Solicitante</dt><dd>{[detail.requester?.first_name, detail.requester?.last_name].filter(Boolean).join(' ') || 'Sin datos del solicitante'}</dd></div>
+                    <div><dt>Conductor asignado</dt><dd>{[detail.route_sheet?.driver?.user?.first_name, detail.route_sheet?.driver?.user?.last_name].filter(Boolean).join(' ') || 'Sin conductor asignado'}</dd></div>
+                    <div><dt>Vehículo asignado</dt><dd>{detail.route_sheet?.vehicle?.plate || 'Sin vehículo asignado'}</dd></div>
+                    <div><dt>Próximo paso</dt><dd>{requestNextStep(detail)}</dd></div>
+                  </dl>
                   <dl className="flujo-summary-meta">
                     <div>
                       <dt>Número</dt>
@@ -291,6 +324,20 @@ export default function FlujoPage() {
                     <div>
                       <dt>Costo proyectado</dt>
                       <dd>{projectedCost}</dd>
+                    </div>
+                    <div>
+                      <dt>Constancia de fondos</dt>
+                      <dd>
+                        {detail.fund_declaration_accepted_at
+                          ? `Certificada por ${
+                              detail.fund_declaration_user
+                                ? `${detail.fund_declaration_user.first_name} ${detail.fund_declaration_user.last_name}`
+                                : 'el docente'
+                            } el ${formatDateTimeReadable(detail.fund_declaration_accepted_at.replace(' ', 'T'))} por USD ${Number(
+                              detail.fund_declaration_amount ?? 0,
+                            ).toFixed(2)}`
+                          : 'Sin declaración de fondos registrada'}
+                      </dd>
                     </div>
                   </dl>
                 </div>
@@ -314,7 +361,7 @@ export default function FlujoPage() {
                   </div>
                   <div>
                     <dt>Confirmados</dt>
-                    <dd>{participantsSummary.aceptados + participantsSummary.rechazados}</dd>
+                    <dd>{participantsSummary.aceptados}</dd>
                   </div>
                 </dl>
               </div>
@@ -329,6 +376,15 @@ export default function FlujoPage() {
                       id={`flujo-tab-${t.key}`}
                       aria-controls={`flujo-panel-${t.key}`}
                       aria-selected={tab === t.key}
+                      tabIndex={tab === t.key ? 0 : -1}
+                      onKeyDown={(event) => {
+                        const index = FLUJO_TABS.findIndex((item) => item.key === t.key);
+                        const next = event.key === 'ArrowRight' ? (index + 1) % FLUJO_TABS.length : event.key === 'ArrowLeft' ? (index + FLUJO_TABS.length - 1) % FLUJO_TABS.length : event.key === 'Home' ? 0 : event.key === 'End' ? FLUJO_TABS.length - 1 : null;
+                        if (next === null) return;
+                        event.preventDefault();
+                        setTab(FLUJO_TABS[next].key);
+                        document.getElementById(`flujo-tab-${FLUJO_TABS[next].key}`)?.focus();
+                      }}
                       className="flujo-tab"
                       onClick={() => setTab(t.key)}
                     >
@@ -385,7 +441,7 @@ export default function FlujoPage() {
                       <dd>
                         {detail.management_approver
                           ? `${detail.management_approver.first_name} ${detail.management_approver.last_name}`
-                          : 'Pendiente'}
+                          : detail.mobilization_type === 'interna' ? 'No aplica a movilizaciones internas' : 'Pendiente'}
                       </dd>
                     </div>
                   </dl>
@@ -463,7 +519,7 @@ export default function FlujoPage() {
                     <ul className="phase-bitacora">
                       {timeline.map((ev) => (
                         <li key={ev.id}>
-                          <strong>{ev.action.replace(/_/g, ' ')}</strong>
+                          <strong>{ACTION_LABEL[ev.action] ?? ev.action.replace(/_/g, ' ')}</strong>
                           <span>
                             {ev.user
                               ? `${ev.user.first_name} ${ev.user.last_name}`

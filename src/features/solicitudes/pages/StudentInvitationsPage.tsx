@@ -6,7 +6,7 @@ import { modulesApi } from '../../shared/api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import Skeleton from '@/components/Skeleton';
 import ConfirmModal from '@/components/ConfirmModal';
-import { REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { REQUEST_STATUS_LABEL, INVITATION_STATUS_LABEL, labelOf } from '@/lib/labels';
 
 interface InvitationRecord {
   id: number;
@@ -24,20 +24,21 @@ interface InvitationRecord {
     destination?: string;
     travel_reason?: string;
     departure_date?: string;
+    departure_time?: string | null;
     return_date?: string;
     status?: string;
     requester?: {
       first_name?: string;
       last_name?: string;
     };
+    route_sheet?: {
+      vehicle?: { plate?: string } | null;
+      driver?: { first_name?: string; last_name?: string } | null;
+    } | null;
   };
 }
 
-const INVITATION_STATUS_LABEL: Record<string, string> = {
-  invitado: 'Pendiente de respuesta',
-  aceptado: 'Aceptada',
-  rechazado: 'Rechazada',
-};
+const UNASSIGNED_LABEL = 'Por asignar';
 
 export default function StudentInvitationsPage() {
   const [reason, setReason] = useState<Record<number, string>>({});
@@ -85,6 +86,7 @@ export default function StudentInvitationsPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         badge="Mis Convocatorias"
         badgeVariant="indigo"
         title="Invitaciones a Comisiones Académicas"
@@ -141,8 +143,20 @@ export default function StudentInvitationsPage() {
             <div>
               <strong>{r.request?.destination}</strong>
               <p>
-                Docente: {r.request?.requester?.first_name}{' '}
+                Solicitante: {r.request?.requester?.first_name}{' '}
                 {r.request?.requester?.last_name}
+              </p>
+              <p>
+                Salida: {r.request?.departure_date ?? UNASSIGNED_LABEL}
+                {r.request?.departure_time ? ` ${r.request.departure_time.slice(0, 5)}` : ''}
+              </p>
+              <p>
+                Conductor:{' '}
+                {r.request?.route_sheet?.driver
+                  ? `${r.request.route_sheet.driver.first_name ?? ''} ${r.request.route_sheet.driver.last_name ?? ''}`.trim()
+                  : UNASSIGNED_LABEL}
+                {' · '}Vehículo (placa):{' '}
+                {r.request?.route_sheet?.vehicle?.plate ?? UNASSIGNED_LABEL}
               </p>
               <p className="ops-muted">
                 Estado: {INVITATION_STATUS_LABEL[r.invitation_status ?? r.status ?? 'invitado'] ?? (r.invitation_status ?? r.status ?? 'invitado')} · Solicitud:{' '}

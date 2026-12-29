@@ -10,8 +10,10 @@ type FormFields = {
   email: string;
   password: string;
   faculty_institution: string;
-  role_name: string;
 };
+
+// Docentes y trabajadores: @uleam.edu.ec; estudiantes: @live.uleam.edu.ec. El backend asigna el rol.
+const isInstitutionalEmail = (email: string) => /@(live\.)?uleam\.edu\.ec$/i.test(email);
 type FieldErrors = Partial<Record<keyof FormFields, string>>;
 
 const validate = (f: FormFields): FieldErrors => {
@@ -23,8 +25,11 @@ const validate = (f: FormFields): FieldErrors => {
   if (!f.last_name.trim()) errors.last_name = 'Ingrese sus apellidos';
   if (!f.email.trim()) errors.email = 'Ingrese su correo institucional';
   else if (!isValidEmail(f.email.trim())) errors.email = 'Ingrese un correo válido';
+  else if (!isInstitutionalEmail(f.email.trim()))
+    errors.email = 'Use su correo institucional (@uleam.edu.ec o @live.uleam.edu.ec)';
   if (!f.password) errors.password = 'Ingrese una contraseña';
   else if (f.password.length < 12) errors.password = 'La contraseña debe tener al menos 12 caracteres';
+  else if (f.password.length > 72) errors.password = 'La contraseña no puede tener más de 72 caracteres';
   if (!f.faculty_institution.trim()) errors.faculty_institution = 'Ingrese su facultad o institución';
   return errors;
 };
@@ -40,7 +45,6 @@ const Register: React.FC = () => {
     email: '',
     password: '',
     faculty_institution: 'FACULTAD DE CIENCIAS INFORMATICAS',
-    role_name: 'docente',
   });
 
   const [error, setError] = useState<string | null>(null);
@@ -144,6 +148,7 @@ const Register: React.FC = () => {
                 <input
                   id="first_name"
                   name="first_name"
+                  maxLength={100}
                   type="text"
                   placeholder="Ej. Juan"
                   value={formData.first_name}
@@ -160,6 +165,7 @@ const Register: React.FC = () => {
                 <input
                   id="last_name"
                   name="last_name"
+                  maxLength={100}
                   type="text"
                   placeholder="Ej. Pérez"
                   value={formData.last_name}
@@ -178,6 +184,7 @@ const Register: React.FC = () => {
                 <input
                   id="national_id"
                   name="national_id"
+                  maxLength={10}
                   type="text"
                   placeholder="0000000000"
                   value={formData.national_id}
@@ -195,6 +202,7 @@ const Register: React.FC = () => {
                 <input
                   id="phone_number"
                   name="phone_number"
+                  maxLength={20}
                   type="tel"
                   placeholder="+593 999 999 999"
                   inputMode="tel"
@@ -209,6 +217,7 @@ const Register: React.FC = () => {
                 <input
                   id="faculty_institution"
                   name="faculty_institution"
+                  maxLength={150}
                   type="text"
                   placeholder="Ej. Facultad de Ciencias Informáticas"
                   value={formData.faculty_institution}
@@ -220,25 +229,12 @@ const Register: React.FC = () => {
               {fieldError('faculty_institution')}
             </div>
             <div>
-              <label className="sl-label" htmlFor="role_name">Rol</label>
-              <div className="sl-field">
-                <select
-                  id="role_name"
-                  name="role_name"
-                  value={formData.role_name}
-                  onChange={handleChange}
-                >
-                  <option value="docente">Docente</option>
-                  <option value="estudiante">Estudiante</option>
-                </select>
-              </div>
-            </div>
-            <div>
               <label className="sl-label" htmlFor="email">Correo institucional</label>
               <div className="sl-field">
                 <input
                   id="email"
                   name="email"
+                  maxLength={100}
                   type="email"
                   placeholder="nombre@uleam.edu.ec"
                   value={formData.email}
@@ -248,6 +244,7 @@ const Register: React.FC = () => {
                   {...fieldProps('email')}
                 />
               </div>
+              <p className="sl-hint">Docentes y personal: @uleam.edu.ec · Estudiantes: @live.uleam.edu.ec</p>
               {fieldError('email')}
             </div>
             <div>
@@ -256,6 +253,7 @@ const Register: React.FC = () => {
                 <input
                   id="password"
                   name="password"
+                  maxLength={72}
                   type="password"
                   placeholder=""
                   value={formData.password}
@@ -266,8 +264,8 @@ const Register: React.FC = () => {
                   {...fieldProps('password')}
                 />
               </div>
+              <p className="sl-hint">Entre 12 y 72 caracteres.</p>
               {fieldError('password')}
-              <p className="sl-hint">Mínimo 12 caracteres.</p>
             </div>
 
             <button type="submit" className="sl-go" disabled={isSubmitting}>

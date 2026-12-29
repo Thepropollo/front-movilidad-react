@@ -1,6 +1,7 @@
+import { getAllRequestPages } from '@/lib/requestPages';
 import Pagination from '@/components/Pagination';
 import { usePaged } from '@/lib/usePaged';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Check, X, RefreshCw, AlertTriangle } from 'lucide-react';
 import api from '@/services/api';
 import HeroMetricCard from '@/components/HeroMetricCard';
@@ -12,15 +13,12 @@ import ProcessPhaseLine, {
 } from '@/features/shared/ProcessPhaseLine';
 import { useAlerts } from '@/context/AlertsContext';
 import { formatTripMoment } from '@/lib/datetime';
-import { labelOf } from '@/lib/labels';
+import { REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
 import { distinctFilterOptions } from '@/lib/selectFilters';
 import { matchesSearchTerms } from '@/lib/search';
 
 /** Etiquetas de la columna "Estado" del historial (igual que en la tabla). */
-const DECISION_LABEL: Record<string, string> = {
-  aprobado_gerencia: 'Aprobado',
-  rechazada: 'Rechazado',
-};
+const DECISION_LABEL = REQUEST_STATUS_LABEL;
 
 interface RequestData {
   id: number;
@@ -35,6 +33,7 @@ interface RequestData {
   estimated_days: number;
   projected_cost: number;
   status: string;
+  management_approver_id?: number | null;
   phases?: ProcessPhase[];
   requester?: {
     first_name: string;
@@ -44,6 +43,7 @@ interface RequestData {
 }
 
 const GerenciaPanel: React.FC = () => {
+  const actionBusy = useRef(false);
   const { refresh } = useAlerts();
   const [requests, setRequests] = useState<RequestData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -62,7 +62,7 @@ const GerenciaPanel: React.FC = () => {
     setLoading(true);
     setErrors(null);
     try {
-      const response = await api.get('/solicitudes', { params: { per_page: 100 } });
+      const response = await getAllRequestPages<RequestData>();
       setRequests(response.data.data);
       refresh();
     } catch (err: unknown) {
@@ -78,7 +78,7 @@ const GerenciaPanel: React.FC = () => {
 
   useEffect(() => {
     let ignore = false;
-    api.get('/solicitudes', { params: { per_page: 100 } })
+    getAllRequestPages<RequestData>()
       .then((res) => {
         if (!ignore) {
           setRequests(res.data.data);
@@ -106,7 +106,8 @@ const GerenciaPanel: React.FC = () => {
   };
 
   const executeApprove = async () => {
-    if (!confirmApproveId) return;
+    if (!confirmApproveId || actionBusy.current) return;
+    actionBusy.current = true;
     setLoading(true);
     setActionError(null);
     try {
@@ -119,6 +120,7 @@ const GerenciaPanel: React.FC = () => {
       const er = err as { response?: { data?: { message?: string } } };
       setActionError(er.response?.data?.message || 'Error al aprobar la solicitud.');
     } finally {
+      actionBusy.current = false;
       setLoading(false);
     }
   };
@@ -135,7 +137,8 @@ const GerenciaPanel: React.FC = () => {
 
   const executeReject = async () => {
     const id = confirmRejectId;
-    if (id === null) return;
+    if (id === null || actionBusy.current) return;
+    actionBusy.current = true;
     setLoading(true);
     setActionError(null);
     try {
@@ -151,6 +154,7 @@ const GerenciaPanel: React.FC = () => {
       const er = err as { response?: { data?: { message?: string } } };
       setActionError(er.response?.data?.message || 'Error al rechazar la solicitud.');
     } finally {
+      actionBusy.current = false;
       setLoading(false);
     }
   };
@@ -162,7 +166,7 @@ const GerenciaPanel: React.FC = () => {
   const processedRequests = useMemo(
     () =>
       requests.filter(
-        (r: RequestData) => r.status === 'aprobado_gerencia' || r.status === 'rechazada'
+        (r: RequestData) => r.mobilization_type === 'externa' && (r.management_approver_id != null || r.status === 'aprobado_gerencia')
       ),
     [requests]
   );
@@ -205,6 +209,7 @@ const GerenciaPanel: React.FC = () => {
       {/* Hero Metric Banner Card (Image 2 format) */}
       <div className="mb-6">
         <HeroMetricCard
+        as="h1"
           headline="Aprobaciones de la Gerencia Administrativa"
           author="Autorización Jerárquica de Movilización Externa y Viáticos Institucionales"
           metricValue={requests.length}
@@ -225,7 +230,7 @@ const GerenciaPanel: React.FC = () => {
       </div>
 
       {errors && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 flex items-center gap-3">
+        <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 flex items-center gap-3">
           <AlertTriangle className="shrink-0 text-red-600" size={22} />
           <p className="font-semibold text-sm">{errors}</p>
         </div>
@@ -260,7 +265,7 @@ const GerenciaPanel: React.FC = () => {
                 size={48}
               />
               <p className="text-gray-600 font-bold">¡Todo al día!</p>
-              <p className="text-gray-400 text-sm mt-1">
+              <p className="text-gray-600 text-sm mt-1">
                 No hay solicitudes de movilización externa pendientes de su
                 aprobación.
               </p>
@@ -274,18 +279,18 @@ const GerenciaPanel: React.FC = () => {
                 >
                   <div>
                     {/* Header Card */}
-                    <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <h3 className="text-lg font-bold text-primary">
+                    <div className="flex flex-wrap justify-between items-start gap-3 mb-4 min-w-0">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-lg font-bold text-primary break-words">
                           {req.origin} &rarr; {req.destination}
                         </h3>
                         {req.phases && req.phases.length > 0 && (
-                          <div className="mt-2">
+                          <div className="mt-2 overflow-x-auto max-w-full">
                             <ProcessPhaseLine phases={req.phases} compact />
                           </div>
                         )}
                       </div>
-                      <div className="text-right">
+                      <div className="text-right shrink-0">
                         <span className="text-xs text-gray-400 block uppercase font-bold">
                           Costo Proyectado
                         </span>
@@ -357,6 +362,7 @@ const GerenciaPanel: React.FC = () => {
                       <textarea
                         id={`rejection-justification-${req.id}`}
                         value={justification}
+                              maxLength={500}
                         onChange={(e) => setJustification(e.target.value)}
                         placeholder="Ingrese la justificación técnica del rechazo..."
                         className="w-full px-3 py-2 text-xs border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 text-gray-800"
@@ -461,7 +467,7 @@ const GerenciaPanel: React.FC = () => {
                   ))}
                 </select>
               </label>
-              <span className="text-xs text-slate-500 pb-2">
+              <span className="text-xs text-slate-600 pb-2">
                 {`${visibleHistory.length} de ${processedRequests.length}`}
               </span>
             </div>
@@ -504,22 +510,9 @@ const GerenciaPanel: React.FC = () => {
                           {req.estimated_days} día(s)
                         </td>
                         <td className="px-4 py-3.5">
-                          {req.status === 'aprobado_gerencia' ? (
-                            <span className="sgv-badge is-ok">
-                              Aprobado
-                            </span>
-                          ) : (
-                            <span
-                              className="sgv-badge is-danger cursor-help"
-                              title={
-                                req.travel_reason
-                                  .split('[RECHAZADO GERENCIA ADMINISTRATIVA: ')[1]
-                                  ?.replace(']', '') || 'Rechazado'
-                              }
-                            >
-                              Rechazado
-                            </span>
-                          )}
+                          <span className={`sgv-pill-capsule ${req.status === 'rechazada' ? 'is-danger' : 'is-info'}`}>
+                            {labelOf(REQUEST_STATUS_LABEL, req.status)}
+                          </span>
                         </td>
                       </tr>
                     ))}
