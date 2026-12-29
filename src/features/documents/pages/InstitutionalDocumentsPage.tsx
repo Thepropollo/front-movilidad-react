@@ -117,7 +117,7 @@ export default function InstitutionalDocumentsPage() {
   );
   const [orders, setOrders] = useState<Array<{ id: number }>>([]);
   const [issues, setIssues] = useState<Array<{ id: number }>>([]);
-  const [type, setType] = useState('orden_movilizacion');
+  const [selectedType, setType] = useState('orden_movilizacion');
   const [requestId, setRequestId] = useState<number | ''>('');
   const [workOrderId, setWorkOrderId] = useState<number | ''>('');
   const [issueLogId, setIssueLogId] = useState<number | ''>('');
@@ -139,7 +139,10 @@ export default function InstitutionalDocumentsPage() {
 
   const isSecretaria = roleIds.includes('secretaria');
   const isMechanic = roleIds.includes('mecanico');
-  const isDriver = roleIds.includes('conductor');
+
+  // El catálogo ya llega filtrado por los permisos del usuario.
+  const allowedTypes = useMemo(() => Object.keys(catalog), [catalog]);
+  const type = allowedTypes.includes(selectedType) ? selectedType : (allowedTypes[0] ?? '');
 
   const vinculos = VINCULOS_POR_FORMATO[type] ?? [];
   const usaSolicitud = vinculos.includes('request');
@@ -177,19 +180,6 @@ export default function InstitutionalDocumentsPage() {
     setGenMsg(null);
     setGenError(null);
   };
-
-  const allowedTypes = useMemo(() => {
-    const keys = Object.keys(catalog);
-    if (isSecretaria) return keys;
-    return keys.filter((key) => {
-      if (['orden_movilizacion', 'hoja_ruta'].includes(key)) return true;
-      if (['acta_entrega', 'orden_taller', 'provision_lubricantes', 'control_aceite'].includes(key))
-        return isMechanic;
-      if (key === 'libro_novedades') return isMechanic || isDriver;
-      if (key === 'informe_mensual') return roleIds.includes('gerencia_administrativa');
-      return false;
-    });
-  }, [catalog, isSecretaria, isMechanic, isDriver, roleIds]);
 
   const load = async () => {
     const [{ data: cat }, { data: list }, solicitudesRes] = await Promise.all([
