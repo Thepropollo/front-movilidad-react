@@ -74,6 +74,21 @@ type RequestDetail = {
   }>;
 };
 
+const ACTION_LABEL: Record<string, string> = {
+  SOLICITUD_CREADA: 'Solicitud creada',
+  SECRETARIA_AUTORIZA: 'Autorizada por Secretaría',
+  SECRETARIA_RECHAZA: 'Rechazada por Secretaría',
+  SECRETARIA_CIERRA: 'Cerrada por Secretaría',
+  GERENCIA_APRUEBA: 'Aprobada por Gerencia',
+  GERENCIA_RECHAZA: 'Rechazada por Gerencia',
+  CONDUCTOR_ACEPTA: 'Aceptada por conductor',
+  CONDUCTOR_RECHAZA: 'Rechazada por conductor',
+  ACEPTACION: 'Aceptación',
+  REASIGNACION: 'Reasignación',
+  ROUTE_SHEET_CREATED: 'Hoja de ruta creada',
+  HOJA_CERRADA_ADMINISTRATIVAMENTE: 'Hoja cerrada administrativamente',
+};
+
 type FlujoTab = 'solicitud' | 'asignacion' | 'historial';
 
 const FLUJO_TABS: Array<{ key: FlujoTab; label: string }> = [
@@ -326,7 +341,7 @@ export default function FlujoPage() {
                   </div>
                   <div>
                     <dt>Confirmados</dt>
-                    <dd>{participantsSummary.aceptados + participantsSummary.rechazados}</dd>
+                    <dd>{participantsSummary.aceptados}</dd>
                   </div>
                 </dl>
               </div>
@@ -484,7 +499,7 @@ export default function FlujoPage() {
                     <ul className="phase-bitacora">
                       {timeline.map((ev) => (
                         <li key={ev.id}>
-                          <strong>{ev.action.replace(/_/g, ' ')}</strong>
+                          <strong>{ACTION_LABEL[ev.action] ?? ev.action.replace(/_/g, ' ')}</strong>
                           <span>
                             {ev.user
                               ? `${ev.user.first_name} ${ev.user.last_name}`

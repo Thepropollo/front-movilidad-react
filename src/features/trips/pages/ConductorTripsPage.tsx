@@ -173,7 +173,7 @@ export default function ConductorTripsPage() {
         </div>
         {loading ? (
           <Skeleton label="Cargando asignaciones del conductor…" />
-        ) : error && trips.length === 0 ? (
+        ) : failed && trips.length === 0 ? (
           <div className="module-state text-center py-12" role="alert">
             <strong className="text-slate-900 block mb-1">No se pudieron cargar las asignaciones</strong>
             <p className="ops-muted text-xs ">Use «Actualizar» para intentarlo nuevamente.</p>

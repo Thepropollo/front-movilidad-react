@@ -360,21 +360,21 @@ const RequestForm: React.FC = () => {
         as="h1"
         title="Solicitud Oficial de Movilización y Simulación"
         description="Registre su requerimiento de movilización académica o administrativa. El sistema proyecta automáticamente los costos de comisión, viáticos fuera de sede y valida la disponibilidad institucional."
-        metricValue={historyLoading ? '—' : String(pastRequests.length)}
+        metricValue={historyLoading || historyError ? '—' : String(pastRequests.length)}
         metricLabel="MIS SOLICITUDES"
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
           label="En Revisión"
-          value={historyLoading ? '—' : pendingCount}
+          value={historyLoading || historyError ? '—' : pendingCount}
           tone={pendingCount > 0 ? 'warn' : 'neutral'}
           icon={<AlertTriangle size={18} />}
           hint={historyLoading ? 'Cargando solicitudes…' : pendingCount > 0 ? 'Pendiente Secretaría / Gerencia Administrativa' : 'Sin solicitudes en cola'}
         />
         <StatCard
           label="Aprobadas / Activas"
-          value={historyLoading ? '—' : approvedCount}
+          value={historyLoading || historyError ? '—' : approvedCount}
           tone="ok"
           icon={<CheckCircle size={18} />}
           hint="Con autorización institucional"
@@ -416,7 +416,7 @@ const RequestForm: React.FC = () => {
               {Object.entries(errors)
                 .filter(([k]) => k !== 'general')
                 .map(([k, v]) => (
-                  <li key={k}>{(v as string[]).join(', ')}</li>
+                  <li key={k}>{k}: {(v as string[]).join(', ')}</li>
                 ))}
             </ul>
           </div>

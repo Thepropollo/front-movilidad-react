@@ -370,11 +370,13 @@ export default function ParticipantsPage() {
 
             {studentsPagination && (
               <div className="participants-pagination">
-                <p className="ops-muted">
-                  Mostrando {studentsPagination.from ?? 0}–
-                  {studentsPagination.to ?? 0} ({studentsPagination.per_page} por
-                  página)
-                </p>
+                {studentsPagination.data.length > 0 && (
+                  <p className="ops-muted">
+                    Mostrando {studentsPagination.from ?? 0}–
+                    {studentsPagination.to ?? 0} ({studentsPagination.per_page} por
+                    página)
+                  </p>
+                )}
                 <div className="participants-pagination-actions">
                   <Button
                     type="button"

@@ -560,6 +560,7 @@ const WorkshopPanelPage: React.FC = () => {
               variant="gold"
               fullWidth={false}
               isLoading={orderSubmitting}
+              disabled={!mechanicId}
               onClick={handleCreateOrder}
             >
               Iniciar Orden
@@ -711,7 +712,7 @@ const WorkshopPanelPage: React.FC = () => {
               <div>
                 <p className="text-muted text-xs">Tipo de Reparación</p>
                 <p className="font-semibold text-primary capitalize">
-                  {selectedOrder.maintenance_type.replace('_', ' ')}
+                  {labelOf(MAINTENANCE_TYPE_LABEL, selectedOrder.maintenance_type)}
                 </p>
               </div>
             </div>

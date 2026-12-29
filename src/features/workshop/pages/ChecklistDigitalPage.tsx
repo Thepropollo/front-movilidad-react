@@ -284,7 +284,7 @@ const ChecklistDigitalPage: React.FC = () => {
           as="h1"
           headline="Inspección en Patio y Lista de Verificación"
           author="Control técnico de vehículos al despacho (salida) e ingreso (llegada) de comisiones."
-          metricValue={routeSheets.length}
+          metricValue={fetching || loadFailed ? '—' : routeSheets.length}
           metricLabel="Por Inspeccionar"
           actionLabel="Actualizar"
           actionLoading={fetching || loading}
@@ -454,7 +454,7 @@ const ChecklistDigitalPage: React.FC = () => {
                               : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                           }`}
                         >
-                          {level.toUpperCase()}
+                          {level === 'full' ? 'Lleno' : level}
                         </button>
                       ))}
                     </div>

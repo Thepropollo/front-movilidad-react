@@ -464,6 +464,8 @@ export default function FleetVehiclesPage() {
               <option value="disponible">Disponible</option>
               <option value="en_viaje">En viaje</option>
               <option value="en_taller">En taller</option>
+              <option value="mantenimiento">Mantenimiento</option>
+              <option value="bloqueado_aceite">Bloqueado por aceite</option>
               <option value="inactivo">Inactivo</option>
             </select>
           </div>

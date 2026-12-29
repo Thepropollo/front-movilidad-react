@@ -249,7 +249,7 @@ export default function ReassignPage() {
                 <div>
                   <span className="ops-muted text-xs block">Conductor actual</span>
                   <p className="text-sm font-semibold text-slate-800 m-0 mt-0.5">
-                    {t.driver?.user?.first_name || ''} {t.driver?.user?.last_name || ''}
+                    {[t.driver?.user?.first_name, t.driver?.user?.last_name].filter(Boolean).join(' ') || '—'}
                   </p>
                 </div>
                 <div>

@@ -20,6 +20,7 @@ import Input from '@/components/Input';
 import Button from '@/components/Button';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import { formatDateTimeReadable } from '@/lib/datetime';
+import { COMPENSATION_STATUS_LABEL } from '@/lib/labels';
 import { useAuth } from '@/context/AuthContext';
 import {
   fetchTeacherPendingLiquidations,
@@ -297,7 +298,7 @@ const TeacherLiquidationPage: React.FC = () => {
                     >
                       <div className="flex justify-between items-start gap-2 mb-2">
                         <span className="sgv-pill-capsule is-warn text-[10px]">
-                          {sheet.compensation?.payment_status === 'en_disputa' ? 'EN DISPUTA · CORREGIR COMPROBANTE' : sheet.compensation?.payment_status === 'confirmado_conductor' ? 'CONFIRMADA · PENDIENTE DE CIERRE' : 'RETORNADO'}
+                          {sheet.compensation?.payment_status === 'en_disputa' ? 'EN DISPUTA · CORREGIR COMPROBANTE' : sheet.compensation?.payment_status === 'confirmado_conductor' ? 'CONFIRMADA · PENDIENTE DE CIERRE' : (COMPENSATION_STATUS_LABEL[sheet.compensation?.payment_status ?? ''] ?? 'RETORNADO')}
                         </span>
                         <span className="text-[10px] text-slate-500">
                           Hoja #{sheet.id} · Solicitud #{sheet.request.id}
@@ -341,7 +342,7 @@ const TeacherLiquidationPage: React.FC = () => {
             ) : (
               <div className="flex flex-col gap-6">
                 {/* Desglose de Haberes del Conductor */}
-                <div className="sgv-dark-form-card p-6 sm:p-8 relative">
+                {(calc || canCalculate) && <div className="sgv-dark-form-card p-6 sm:p-8 relative">
                   <div className="sgv-dark-form-header">
                     <h2 className="sgv-dark-form-title flex items-center gap-2">
                       <Calculator size={22} className="text-secondary" />
@@ -485,7 +486,7 @@ const TeacherLiquidationPage: React.FC = () => {
                       </Button>
                     </form>
                   )}
-                </div>
+                </div>}
 
                 {calc && (
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs flex items-center gap-2 mt-4">

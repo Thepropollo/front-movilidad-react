@@ -310,7 +310,7 @@ const TransportAuditPanelPage: React.FC = () => {
                       <div>
                         <p className="text-gray-400">Ruta y Comisión</p>
                         <p className="font-bold text-primary">
-                          Manta → {selectedLiq.route_sheet.request.destination}
+                          {selectedLiq.route_sheet.request.origin || '—'} → {selectedLiq.route_sheet.request.destination}
                         </p>
                       </div>
                     </div>

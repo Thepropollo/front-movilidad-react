@@ -273,7 +273,7 @@ export default function UsersRolesPage() {
                               {self && <span className="font-normal text-slate-500"> (usted)</span>}
                             </span>
                             <span className="text-xs text-slate-500 block">{u.email}</span>
-                            <span className="text-xs text-slate-500 block">{u.job_title || "Cargo pendiente"} · {u.faculty_institution || "Facultad o institución pendiente"}</span>
+                            <span className="text-xs text-slate-500 block">{u.job_title || "Sin cargo registrado"} · {u.faculty_institution || "Sin facultad registrada"}</span>
                             {selfNote && <span className="text-xs text-slate-500 block">{selfNote}</span>}
                           </div>
                         </div>

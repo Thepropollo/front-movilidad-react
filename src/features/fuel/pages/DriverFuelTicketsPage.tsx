@@ -324,7 +324,7 @@ const DriverFuelTicketsPage: React.FC = () => {
               />
             </div>
 
-            {orders.length === 0 ? (
+            {orders.length === 0 && !failed ? (
               <div className="border-2 border-dashed border-gray-200 rounded-2xl p-12 text-center bg-gray-50/50">
                 <Fuel className="text-gray-300 mb-4 mx-auto" size={48} />
                 <p className="font-semibold text-gray-500">
@@ -439,8 +439,10 @@ const DriverFuelTicketsPage: React.FC = () => {
                                 Gal.
                               </span>
                               <span>
-                                Total Pagado: $
-                                {order.total_amount_paid?.toFixed(2)}
+                                Total Pagado:{' '}
+                                {order.total_amount_paid != null
+                                  ? `$${order.total_amount_paid.toFixed(2)}`
+                                  : '—'}
                               </span>
                             </div>
                           )}

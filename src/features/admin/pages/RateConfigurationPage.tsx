@@ -292,7 +292,7 @@ export default function RateConfigurationPage() {
                     disabled={savingId === rate.id}
                   >
                     <Save size={14} aria-hidden />
-                    <span>{savingId === rate.id ? '…' : 'Guardar'}</span>
+                    <span>{savingId === rate.id ? 'Guardando…' : 'Guardar'}</span>
                   </button>
                 </div>
                 <button

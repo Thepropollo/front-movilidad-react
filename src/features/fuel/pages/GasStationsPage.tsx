@@ -202,7 +202,7 @@ export default function GasStationsPage() {
         title="Convenios y Contratos de Combustible"
         description="Red de estaciones de servicio autorizadas, cupos mensuales asignados y vigencia contractual para la flota ULEAM."
         metricValue={stations.length ? `${Math.round((activeStations / stations.length) * 100)}%` : '—'}
-        metricLabel="VIGENCIA"
+        metricLabel="CONVENIOS ACTIVOS"
         actionLabel="Nueva Estación"
         onAction={openCreate}
       />

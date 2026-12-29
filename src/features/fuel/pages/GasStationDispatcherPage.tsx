@@ -344,8 +344,9 @@ const GasStationDispatcherPage: React.FC = () => {
                       <div>
                         <p className="text-muted text-xs">Conductor</p>
                         <p className="font-bold text-primary">
-                          {order.route_sheet.driver.user.first_name}{' '}
-                          {order.route_sheet.driver.user.last_name}
+                          {order.route_sheet?.driver?.user
+                            ? `${order.route_sheet.driver.user.first_name} ${order.route_sheet.driver.user.last_name}`
+                            : 'Sin conductor asignado'}
                         </p>
                         <p className="text-muted text-xs">
                           Hoja Ruta: #{order.route_sheet_id}

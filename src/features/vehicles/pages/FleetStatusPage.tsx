@@ -98,7 +98,7 @@ export default function FleetStatusPage() {
   });
 
   const upToDateCount = vehicles.filter((vehicle) => getOverallStatus(vehicle) === 'valid').length;
-  const attentionCount = vehicles.length - upToDateCount;
+  const expiringCount = vehicles.filter((vehicle) => getOverallStatus(vehicle) === 'expiring').length;
   const expiredCount = vehicles.filter((vehicle) =>
     VEHICLE_DOCUMENT_TYPES.some(({ type }) => getDocumentStatus(vehicle, type) === 'expired')
   ).length;
@@ -162,7 +162,7 @@ export default function FleetStatusPage() {
               </div>
               <div className="flex items-baseline justify-between">
                 <strong className="font-bold text-2xl text-amber-600 leading-none">
-                  {attentionCount}
+                  {expiringCount}
                 </strong>
                 <span className="text-[11px] text-amber-500 font-semibold">Atención requerida</span>
               </div>

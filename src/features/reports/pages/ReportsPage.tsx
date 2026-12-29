@@ -39,6 +39,18 @@ function formatCellValue(value: unknown, key?: string): string {
   return String(value ?? '—');
 }
 
+// Respaldo si el backend no envía headers: evita mostrar claves crudas como "km_inicio".
+const COLUMN_LABELS: Record<string, string> = {
+  id: 'No.', fecha: 'Fecha', hora: 'Hora', estado: 'Estado', estado_viaje: 'Estado',
+  respuesta_conductor: 'Respuesta', solicitante: 'Solicitante', destino: 'Destino',
+  origen: 'Origen', conductor: 'Conductor', placa: 'Placa', matricula: 'Matrícula',
+  vehiculo: 'Placa', unidad: 'Unidad', tipo: 'Tipo', facultad: 'Facultad',
+  km_inicio: 'Km inicio', km_inicial: 'Km ini', km_fin: 'Km fin', km_final: 'Km fin',
+  km_recorrido: 'Km recorrido', km_actual: 'Km actual', proximo_aceite: 'Próximo aceite',
+  proximo_cambio: 'Próximo cambio', costo_proyectado: 'Costo', combustible: 'Combustible',
+  descripcion: 'Novedades', detalle: 'Detalle', reporta: 'Reporta', autorizado_por: 'Autorizado por',
+};
+
 const KIND_META: Record<ReportKind, { code: string; title: string; help: string }> = {
   solicitudes: {
     code: 'PST-01-RPT-SOL',
@@ -90,6 +102,7 @@ export default function ReportsPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
 
   const available = useMemo(() => {
     // Reglas espejo de los permisos que exige el backend
@@ -158,18 +171,21 @@ export default function ReportsPage() {
   };
 
   const exportFile = async (format: 'csv' | 'pdf') => {
-    if (!kind) return;
+    if (!kind || exporting) return;
+    setExporting(format);
     try {
       await downloadReport(kind, format, filterParams());
     } catch {
       setError(`No se pudo descargar el archivo ${format.toUpperCase()}.`);
+    } finally {
+      setExporting(null);
     }
   };
 
   const rows = data?.rows || [];
   const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
   const columnLabel = (key: string) => data?.headers?.find((header) => header.key === key)?.label
-    ?? key.replaceAll('_', ' ');
+    ?? COLUMN_LABELS[key] ?? key.replaceAll('_', ' ');
   const statusSummary = data?.summary?.por_estado
     ? Object.entries(data.summary.por_estado as Record<string, number>)
     : [];
@@ -274,11 +290,11 @@ export default function ReportsPage() {
               <button type="button" className="btn btn-outline" onClick={() => setPreviewOpen(true)}>
                 <FileText size={16} aria-hidden /> Vista previa
               </button>
-              <button type="button" className="btn btn-uleam-sso" onClick={() => void exportFile('pdf')}>
-                <FileText size={16} aria-hidden /> Descargar PDF
+              <button type="button" className="btn btn-uleam-sso" onClick={() => void exportFile('pdf')} disabled={exporting !== null}>
+                <FileText size={16} aria-hidden /> {exporting === 'pdf' ? 'Generando PDF…' : 'Descargar PDF'}
               </button>
-              <button type="button" className="btn btn-outline" onClick={() => void exportFile('csv')}>
-                <Download size={16} aria-hidden /> Descargar Excel (CSV)
+              <button type="button" className="btn btn-outline" onClick={() => void exportFile('csv')} disabled={exporting !== null}>
+                <Download size={16} aria-hidden /> {exporting === 'csv' ? 'Generando CSV…' : 'Descargar Excel (CSV)'}
               </button>
             </div>
           </div>

@@ -293,6 +293,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
         {gpsEnabled && gpsError && <button type="button" className="btn btn-outline" onClick={() => setGpsRetry(n => n + 1)}>Reintentar GPS</button>}
         {sharing && publication?.kind === 'error' && <button type="button" className="btn btn-outline" onClick={() => publisherRef.current?.retry()}>Reintentar envío</button>}
       </div>
+      {(!gpsEnabled || !sharingId) && <p className="mt-2 text-xs" role="note">{!sharingId ? 'Para compartir ubicación, el viaje debe estar aceptado y en ruta.' : 'Active el GPS para poder compartir ubicación.'}</p>}
       <p className="mt-2 text-xs">Solo se comparte mientras el viaje está en ruta y esta pantalla permanece abierta. Al cambiar de viaje o salir, el envío se detiene.</p>
     </section>
   );
@@ -550,7 +551,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                 onClick={toggleVoice}
               >
                 {voiceOn ? <Volume2 size={22} /> : <VolumeX size={22} />}
-                {voiceOn ? 'Voz: on' : 'Voz: off'}
+                {voiceOn ? 'Voz: activada' : 'Voz: desactivada'}
               </button>
             )}
             <button type="button" className="driver-fs-btn" disabled={!live} onClick={() => setFollow((v) => !v)}>
@@ -586,7 +587,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
         as="h1"
         title="Navegación en Ruta y Registro de Paradas GPS"
         description="Siga la ruta paso a paso y registre las paradas con odómetro."
-        metricValue={selectedTrip ? `${progressPercent}%` : (live ? 'GPS ON' : 'SIN GPS')}
+        metricValue={selectedTrip ? `${progressPercent}%` : (live ? 'GPS activo' : 'SIN GPS')}
         metricLabel={selectedTrip ? 'PROGRESO DE RUTA' : 'ESTADO GPS'}
       />
 
@@ -667,9 +668,9 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
           {accepted.length === 0 && !loading ? (
             <div className="guide-empty">
               <Route className="guide-empty-icon" size={48} />
-              <p className="guide-empty-title">No tiene viajes aceptados</p>
+              <p className="guide-empty-title">{error ? 'No se pudieron cargar sus viajes' : 'No tiene viajes aceptados'}</p>
               <p className="guide-empty-sub">
-                Acepte una asignación en «Mis viajes» para ver su ruta aquí.
+                {error ?? 'Acepte una asignación en «Mis viajes» para ver su ruta aquí.'}
               </p>
             </div>
           ) : (
@@ -720,6 +721,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                   )}
                   Registrar parada aquí
                 </button>
+                {(!sharingId || !gpsEnabled || !live) && <p className="guide-gps-warn">Para registrar con GPS: viaje aceptado y en ruta, GPS activo y señal disponible.</p>}
               </div>
               {building && (
                 <div className="map-loading" role="status">
@@ -950,6 +952,7 @@ export default function ConductorRouteMapPage({ fullscreen = false }: { fullscre
                   )}
                   Guardar parada
                 </button>
+                {!sharingId && <p className="guide-gps-warn">Para guardar paradas, el viaje debe estar aceptado y en ruta.</p>}
                 {live ? (
                   <p className="guide-gps-ok">
                     <LocateFixed size={14} /> GPS en vivo: {live.lat.toFixed(5)},{' '}

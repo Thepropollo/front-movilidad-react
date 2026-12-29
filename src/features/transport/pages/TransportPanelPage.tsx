@@ -81,6 +81,16 @@ interface DriverData {
   is_selectable: boolean;
 }
 
+// Etiquetas de status_label no disponibles (available/on_trip se tratan aparte)
+const STATUS_LABEL: Record<string, string> = {
+  in_maintenance: 'En taller',
+  inactive: 'Inactivo',
+  blocked_oil: 'Requiere aceite',
+  no_points: 'Sin puntos',
+  expired_license: 'Licencia vencida',
+  no_license: 'Sin licencia',
+};
+
 const TransportPanel: React.FC = () => {
   const { refresh } = useAlerts();
   const submitting = useRef(false);
@@ -347,9 +357,9 @@ const TransportPanel: React.FC = () => {
         />
         <StatCard
           label="Bloqueados / Taller"
-          value={vehicles.filter((v) => !v.is_selectable).length}
+          value={vehicles.filter((v) => !v.is_selectable && v.status_label !== 'on_trip').length}
           icon={<ShieldAlert size={16} />}
-          tone={vehicles.filter((v) => !v.is_selectable).length > 0 ? 'warn' : 'neutral'}
+          tone={vehicles.filter((v) => !v.is_selectable && v.status_label !== 'on_trip').length > 0 ? 'warn' : 'neutral'}
         />
       </div>
 
@@ -550,13 +560,13 @@ const TransportPanel: React.FC = () => {
 
               {/* Scrollable selectors */}
               <div className="flex-1 overflow-y-auto space-y-6 pr-1">
-                {(vehicles.every((v) => !v.is_selectable) ||
-                  drivers.every((d) => !d.is_selectable)) && (
+                {((vehicles.length > 0 && vehicles.every((v) => !v.is_selectable)) ||
+                  (drivers.length > 0 && drivers.every((d) => !d.is_selectable))) && (
                   <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-sm">
                     No hay recursos disponibles para emitir hoja de ruta.
-                    {vehicles.every((v) => !v.is_selectable) &&
+                    {vehicles.length > 0 && vehicles.every((v) => !v.is_selectable) &&
                       ' Todos los vehículos están en viaje, taller o bloqueados.'}
-                    {drivers.every((d) => !d.is_selectable) &&
+                    {drivers.length > 0 && drivers.every((d) => !d.is_selectable) &&
                       ' No hay conductores habilitados.'}
                   </div>
                 )}
@@ -568,15 +578,17 @@ const TransportPanel: React.FC = () => {
                     1. Seleccione Vehículo Institucional
                   </h3>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {vehicles.map((veh) => {
                       const isSelected = selectedVehicleId === veh.id;
                       return (
                         <article
                           key={veh.id}
-                          className={`p-3.5 rounded-lg border text-left transition relative ${
+                          className={`h-full p-3.5 rounded-lg border text-left transition relative ${
                             !veh.is_selectable
-                              ? 'bg-gray-50 border-red-200'
+                              ? veh.status_label === 'on_trip'
+                                ? 'bg-amber-50/50 border-amber-300'
+                                : 'bg-gray-50 border-red-200'
                               : isSelected
                                 ? 'border-secondary bg-secondary/5 ring-1 ring-secondary cursor-pointer'
                                 : 'border-gray-200 hover:border-gray-300 cursor-pointer bg-white'
@@ -607,7 +619,7 @@ const TransportPanel: React.FC = () => {
                                 ? 'Operativo'
                                 : veh.status_label === 'on_trip'
                                   ? (veh.active_assignments?.some(assignment => assignment.trip_status === 'en_ruta') ? 'En ruta' : 'Asignado / no disponible')
-                                  : 'Bloqueado'}
+                                  : (STATUS_LABEL[veh.status_label] ?? 'No disponible')}
                             </span>
                           </div>
 
@@ -623,12 +635,6 @@ const TransportPanel: React.FC = () => {
                             </span>
                           </div>
 
-                          {!veh.is_selectable && (
-                            <div className="mt-2.5 pt-1.5 border-t border-red-100 flex items-center gap-1.5 text-red-700 text-[10px] font-bold uppercase">
-                              <ShieldAlert size={12} />
-                              <span>{veh.status_details}</span>
-                            </div>
-                          )}
                           </button>
                           <ResourceAssignments assignments={veh.active_assignments || []} resource="vehicle" unavailable={veh.status_label === 'on_trip'} />
                         </article>
@@ -652,7 +658,9 @@ const TransportPanel: React.FC = () => {
                           key={dri.id}
                           className={`p-3.5 rounded-lg border text-left transition relative ${
                             !dri.is_selectable
-                              ? 'bg-gray-50 border-red-200'
+                              ? dri.status_label === 'on_trip'
+                                ? 'bg-amber-50/50 border-amber-300'
+                                : 'bg-gray-50 border-red-200'
                               : isSelected
                                 ? 'border-secondary bg-secondary/5 ring-1 ring-secondary cursor-pointer'
                                 : 'border-gray-200 hover:border-gray-300 cursor-pointer bg-white'
@@ -679,12 +687,14 @@ const TransportPanel: React.FC = () => {
                               className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                                 dri.status_label === 'available'
                                   ? 'bg-green-100 text-green-800'
-                                  : 'bg-red-100 text-red-800'
+                                  : dri.status_label === 'on_trip'
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : 'bg-red-100 text-red-800'
                               }`}
                             >
                               {dri.status_label === 'available'
                                 ? 'Habilitado'
-                                : dri.status_label === 'on_trip' ? (dri.active_assignments?.some(assignment => assignment.trip_status === 'en_ruta') ? 'En ruta' : 'Asignado / no disponible') : 'Bloqueado'}
+                                : dri.status_label === 'on_trip' ? (dri.active_assignments?.some(assignment => assignment.trip_status === 'en_ruta') ? 'En ruta' : 'Asignado / no disponible') : (STATUS_LABEL[dri.status_label] ?? 'No disponible')}
                             </span>
                           </div>
 

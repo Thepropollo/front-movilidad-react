@@ -263,7 +263,11 @@ export default function InstitutionalDocumentsPage() {
         issue_log_id: usaNovedad ? issueLogId || undefined : undefined,
       });
       setGenMsg('Documento guardado. Puede descargar el original o abrir la vista en PDF.');
-      await load();
+      try {
+        await load();
+      } catch {
+        setError('El documento se guardó, pero no se pudo actualizar la lista. Recargue la página.');
+      }
       if (data.document) await openDocument(data.document);
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } };
@@ -450,7 +454,7 @@ export default function InstitutionalDocumentsPage() {
                       <td className="font-semibold text-slate-800">#{d.id}</td>
                       <td>
                         <span className="font-semibold text-primary block">
-                          {catalog[d.document_type]?.label || d.document_type}
+                          {catalog[d.document_type]?.label || 'Formato institucional'}
                         </span>
                         <span className="text-xs text-slate-500">
                           {catalog[d.document_type]?.code || 'DOC-ULEAM'}
@@ -474,6 +478,7 @@ export default function InstitutionalDocumentsPage() {
                       </td>
                       <td className="text-right">
                         <div className="inline-flex items-center gap-1.5 justify-end">
+                          {!d.can_download && <span className="text-xs text-slate-500">Sin archivo disponible</span>}
                           {d.can_download && (
                             <button
                               type="button"

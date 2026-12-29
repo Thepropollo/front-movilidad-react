@@ -21,15 +21,13 @@ export default function SuppliesPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(
-    () =>
-      modulesApi
-        .supplies({ q: query.q || undefined, page: query.page })
-        .then(({ data }) => setResult(data))
-        .catch((err: unknown) => setError(adminErrorMessage(err)))
-        .finally(() => setLoading(false)),
-    [query],
-  );
+  const load = useCallback(() => {
+    return modulesApi
+      .supplies({ q: query.q || undefined, page: query.page })
+      .then(({ data }) => { setError(null); setResult(data); })
+      .catch((err: unknown) => setError(adminErrorMessage(err)))
+      .finally(() => setLoading(false));
+  }, [query]);
 
   useEffect(() => {
     void load();
@@ -59,7 +57,7 @@ export default function SuppliesPage() {
         badge="Taller"
         title="Materiales de taller"
         description="Registre cada tanda que llega al taller y revise cuándo entró y salió cada material."
-        metricValue={loading ? '—' : supplies.length}
+        metricValue={loading ? '—' : summary.total}
         metricLabel="MATERIALES"
         metricHint={summary.agotados + summary.bajos > 0 ? `${summary.agotados} agotados · ${summary.bajos} con stock bajo` : undefined}
         actionLabel="Registrar ingreso"

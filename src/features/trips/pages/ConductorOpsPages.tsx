@@ -104,7 +104,7 @@ export function ConductorPaymentsPage() {
         badgeVariant="emerald"
         title="Liquidación de Haberes y Viáticos"
         description="Confirme o dispute los montos de sus comisiones de viaje. Revise el detalle liquidado por movilización, alimentación y alojamiento institucional."
-        metricValue={`$${summary.total_payout.toFixed(2)}`}
+        metricValue={failed ? '—' : `$${summary.total_payout.toFixed(2)}`}
         metricLabel="TOTAL LIQUIDADO"
         actionLabel="Actualizar"
         onAction={load}
@@ -375,7 +375,7 @@ export function ConductorNoveltyPage() {
               <div className="vehicle-summary-stats">
                 <div>
                   <span>Próx. mantenimiento</span>
-                  <strong>{v.next_oil_change_mileage}</strong>
+                  <strong>{v.next_oil_change_mileage} km</strong>
                 </div>
               </div>
             </div>
@@ -471,10 +471,12 @@ export function ConductorNoveltyPage() {
 export function ConductorVehiclePage() {
   const [data, setData] = useState<DriverVehicleResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     void modulesApi
       .myVehicle()
-      .then((r) => setData(r.data))
+      .then((r) => { setData(r.data); setFailed(false); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, []);
   return (
@@ -489,16 +491,18 @@ export function ConductorVehiclePage() {
       />
       <div className="module-panel">
         {!data?.vehicle ? (
-          <p>{loading ? 'Cargando asignación…' : data?.message || 'Sin asignación activa.'}</p>
+          <p role={failed ? 'alert' : undefined}>
+            {loading ? 'Cargando asignación…' : failed ? 'No se pudo consultar su vehículo. Recargue la página.' : data?.message || 'Sin asignación activa.'}
+          </p>
         ) : (
           <>
             <p>
               <strong>{data.vehicle.plate}</strong> · {data.vehicle.brand}{' '}
               {data.vehicle.model}
             </p>
-            <p>Km actual: {data.vehicle.current_mileage}</p>
-            <p>Próximo mantenimiento: {data.vehicle.next_oil_change_mileage}</p>
-            <p>Km restantes: {data.km_to_maintenance}</p>
+            <p>Km actual: {data.vehicle.current_mileage} km</p>
+            <p>Próximo mantenimiento: {data.vehicle.next_oil_change_mileage} km</p>
+            <p>Km restantes: {data.km_to_maintenance} km</p>
             {data.maintenance_due && (
               <p className="alert alert-danger">
                 Mantenimiento vencido por kilometraje.
@@ -518,11 +522,13 @@ export function MechanicHistoryPage() {
   const [type, setType] = useState('todos');
   const [status, setStatus] = useState('abierta');
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     void modulesApi
       .workOrders()
-      .then((r) => setRows(r.data || []))
+      .then((r) => { setRows(r.data || []); setFailed(false); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, []);
 
@@ -615,7 +621,7 @@ export function MechanicHistoryPage() {
 
         {filtered.length === 0 ? (
           <p className="ops-muted" style={{ textAlign: 'center', padding: 24 }}>
-            {loading ? 'Cargando órdenes…' : 'No hay órdenes de trabajo con esos filtros.'}
+            {loading ? 'Cargando órdenes…' : failed ? 'No se pudieron cargar las órdenes de trabajo.' : 'No hay órdenes de trabajo con esos filtros.'}
           </p>
         ) : (
           <div className="table-scroll">
@@ -712,7 +718,8 @@ export function LubricantsPage() {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState({ q: '', category: 'todos', status: 'todos', page: 1 });
   const [loading, setLoading] = useState(true);
-  const change = (next: Partial<typeof query>) => setQuery((current) => ({ ...current, page: 1, ...next }));
+  const [failed, setFailed] = useState(false);
+  const change =(next: Partial<typeof query>) => setQuery((current) => ({ ...current, page: 1, ...next }));
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -733,8 +740,9 @@ export function LubricantsPage() {
         per_page: 12,
       })
       .then((r) => {
-        if (!ignore) setResult(r.data);
+        if (!ignore) { setResult(r.data); setFailed(false); }
       })
+      .catch(() => { if (!ignore) setFailed(true); })
       .finally(() => setLoading(false));
     return () => {
       ignore = true;
@@ -825,7 +833,7 @@ export function LubricantsPage() {
 
         {rows.length === 0 ? (
           <p className="ops-muted" style={{ textAlign: 'center', padding: 24 }}>
-            {loading ? 'Cargando insumos…' : 'No se encontraron insumos con esos filtros.'}
+            {loading ? 'Cargando insumos…' : failed ? 'No se pudieron cargar los insumos.' : 'No se encontraron insumos con esos filtros.'}
           </p>
         ) : (
           <div className="supply-grid">
@@ -1321,8 +1329,8 @@ export function TripDetailPage() {
                   </div>
                 </>
               ) : (
-                <div className="module-state" role="status">
-                  <p>Seleccione un viaje para ver sus detalles.</p>
+                <div className="module-state" role={error ? 'alert' : 'status'}>
+                  <p>{error ?? 'Seleccione un viaje para ver sus detalles.'}</p>
                 </div>
               )}
             </aside>

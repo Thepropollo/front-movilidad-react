@@ -6,7 +6,7 @@ import { modulesApi } from '../../shared/api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import Skeleton from '@/components/Skeleton';
 import ConfirmModal from '@/components/ConfirmModal';
-import { REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { REQUEST_STATUS_LABEL, INVITATION_STATUS_LABEL, labelOf } from '@/lib/labels';
 
 interface InvitationRecord {
   id: number;
@@ -32,12 +32,6 @@ interface InvitationRecord {
     };
   };
 }
-
-const INVITATION_STATUS_LABEL: Record<string, string> = {
-  invitado: 'Pendiente de respuesta',
-  aceptado: 'Aceptada',
-  rechazado: 'Rechazada',
-};
 
 export default function StudentInvitationsPage() {
   const [reason, setReason] = useState<Record<number, string>>({});
@@ -142,7 +136,7 @@ export default function StudentInvitationsPage() {
             <div>
               <strong>{r.request?.destination}</strong>
               <p>
-                Docente: {r.request?.requester?.first_name}{' '}
+                Solicitante: {r.request?.requester?.first_name}{' '}
                 {r.request?.requester?.last_name}
               </p>
               <p className="ops-muted">
