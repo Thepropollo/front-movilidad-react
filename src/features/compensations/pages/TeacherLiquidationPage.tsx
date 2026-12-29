@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom';
+import ConfirmModal from '@/components/ConfirmModal';
 import Pagination from '@/components/Pagination';
 import { usePaged } from '@/lib/usePaged';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   FileText,
   ClipboardList,
@@ -18,6 +20,7 @@ import {
 import Button from '@/components/Button';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import { formatDateTimeReadable } from '@/lib/datetime';
+import { COMPENSATION_STATUS_LABEL } from '@/lib/labels';
 import { useAuth } from '@/context/AuthContext';
 import {
   fetchTeacherPendingLiquidations,
@@ -46,43 +49,61 @@ const TeacherLiquidationPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [confirmReceipt, setConfirmReceipt] = useState(false);
+  const mayRegisterReceipt = !['confirmado_conductor', 'verificado_movilidad'].includes(selectedSheet?.compensation?.payment_status ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [zeroConfirmOpen, setZeroConfirmOpen] = useState(false);
+  const submittingRef = useRef(false);
+  const selectionVersion = useRef(0);
 
   // Un total de $0 suele indicar horas o fechas mal registradas: se pide confirmación explícita.
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (calc && calc.total_payout === 0) {
-      setZeroConfirmOpen(true);
-      return;
-    }
-    void submitLiquidationNow();
-  };
-
-  const submitLiquidationNow = async () => {
-    setZeroConfirmOpen(false);
-    if (!selectedSheet) return;
+    if (!selectedSheet || !calc || !canCalculate || !mayRegisterReceipt || submittingRef.current) return;
     if (!receiptFile) {
       setErrorMsg('Adjunte el comprobante de pago (PDF o imagen).');
       return;
     }
+    if (calc.total_payout === 0) {
+      setZeroConfirmOpen(true);
+      return;
+    }
+    setConfirmReceipt(true);
+  };
+
+  const registerReceipt = async () => {
+    setZeroConfirmOpen(false);
+    if (!selectedSheet || !calc || !canCalculate || !mayRegisterReceipt || !receiptFile || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
       const { path } = await uploadCompensationReceipt(receiptFile);
       const result = await submitLiquidation(selectedSheet.id, { comprobante_pago_url: path });
+      setConfirmReceipt(false);
+      setSelectedSheet(current => current ? { ...current, compensation: result.compensation } : null);
+      setSheets(current => current.map(sheet => sheet.id === selectedSheet.id ? { ...sheet, compensation: result.compensation } : sheet));
       setSuccessMsg(result.message || 'Liquidación registrada.');
       setReceiptFile(null);
     } catch (err: unknown) {
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(er.response?.data?.message || 'No se pudo registrar la liquidación.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
   const loadSheets = async () => {
+    if (submittingRef.current) return;
+    selectionVersion.current += 1;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setReceiptFile(null);
+    setSelectedSheet(null);
+    setCalc(null);
+    setCalculating(false);
     try {
       setLoading(true);
       const data = await fetchTeacherPendingLiquidations();
@@ -120,10 +141,14 @@ const TeacherLiquidationPage: React.FC = () => {
       });
     return () => {
       ignore = true;
+      selectionVersion.current += 1;
     };
   }, []);
 
   const handleSelectSheet = async (sheet: RouteSheetSummary) => {
+    if (submittingRef.current) return;
+    const version = ++selectionVersion.current;
+    setReceipt('');
     setSelectedSheet(sheet);
     setCalc(null);
     setErrorMsg(null);
@@ -137,8 +162,9 @@ const TeacherLiquidationPage: React.FC = () => {
     setCalculating(true);
     try {
       const calculation = await calculateCompensation(sheet.id);
-      setCalc(calculation);
+      if (selectionVersion.current === version) setCalc(calculation);
     } catch (err: unknown) {
+      if (selectionVersion.current !== version) return;
       console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(
@@ -146,7 +172,7 @@ const TeacherLiquidationPage: React.FC = () => {
           'Error al calcular los haberes de la comisión.'
       );
     } finally {
-      setCalculating(false);
+      if (selectionVersion.current === version) setCalculating(false);
     }
   };
 
@@ -157,18 +183,25 @@ const TeacherLiquidationPage: React.FC = () => {
       className="wide-container mx-auto"
       style={{ textAlign: 'left' }}
     >
+      <ConfirmModal isOpen={confirmReceipt} title="Revisar comprobante de liquidación"
+        message={<><p>Hoja #{selectedSheet?.id} · Solicitud #{selectedSheet?.request.id} · {selectedSheet?.vehicle.plate}. Total calculado: ${Number(calc?.total_payout ?? 0).toFixed(2)}.</p><p className="break-all">Archivo: {receiptFile?.name}</p><p>Se registrará el comprobante para revisión. Esta acción no realiza una transferencia bancaria.</p>{errorMsg && <span role="alert">{errorMsg}</span>}</>}
+        confirmLabel="Registrar comprobante" cancelLabel="Volver a revisar" isLoading={submitting}
+        onConfirm={() => void registerReceipt()} onCancel={() => { if (!submittingRef.current) setConfirmReceipt(false); }} />
+      {canCalculate && <p className="mb-4"><Link className="underline" to="/app/secretaria/economico">Ir a revisar y cerrar liquidaciones</Link></p>}
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
           <p className="text-muted mt-1">
-            Consulte las comisiones pendientes de cierre. Adjunte el comprobante de pago al registrar cada liquidación.
+            {canCalculate
+              ? 'Seleccione un viaje con llegada registrada, revise el cálculo y adjunte el comprobante de pago. La aprobación y el cierre se realizan desde la revisión de compensaciones.'
+              : 'Consulte sus comisiones pendientes de cierre. Secretaría registra y revisa las compensaciones.'}
           </p>
         </div>
         <button
           type="button"
           className="btn btn-outline"
           onClick={() => void loadSheets()}
-          disabled={loading}
+          disabled={loading || submitting}
         >
           <RefreshCw size={16} aria-hidden /> Actualizar
         </button>
@@ -242,11 +275,13 @@ const TeacherLiquidationPage: React.FC = () => {
               </h2>
               <p className="text-slate-500 text-xs mb-4">
                 {canCalculate
-                  ? 'Selecciona una comisión finalizada para calcular los haberes del conductor.'
+                  ? 'Seleccione un viaje con llegada registrada para calcular los haberes del conductor.'
                   : 'Esta cuenta puede consultar las comisiones. El cálculo corresponde a Secretaría.'}
               </p>
 
-              {sheets.length === 0 ? (
+              {errorMsg && sheets.length === 0 ? (
+                <p role="alert">No se pudo obtener el listado. Use Actualizar para volver a intentarlo.</p>
+              ) : sheets.length === 0 ? (
                 <div className="border border-dashed border-slate-200 rounded-xl p-6 text-center bg-slate-50/50">
                   <FileCheck className="text-slate-500 mb-2 mx-auto" size={32} />
                   <p className="font-semibold text-slate-600 text-xs">
@@ -261,6 +296,9 @@ const TeacherLiquidationPage: React.FC = () => {
                   {sheetsPage.rows.map((sheet) => (
                     <button
                       key={sheet.id}
+                      type="button"
+                      disabled={submitting}
+                      aria-pressed={selectedSheet?.id === sheet.id}
                       onClick={() => handleSelectSheet(sheet)}
                       aria-label={`${canCalculate ? 'Calcular' : 'Consultar'} comisión ${sheet.id}: ${sheet.request.destination}`}
                       className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
@@ -271,17 +309,20 @@ const TeacherLiquidationPage: React.FC = () => {
                     >
                       <div className="flex justify-between items-start gap-2 mb-2">
                         <span className="sgv-pill-capsule is-warn text-[10px]">
-                          RETORNADO
+                          {sheet.compensation?.payment_status === 'en_disputa' ? 'EN DISPUTA · CORREGIR COMPROBANTE' : sheet.compensation?.payment_status === 'confirmado_conductor' ? 'CONFIRMADA · PENDIENTE DE CIERRE' : (COMPENSATION_STATUS_LABEL[sheet.compensation?.payment_status ?? ''] ?? 'RETORNADO')}
                         </span>
                         <span className="text-[10px] text-slate-500">
-                          ID #{sheet.id}
+                          Hoja #{sheet.id} · Solicitud #{sheet.request.id}
                         </span>
                       </div>
                       <p className="font-bold text-slate-900 text-sm">
-                        Destino: {sheet.request.destination}
+                        {sheet.request.origin} → {sheet.request.destination}
                       </p>
                       <p className="text-slate-500 text-xs mt-1">
-                        Chofer: {sheet.driver.user.first_name}{' '}
+                        Solicitante: {sheet.request.requester ? `${sheet.request.requester.first_name} ${sheet.request.requester.last_name}` : 'No registrado'}
+                      </p>
+                      <p className="text-slate-500 text-xs mt-1">
+                        Conductor: {sheet.driver.user.first_name}{' '}
                         {sheet.driver.user.last_name}
                       </p>
                       <p className="text-slate-500 text-xs">
@@ -312,7 +353,7 @@ const TeacherLiquidationPage: React.FC = () => {
             ) : (
               <div className="flex flex-col gap-6">
                 {/* Desglose de Haberes del Conductor */}
-                <div className="sgv-dark-form-card p-6 sm:p-8 relative">
+                {(calc || canCalculate) && <div className="sgv-dark-form-card p-6 sm:p-8 relative">
                   <div className="sgv-dark-form-header">
                     <h2 className="sgv-dark-form-title flex items-center gap-2">
                       <Calculator size={22} className="text-secondary" />
@@ -446,7 +487,13 @@ const TeacherLiquidationPage: React.FC = () => {
                     </div>
                   ) : null}
 
-                  {calc && canCalculate && (
+                  {(selectedSheet.compensation?.payment_dispute_reason || selectedSheet.compensation?.dispute_observation) && (
+                    <p role="status" className="alert alert-warning mt-4">
+                      Observación del conductor: {selectedSheet.compensation.payment_dispute_reason || selectedSheet.compensation.dispute_observation}
+                    </p>
+                  )}
+                  {calc && canCalculate && !mayRegisterReceipt && <p role="status" className="mt-4">El conductor ya confirmó esta liquidación. El comprobante está protegido. <Link className="underline" to="/app/secretaria/economico">Continuar con la revisión y cierre</Link>.</p>}
+                  {calc && canCalculate && mayRegisterReceipt && (
                     <form onSubmit={handleFormSubmit} className="flex flex-col gap-4 mt-6">
                       <div className="flex flex-col gap-2">
                         <span className="text-sm font-semibold text-gray-700">
@@ -473,7 +520,7 @@ const TeacherLiquidationPage: React.FC = () => {
                       </Button>
                     </form>
                   )}
-                </div>
+                </div>}
 
                 {calc && (
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs flex items-center gap-2 mt-4">
@@ -495,7 +542,7 @@ const TeacherLiquidationPage: React.FC = () => {
         confirmLabel="Registrar de todos modos"
         variant="danger"
         isLoading={submitting}
-        onConfirm={() => void submitLiquidationNow()}
+        onConfirm={() => void registerReceipt()}
         onCancel={() => setZeroConfirmOpen(false)}
       />
     </div>

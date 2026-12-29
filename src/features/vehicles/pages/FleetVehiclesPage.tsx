@@ -275,6 +275,7 @@ export default function FleetVehiclesPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         title="Vehículos"
         description="Unidades de la flota, kilometraje y estado operativo."
         metricValue={vehicles.length ? `${Math.round((availableCount / vehicles.length) * 100)}%` : '—'}
@@ -463,6 +464,8 @@ export default function FleetVehiclesPage() {
               <option value="disponible">Disponible</option>
               <option value="en_viaje">En viaje</option>
               <option value="en_taller">En taller</option>
+              <option value="mantenimiento">Mantenimiento</option>
+              <option value="bloqueado_aceite">Bloqueado por aceite</option>
               <option value="inactivo">Inactivo</option>
             </select>
           </div>

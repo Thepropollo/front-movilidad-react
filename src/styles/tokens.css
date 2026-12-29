@@ -16,7 +16,7 @@
   --n-200: #dfe4ea; /* borde sutil */
   --n-300: #c7cfd9; /* borde fuerte */
   --n-400: #98a4b3;
-  --n-500: #6b7a8c; /* texto apagado 4.9:1 */
+  --n-500: #526277; /* texto secundario con contraste reforzado */
   --n-600: #4e5c6e;
   --n-700: #36424f;
   --n-800: #212a35;
@@ -38,7 +38,7 @@
 
   /* ---------- Celeste (seleccionado, en curso, información) ---------- */
   --sky-700: #0f6f8f;
-  --sky-600: #1486ad; /* texto sobre blanco 4.6:1 */
+  --sky-600: #0e7490; /* texto sobre blanco con contraste reforzado */
   --sky-500: #22a3cf;
   --sky-100: #d9f0f8;
   --sky-50: #ebf7fb;

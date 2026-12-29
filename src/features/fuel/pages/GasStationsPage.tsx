@@ -196,12 +196,13 @@ export default function GasStationsPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         badge="Flota y Combustible"
         badgeVariant="indigo"
         title="Convenios y Contratos de Combustible"
         description="Red de estaciones de servicio autorizadas, cupos mensuales asignados y vigencia contractual para la flota ULEAM."
         metricValue={stations.length ? `${Math.round((activeStations / stations.length) * 100)}%` : '—'}
-        metricLabel="VIGENCIA"
+        metricLabel="CONVENIOS ACTIVOS"
         actionLabel="Nueva Estación"
         onAction={openCreate}
       />

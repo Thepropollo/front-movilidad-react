@@ -140,6 +140,7 @@ export default function ReassignPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         title="Reasignación Operativa de Choferes y Flota"
         description="Gestión inmediata de comisiones con rechazo o pendientes de confirmación. Reasigne un chofer disponible o reemplace la unidad vehicular para asegurar el cumplimiento oportuno de la agenda."
         metricValue={String(porReasignar)}
@@ -248,7 +249,7 @@ export default function ReassignPage() {
                 <div>
                   <span className="ops-muted text-xs block">Conductor actual</span>
                   <p className="text-sm font-semibold text-slate-800 m-0 mt-0.5">
-                    {t.driver?.user?.first_name || ''} {t.driver?.user?.last_name || ''}
+                    {[t.driver?.user?.first_name, t.driver?.user?.last_name].filter(Boolean).join(' ') || '—'}
                   </p>
                 </div>
                 <div>

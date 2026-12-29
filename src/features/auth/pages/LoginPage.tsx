@@ -188,7 +188,7 @@ export default function Login() {
                 type="button"
                 className="sl-show"
                 onClick={() => setShowPassword((value) => !value)}
-                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
               >
                 {showPassword ? 'Ocultar' : 'Ver'}
               </button>

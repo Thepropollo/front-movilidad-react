@@ -48,6 +48,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState(false);
 
   const roleIds = normalizeRoles(user?.role, user?.roles);
 
@@ -85,8 +86,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         const response = await api.get('/me');
         const freshUser = response.data.data as User;
         setUser(freshUser);
-      } catch {
-        logoutState();
+      } catch (error: unknown) {
+        const status = (error as { response?: { status?: number } }).response?.status;
+        if (status === 401 || status === 403) logoutState();
+        else setAuthError(true);
       }
 
       setLoading(false);
@@ -162,8 +165,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const response = await api.get('/me');
       const currentUser = response.data.data;
       setUser(currentUser);
-    } catch {
-      logoutState();
+    } catch (error: unknown) {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (status === 401 || status === 403) logoutState();
+      else setAuthError(true);
     }
   };
 
@@ -181,7 +186,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         fetchCurrentUser,
       }}
     >
-      {children}
+      {authError ? (
+        <main className="module-page p-6 max-w-2xl mx-auto">
+          <h1>No se pudo comprobar su sesión</h1>
+          <p role="alert">El servicio no responde. Sus datos se conservan y el acceso queda pendiente de verificación.</p>
+          <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+            Reintentar conexión
+          </button>
+        </main>
+      ) : children}
     </AuthContext.Provider>
   );
 };

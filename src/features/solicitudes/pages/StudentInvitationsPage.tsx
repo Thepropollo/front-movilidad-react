@@ -6,7 +6,7 @@ import { modulesApi } from '../../shared/api';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import Skeleton from '@/components/Skeleton';
 import ConfirmModal from '@/components/ConfirmModal';
-import { REQUEST_STATUS_LABEL, labelOf } from '@/lib/labels';
+import { REQUEST_STATUS_LABEL, INVITATION_STATUS_LABEL, labelOf } from '@/lib/labels';
 
 interface InvitationRecord {
   id: number;
@@ -92,6 +92,7 @@ export default function StudentInvitationsPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         badge="Mis Convocatorias"
         badgeVariant="indigo"
         title="Invitaciones a Comisiones Académicas"
@@ -148,7 +149,7 @@ export default function StudentInvitationsPage() {
             <div>
               <strong>{r.request?.destination}</strong>
               <p>
-                Docente: {r.request?.requester?.first_name}{' '}
+                Solicitante: {r.request?.requester?.first_name}{' '}
                 {r.request?.requester?.last_name}
               </p>
               <p>

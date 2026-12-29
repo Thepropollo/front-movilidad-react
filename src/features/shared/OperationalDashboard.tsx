@@ -261,7 +261,7 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
     );
   }
 
-  if (error || !data) {
+  if (!data) {
     return (
       <div className="ops-state-card is-error" role="status">
         <AlertTriangle size={24} className="ops-state-icon" aria-hidden />
@@ -286,6 +286,11 @@ export default function OperationalDashboard({ focusRole }: { focusRole?: RoleId
 
   return (
     <div className="ops-dashboard" aria-label={data.title}>
+      {error && (
+        <p role="alert" className="alert alert-danger">
+          {error} Se muestran los últimos datos cargados.
+        </p>
+      )}
       <div className="sg-section-head">
         <h2>{data.title}</h2>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>

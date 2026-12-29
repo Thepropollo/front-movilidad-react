@@ -28,7 +28,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
 }) => (
   <Modal
     isOpen={isOpen}
-    onClose={onCancel}
+    onClose={() => { if (!isLoading) onCancel(); }}
     title={title}
     size="sm"
     footer={
@@ -54,7 +54,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
       </>
     }
   >
-    <p className="text-sm text-slate-600">{message}</p>
+    <div className="text-sm text-slate-600">{message}</div>
   </Modal>
 );
 

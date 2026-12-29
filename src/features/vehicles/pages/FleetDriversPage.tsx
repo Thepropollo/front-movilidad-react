@@ -191,13 +191,14 @@ export default function FleetDriversPage() {
     : drivers;
 
   const availableCount = drivers.filter((d) => d.is_available).length;
-  const fullPointsCount = drivers.filter((d) => (d.current_points ?? 30) >= 20).length;
+  const fullPointsCount = drivers.filter((d) => (d.points ?? d.current_points ?? 30) >= 20).length;
 
   const filteredDriversPage = usePaged(filteredDrivers);
 
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         badge="Gestión de Flota"
         badgeVariant="indigo"
         title="Directorio de Choferes Institucionales"
@@ -466,10 +467,12 @@ export default function FleetDriversPage() {
                         />
                         <div>
                           <span className="font-bold text-slate-900 block">
-                            {d.user?.first_name || d.name} {d.user?.last_name}
+                            {[d.user?.first_name || d.first_name, d.user?.last_name || d.last_name]
+                              .filter(Boolean)
+                              .join(' ') || d.name || '—'}
                           </span>
                           <span className="text-xs text-slate-500">
-                            {d.user?.email || d.national_id || '—'}
+                            {d.user?.email || d.email || (d.national_id ? `C.I. ${d.national_id}` : '—')}
                           </span>
                         </div>
                       </div>
