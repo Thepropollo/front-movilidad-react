@@ -90,6 +90,13 @@ const blobErrorMessage = async (err: unknown): Promise<string | undefined> => {
   }
 };
 
+function optionalResource<T>(fallback: T) {
+  return (error: unknown): T => {
+    if ((error as { response?: { status?: number } }).response?.status === 403) return fallback;
+    throw error;
+  };
+}
+
 export default function InstitutionalDocumentsPage() {
   const { roleIds } = useAuth();
   const [catalog, setCatalog] = useState<Catalog>({});
@@ -119,6 +126,7 @@ export default function InstitutionalDocumentsPage() {
   const [genMsg, setGenMsg] = useState<string | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<DocRow | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -153,15 +161,15 @@ export default function InstitutionalDocumentsPage() {
     const [{ data: cat }, { data: list }, solicitudesRes] = await Promise.all([
       api.get('/documentos/catalogo'),
       api.get('/documentos'),
-      modulesApi.listSolicitudes().catch(() => ({ data: { data: [] } })),
+      modulesApi.allSolicitudes().catch(optionalResource({ data: { data: [] } })),
     ]);
     setCatalog(cat || {});
     setDocs(list || []);
     setSolicitudes(solicitudesRes.data.data || []);
     if (isMechanic || isSecretaria) {
-      const { data: ot } = await modulesApi.workOrders().catch(() => ({ data: [] }));
+      const { data: ot } = await modulesApi.workOrders().catch(optionalResource({ data: [] }));
       setOrders(ot || []);
-      const { data: nov } = await modulesApi.listNovelties().catch(() => ({ data: { issues: [] } }));
+      const { data: nov } = await modulesApi.listNovelties().catch(optionalResource({ data: { issues: [] } }));
       setIssues(nov?.issues || []);
     }
   };
@@ -171,7 +179,7 @@ export default function InstitutionalDocumentsPage() {
     Promise.all([
       api.get('/documentos/catalogo'),
       api.get('/documentos'),
-      modulesApi.listSolicitudes().catch(() => ({ data: { data: [] } })),
+      modulesApi.allSolicitudes().catch(optionalResource({ data: { data: [] } })),
     ])
       .then(async ([{ data: cat }, { data: list }, solicitudesRes]) => {
         if (ignore) return;
@@ -179,16 +187,19 @@ export default function InstitutionalDocumentsPage() {
         setDocs(list || []);
         setSolicitudes(solicitudesRes.data.data || []);
         if (isMechanic || isSecretaria) {
-          const { data: ot } = await modulesApi.workOrders().catch(() => ({ data: [] }));
+          const { data: ot } = await modulesApi.workOrders().catch(optionalResource({ data: [] }));
           if (ignore) return;
           setOrders(ot || []);
-          const { data: nov } = await modulesApi.listNovelties().catch(() => ({ data: { issues: [] } }));
+          const { data: nov } = await modulesApi.listNovelties().catch(optionalResource({ data: { issues: [] } }));
           if (ignore) return;
           setIssues(nov?.issues || []);
         }
       })
       .catch(() => {
-        if (!ignore) setError('No se pudieron cargar documentos.');
+        if (!ignore) {
+          setLoadFailed(true);
+          setError('No se pudieron cargar los documentos. Sus registros se conservan; vuelva a intentar.');
+        }
       })
       .finally(() => {
         if (!ignore) setLoading(false);
@@ -240,12 +251,26 @@ export default function InstitutionalDocumentsPage() {
     };
   }, [type, requestId, workOrderId, issueLogId, vinculoFaltante, mes]);
 
+  const retryLoad = async () => {
+    setLoading(true);
+    setLoadFailed(false);
+    setError(null);
+    try {
+      await load();
+    } catch {
+      setLoadFailed(true);
+      setError('No se pudieron cargar los documentos. Sus registros se conservan; vuelva a intentar.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const openDocument = async (doc: DocRow) => {
     if (!doc.can_download) return;
     setError(null);
     setBusy(true);
     try {
-      const blob = await fetchApiBlob(`/documentos/${doc.id}/vista-previa`);
+      const blob = await fetchApiBlob(`/documentos/${doc.id}/vista-previa`, 150_000);
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(URL.createObjectURL(blob));
       setActive(doc);
@@ -264,7 +289,7 @@ export default function InstitutionalDocumentsPage() {
     setError(null);
     setBusy(true);
     try {
-      await downloadApiFile(`/documentos/${id}/vista-previa`, previewFilename(filename));
+      await downloadApiFile(`/documentos/${id}/vista-previa`, previewFilename(filename), undefined, 150_000);
     } catch (err: unknown) {
       setError((await blobErrorMessage(err)) || 'No se pudo descargar el documento.');
     } finally {
@@ -274,7 +299,7 @@ export default function InstitutionalDocumentsPage() {
 
   const shareById = async (id: number, filename: string) => {
     const name = previewFilename(filename);
-    const blob = await fetchApiBlob(`/documentos/${id}/vista-previa`);
+    const blob = await fetchApiBlob(`/documentos/${id}/vista-previa`, 150_000);
     const file = new File([blob], name, {
       type: blob.type || 'application/pdf',
     });
@@ -282,7 +307,7 @@ export default function InstitutionalDocumentsPage() {
       await navigator.share({ files: [file], title: name });
       return;
     }
-    await downloadApiFile(`/documentos/${id}/vista-previa`, name);
+    await downloadApiFile(`/documentos/${id}/vista-previa`, name, undefined, 150_000);
     setMsg('Documento descargado. Puede compartirlo desde su dispositivo.');
   };
 
@@ -298,8 +323,12 @@ export default function InstitutionalDocumentsPage() {
         issue_log_id: usaNovedad ? issueLogId || undefined : undefined,
         ...(usaPeriodo ? periodoDeMes(mes) : {}),
       });
-      setGenMsg('Documento listo para revisar.');
-      await load();
+      setGenMsg('Documento guardado. Puede descargar el original o abrir la vista en PDF.');
+      try {
+        await load();
+      } catch {
+        setError('El documento se guardó, pero no se pudo actualizar la lista. Recargue la página.');
+      }
       if (data.document) await openDocument(data.document);
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } };
@@ -324,11 +353,12 @@ export default function InstitutionalDocumentsPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6" aria-labelledby="docs-title">
       <HeroMetricCard
+        as="h1"
         badge="Documentos"
         badgeVariant="indigo"
         title="Documentos oficiales"
         description="Elija un formato, genérelo con los datos de la solicitud y descárguelo. Los documentos generados quedan registrados para verificación."
-        metricValue={String(docs.length)}
+        metricValue={loading || loadFailed ? '—' : String(docs.length)}
         metricLabel="DOCUMENTOS ARCHIVADOS"
       />
 
@@ -341,6 +371,12 @@ export default function InstitutionalDocumentsPage() {
         <div key={error} ref={revealOnMount} className="alert alert-danger" role="alert">
           {error}
         </div>
+      )}
+
+      {busy && (
+        <p role="status" aria-live="polite" className="alert alert-info">
+          Preparando documento… La conversión a PDF puede tardar hasta dos minutos.
+        </p>
       )}
 
       {/* Formatos disponibles para su rol: una tarjeta por formato del catálogo */}
@@ -460,7 +496,7 @@ export default function InstitutionalDocumentsPage() {
           type="button"
           className="btn btn-primary"
           onClick={() => void generate()}
-          disabled={busy || (requisitosVigentes !== null && !requisitosVigentes.can_generate)}
+          disabled={busy || loading || loadFailed || (requisitosVigentes !== null && !requisitosVigentes.can_generate)}
         >
           <FileText size={16} />{' '}
           {busy ? 'Generando…' : catalog[type] ? `Generar ${catalog[type].label}` : 'Generar y revisar'}
@@ -470,6 +506,13 @@ export default function InstitutionalDocumentsPage() {
       <div className="sgv-table-card" style={{ marginTop: 20 }}>
         {loading ? (
           <Skeleton label="Cargando documentos…" rows={5} />
+        ) : loadFailed ? (
+          <div className="p-8 text-center text-slate-700 text-sm">
+            <p>No fue posible consultar el archivo de documentos.</p>
+            <button type="button" className="btn btn-secondary mt-3" onClick={() => void retryLoad()}>
+              Reintentar carga
+            </button>
+          </div>
         ) : docs.length === 0 ? (
           <div className="p-8 text-center text-slate-500 text-sm">
             Aún no hay documentos emitidos o archivados en el repositorio.
@@ -496,7 +539,7 @@ export default function InstitutionalDocumentsPage() {
                       <td className="font-semibold text-slate-800">#{d.id}</td>
                       <td>
                         <span className="font-semibold text-primary block">
-                          {catalog[d.document_type]?.label || d.document_type}
+                          {catalog[d.document_type]?.label || 'Formato institucional'}
                         </span>
                         <span className="text-xs text-slate-500">
                           {catalog[d.document_type]?.code || 'DOC-ULEAM'}
@@ -520,6 +563,20 @@ export default function InstitutionalDocumentsPage() {
                       </td>
                       <td className="text-right">
                         <div className="inline-flex items-center gap-1.5 justify-end">
+                          {!d.can_download && <span className="text-xs text-slate-500">Sin archivo disponible</span>}
+                          {d.can_download && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              aria-label={`Descargar original de ${d.original_filename}`}
+                              disabled={busy}
+                              onClick={() => void downloadById(d.id, d.original_filename).catch(() =>
+                                setError('No se pudo descargar el original. Intente nuevamente.')
+                              )}
+                            >
+                              <Download size={13} aria-hidden /> Original
+                            </button>
+                          )}
                           {d.can_download && (
                             <button
                               type="button"
@@ -578,7 +635,14 @@ export default function InstitutionalDocumentsPage() {
                     )
                   }
                 >
-                  <Download size={16} /> Descargar
+                  <Download size={16} /> Descargar original
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => void downloadPdf(active.id, active.original_filename)}
+                >
+                  <Download size={16} /> Descargar PDF
                 </button>
                 <button
                   type="button"
@@ -609,9 +673,13 @@ export default function InstitutionalDocumentsPage() {
             )}
           </div>
           <aside className="sign-side">
+            <p>Si la vista aparece en blanco, use Descargar para abrir el PDF en su lector de documentos.</p>
             <p className="ops-muted">
               {catalog[active?.document_type || '']?.label || 'Documento'} ·{' '}
-              {active?.request?.destination || 'Sin solicitud'}
+              {active?.request_id ? `Solicitud #${active.request_id}${active.request?.destination ? ` · ${active.request.destination}` : ''}`
+                : active?.work_order_id ? `Orden de taller #${active.work_order_id}`
+                : active?.issue_log_id ? `Novedad #${active.issue_log_id}`
+                : 'Documento general'}
             </p>
           </aside>
         </div>

@@ -9,3 +9,7 @@ export const FINAL_REQUEST_STATUSES = [
 
 export const isActiveRequestStatus = (status: string) =>
   !FINAL_REQUEST_STATUSES.includes(status);
+
+/** Aprobadas que todavía no han cerrado el trámite. */
+export const isApprovedActiveRequestStatus = (status: string) =>
+  ['autorizada_secretaria', 'aprobado_gerencia', 'aprobada', 'en_ruta', 'asignada'].includes(status);

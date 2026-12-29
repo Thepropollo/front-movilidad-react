@@ -217,13 +217,17 @@ export default function AgendaPage() {
   const enRutaCount = events.filter((e) => e.trip_status === 'en_ruta').length;
   const programadosCount = events.filter((e) => e.trip_status === 'programado').length;
   const finalizadosCount = events.filter((e) => e.trip_status === 'finalizado').length;
+  // Los conteos y filtros de conductor/vehículo solo ven la página cargada: el API no devuelve totales por estado.
+  const partial = (meta?.last_page ?? 1) > 1;
+  const pageHint = partial ? ' (página visible)' : '';
 
   return (
     <section className="module-page flex flex-col gap-6 p-4 md:p-6 max-w-7xl mx-auto">
       <HeroMetricCard
+        as="h1"
         title="Agenda Institucional y Programación de Flota"
         description="Monitoreo interactivo del calendario de salidas institucionales. Visualice la programación mensual, semanal o diaria de unidades vehiculares, choferes designados y el avance de ruta."
-        metricValue={String(events.length)}
+        metricValue={String(meta?.total ?? events.length)}
         metricLabel="SALIDAS EN EL PERÍODO"
         actionLabel="Solicitudes por asignar"
         onAction={() => navigate('/app/secretaria/asignar')}
@@ -235,21 +239,21 @@ export default function AgendaPage() {
           value={enRutaCount}
           tone={enRutaCount > 0 ? 'warn' : 'neutral'}
           icon={<Activity size={18} />}
-          hint={enRutaCount > 0 ? 'Comisiones activas en vía' : 'Sin viajes en curso'}
+          hint={(enRutaCount > 0 ? 'Comisiones activas en vía' : 'Sin viajes en curso') + pageHint}
         />
         <StatCard
           label="Programados"
           value={programadosCount}
           tone="ok"
           icon={<Clock size={18} />}
-          hint="Listos para despacho"
+          hint={'Listos para despacho' + pageHint}
         />
         <StatCard
           label="Finalizados"
           value={finalizadosCount}
           tone="neutral"
           icon={<CheckCircle2 size={18} />}
-          hint="Comisiones concluidas"
+          hint={'Comisiones concluidas' + pageHint}
         />
       </div>
 
@@ -259,6 +263,12 @@ export default function AgendaPage() {
           <AlertTriangle size={16} className="text-red-600 shrink-0" />
           <span>{error}</span>
         </div>
+      )}
+
+      {partial && (selectedDriver || selectedVehicle) && (
+        <p className="text-xs text-amber-800" role="note">
+          El filtro por conductor o vehículo solo se aplica a la página visible del calendario.
+        </p>
       )}
 
       {/* Modern Aceternity-style Calendar Component */}

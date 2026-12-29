@@ -8,7 +8,7 @@ type Props = {
 };
 
 export default function RoleRoute({ roles, children }: Props) {
-  const { isAuthenticated, loading, roleIds, user } = useAuth();
+  const { isAuthenticated, loading, roleIds, user, logout } = useAuth();
 
   if (loading) {
     return (
@@ -36,9 +36,14 @@ export default function RoleRoute({ roles, children }: Props) {
           Tu cuenta está activa, pero este flujo está disponible para otro perfil
           institucional.
         </p>
-        <Link className="btn btn-primary access-denied-link" to={homeForRoles(roleIds)}>
-          Volver a mi panel
-        </Link>
+        <div className="flex flex-wrap gap-3 justify-center">
+          <Link className="btn btn-primary access-denied-link" to={homeForRoles(roleIds)}>
+            Volver a mi panel
+          </Link>
+          <button type="button" className="btn btn-outline" onClick={() => void logout()}>
+            Cerrar sesión
+          </button>
+        </div>
       </section>
     );
   }

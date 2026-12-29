@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { isValidEmail } from '@/lib/validation';
@@ -6,31 +6,33 @@ import { isValidEmail } from '@/lib/validation';
 const ENABLE_DEMO = import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
 const ALLOW_REGISTER = import.meta.env.VITE_ALLOW_REGISTER === 'true';
 
-const DEMO_ACCOUNTS = [
-  { role: 'Administrador', email: 'admin@uleam.edu.ec' },
-  { role: 'Secretaría', email: 'secretaria@uleam.edu.ec' },
-  { role: 'Secretaría 2', email: 'secretaria2@uleam.edu.ec' },
-  { role: 'Secretaría 3', email: 'secretaria3@uleam.edu.ec' },
-  { role: 'Docente', email: 'docente@uleam.edu.ec' },
-  { role: 'Docente 2', email: 'docente2@uleam.edu.ec' },
-  { role: 'Docente 3', email: 'docente3@uleam.edu.ec' },
-  { role: 'Gerencia Administrativa', email: 'gerencia@uleam.edu.ec' },
-  { role: 'Gerencia Administrativa 2', email: 'gerencia2@uleam.edu.ec' },
-  { role: 'Gerencia Administrativa 3', email: 'gerencia3@uleam.edu.ec' },
-  { role: 'Conductor', email: 'conductor1@uleam.edu.ec' },
-  { role: 'Conductor 2', email: 'conductor2@uleam.edu.ec' },
-  { role: 'Conductor 3', email: 'conductor3@uleam.edu.ec' },
-  { role: 'Mecánico', email: 'mecanico@uleam.edu.ec' },
-  { role: 'Mecánico 2', email: 'mecanico2@uleam.edu.ec' },
-  { role: 'Mecánico 3', email: 'mecanico3@uleam.edu.ec' },
-  { role: 'Electricista', email: 'electricista@uleam.edu.ec' },
-  { role: 'Facultad', email: 'decano@uleam.edu.ec' },
-  { role: 'Facultad 2', email: 'facultad2@uleam.edu.ec' },
-  { role: 'Facultad 3', email: 'facultad3@uleam.edu.ec' },
-  { role: 'Estudiante', email: 'e1314433382@live.uleam.edu.ec' },
-  { role: 'Estudiante 2', email: 'estudiante2@uleam.edu.ec' },
-  { role: 'Estudiante 3', email: 'estudiante3@uleam.edu.ec' },
-] as const;
+const DEMO_ACCOUNTS: ReadonlyArray<{ readonly role: string; readonly email: string }> = ENABLE_DEMO
+  ? [
+      { role: 'Administrador', email: 'admin@uleam.edu.ec' },
+      { role: 'Secretaría', email: 'secretaria@uleam.edu.ec' },
+      { role: 'Secretaría 2', email: 'secretaria2@uleam.edu.ec' },
+      { role: 'Secretaría 3', email: 'secretaria3@uleam.edu.ec' },
+      { role: 'Docente', email: 'docente@uleam.edu.ec' },
+      { role: 'Docente 2', email: 'docente2@uleam.edu.ec' },
+      { role: 'Docente 3', email: 'docente3@uleam.edu.ec' },
+      { role: 'Gerencia Administrativa', email: 'gerencia@uleam.edu.ec' },
+      { role: 'Gerencia Administrativa 2', email: 'gerencia2@uleam.edu.ec' },
+      { role: 'Gerencia Administrativa 3', email: 'gerencia3@uleam.edu.ec' },
+      { role: 'Conductor', email: 'conductor1@uleam.edu.ec' },
+      { role: 'Conductor 2', email: 'conductor2@uleam.edu.ec' },
+      { role: 'Conductor 3', email: 'conductor3@uleam.edu.ec' },
+      { role: 'Mecánico', email: 'mecanico@uleam.edu.ec' },
+      { role: 'Mecánico 2', email: 'mecanico2@uleam.edu.ec' },
+      { role: 'Mecánico 3', email: 'mecanico3@uleam.edu.ec' },
+      { role: 'Electricista', email: 'electricista@uleam.edu.ec' },
+      { role: 'Facultad', email: 'decano@uleam.edu.ec' },
+      { role: 'Facultad 2', email: 'facultad2@uleam.edu.ec' },
+      { role: 'Facultad 3', email: 'facultad3@uleam.edu.ec' },
+      { role: 'Estudiante', email: 'e1314433382@live.uleam.edu.ec' },
+      { role: 'Estudiante 2', email: 'estudiante2@uleam.edu.ec' },
+      { role: 'Estudiante 3', email: 'estudiante3@uleam.edu.ec' },
+    ]
+  : [];
 
 export default function Login() {
   const { login } = useAuth();
@@ -50,6 +52,10 @@ export default function Login() {
     }
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    document.title = 'Iniciar sesión | SIGMOV - ULEAM';
+  }, []);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -87,6 +93,7 @@ export default function Login() {
   };
 
   const fillDemo = (demoEmail: string) => {
+    if (!ENABLE_DEMO) return;
     setEmail(demoEmail);
     setPassword('password');
     setError(null);
@@ -188,7 +195,7 @@ export default function Login() {
                 type="button"
                 className="sl-show"
                 onClick={() => setShowPassword((value) => !value)}
-                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
               >
                 {showPassword ? 'Ocultar' : 'Ver'}
               </button>

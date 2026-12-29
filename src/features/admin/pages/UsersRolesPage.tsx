@@ -1,6 +1,7 @@
+import UserEditModal from '../components/UserEditModal';
 import { useFetch } from '@/lib/usePaged';
 import Pagination from '@/components/Pagination';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import Button from '@/components/Button';
 import Modal from '@/components/Modal';
@@ -22,11 +23,13 @@ import Skeleton from '@/components/Skeleton';
 type AdminView = 'users' | 'permissions';
 
 export default function UsersRolesPage() {
+  const mutationBusy = useRef(false);
   const { user: currentUser } = useAuth();
   const [roles, setRoles] = useState<AdminRoleRecord[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<AdminUserRecord | null>(null);
   const [rolesTarget, setRolesTarget] = useState<AdminUserRecord | null>(null);
   const [blockTarget, setBlockTarget] = useState<AdminUserRecord | null>(null);
   const [resetTarget, setResetTarget] = useState<AdminUserRecord | null>(null);
@@ -141,6 +144,8 @@ export default function UsersRolesPage() {
   };
 
   const toggleBlock = async (u: AdminUserRecord) => {
+    if (mutationBusy.current) return;
+    mutationBusy.current = true;
     setBusyId(u.id);
     setMsg(null);
     setError(null);
@@ -152,6 +157,7 @@ export default function UsersRolesPage() {
     } catch (err) {
       setError(adminErrorMessage(err));
     } finally {
+      mutationBusy.current = false;
       setBusyId(null);
     }
   };
@@ -284,6 +290,7 @@ export default function UsersRolesPage() {
                               {self && <span className="font-normal text-slate-500"> (usted)</span>}
                             </span>
                             <span className="text-xs text-slate-500 block">{u.email}</span>
+                            <span className="text-xs text-slate-500 block">{u.job_title || "Sin cargo registrado"} · {u.faculty_institution || "Sin facultad registrada"}</span>
                             {selfNote && <span className="text-xs text-slate-500 block">{selfNote}</span>}
                           </div>
                         </div>
@@ -305,7 +312,8 @@ export default function UsersRolesPage() {
                         </span>
                       </td>
                       <td className="text-right">
-                        <div className="inline-flex gap-2 justify-end">
+                        <div className="inline-flex flex-wrap gap-2 justify-end">
+                          <button type="button" className="btn-dark-cancel text-xs cursor-pointer whitespace-nowrap" style={{ padding: "6px 12px" }} disabled={busyId === u.id} onClick={() => setEditTarget(u)}>Editar datos<span className="sr-only"> de {u.name}</span></button>
                           <button
                             type="button"
                             className="btn-dark-cancel text-xs cursor-pointer whitespace-nowrap"
@@ -365,6 +373,8 @@ export default function UsersRolesPage() {
         />
       )}
 
+      {editTarget && <UserEditModal user={editTarget} onClose={() => setEditTarget(null)} onSaved={(m) => { setMsg(m); void load(); }} />}
+
       {rolesTarget && (
         <UserRolesModal
           user={rolesTarget}
@@ -409,12 +419,12 @@ export default function UsersRolesPage() {
 
       <Modal
         isOpen={blockTarget !== null}
-        onClose={() => setBlockTarget(null)}
+        onClose={() => { if (!mutationBusy.current) setBlockTarget(null); }}
         title="Bloquear usuario"
         size="sm"
         footer={
           <>
-            <Button variant="secondary" type="button" fullWidth={false} onClick={() => setBlockTarget(null)}>
+            <Button variant="secondary" type="button" fullWidth={false} disabled={busyId !== null} onClick={() => setBlockTarget(null)}>
               Cancelar
             </Button>
             <Button

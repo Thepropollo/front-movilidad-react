@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import AppShell from './components/AppShell';
 import RoleRoute from './components/RoleRoute';
 import RoleHomePage from '@features/shared/RoleHomePage';
+import RouteErrorPage from '@features/shared/RouteErrorPage';
 import NotFoundPage from '@features/shared/NotFoundPage';
 import { homeForRoles, type RoleId } from './config/roles';
 
@@ -39,6 +40,7 @@ const UsersRolesPage = lazy(() =>
 const AuditRequestsPage = lazy(() =>
   import('@features/admin/pages/AuditRequestsPage')
 );
+const MobilizationOverviewPage = lazy(() => import('@features/admin/pages/MobilizationOverviewPage'));
 const DisponibilidadPage = lazy(() => import('@features/vehicles/pages/DisponibilidadPage'));
 const FleetDriversPage = lazy(() => import('@features/vehicles/pages/FleetDriversPage'));
 const FleetStatusPage = lazy(() => import('@features/vehicles/pages/FleetStatusPage'));
@@ -154,7 +156,7 @@ function AppLayout() {
 
 const router = createBrowserRouter(
   createRoutesFromElements(
-    <Route element={<AppLayout />}>
+    <Route element={<AppLayout />} errorElement={<RouteErrorPage />}>
         <Route
           path="/"
           element={<HomeOrLogin />}
@@ -201,6 +203,7 @@ const router = createBrowserRouter(
           }
         >
           <Route index element={<AppHome />} />
+          <Route path="evaluar" element={<TripEvaluationPage />} />
           <Route path="solicitudes/nueva" element={<NewRequestRedirect />} />
           <Route
             path="solicitudes"
@@ -303,6 +306,7 @@ const router = createBrowserRouter(
               }
             />
             <Route path="solicitudes" element={<TransportPanelPage />} />
+            <Route path="consultar" element={<MobilizationOverviewPage />} />
             <Route path="asignar" element={<TransportPanelPage />} />
             <Route path="disponibilidad" element={<DisponibilidadPage />} />
             <Route path="flota/estado" element={<FleetStatusPage />} />
@@ -337,6 +341,7 @@ const router = createBrowserRouter(
           >
             <Route index element={<Navigate to="usuarios" replace />} />
             <Route path="usuarios" element={<UsersRolesPage />} />
+            <Route path="movilizaciones" element={<MobilizationOverviewPage />} />
           </Route>
 
           <Route

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { getFocusable, trapTabKey } from '@/lib/focusTrap';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AlertsProvider } from '../context/AlertsProvider';
+import OperationHelp from './OperationHelp';
 import NotificationBell from './NotificationBell';
 import Breadcrumbs from './Breadcrumbs';
 import { groupNavByModule, navForRoles, navLabel } from '../config/navigation';
@@ -73,6 +75,8 @@ export default function AppShell() {
   const { user, roleIds, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const menuRef = useRef<HTMLElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [desktop, setDesktop] = useState(
     () =>
@@ -105,15 +109,30 @@ export default function AppShell() {
     if (!menuOpen || desktop) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const menuTrigger = menuTriggerRef.current;
+    const frame = requestAnimationFrame(() => {
+      if (menuRef.current) (getFocusable(menuRef.current)[0] ?? menuRef.current).focus();
+    });
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
+      if (event.key === 'Escape') { event.preventDefault(); setMenuOpen(false); }
+      if (menuRef.current) trapTabKey(menuRef.current, event);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
+      cancelAnimationFrame(frame);
       document.body.style.overflow = prev;
       document.removeEventListener('keydown', onKeyDown);
+      (previousFocus?.isConnected ? previousFocus : menuTrigger)?.focus();
     };
   }, [menuOpen, desktop]);
+
+  useEffect(() => {
+    const page = items.find(item => item.path === location.pathname);
+    document.title = `${page?.label ?? 'Inicio'} | SIGMOV - ULEAM`;
+    const frame = requestAnimationFrame(() => document.getElementById('contenido-principal')?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [location.pathname, items]);
 
   const handleLogout = async () => {
     await logout();
@@ -133,6 +152,7 @@ export default function AppShell() {
         <header className="shell-topbar">
           <button
             type="button"
+            ref={menuTriggerRef}
             className="shell-menu-btn"
             aria-expanded={menuOpen}
             aria-controls="shell-sidebar"
@@ -163,6 +183,10 @@ export default function AppShell() {
 
         <aside
           id="shell-sidebar"
+          ref={menuRef}
+          tabIndex={-1}
+          role={!desktop && menuOpen ? 'dialog' : undefined}
+          aria-modal={!desktop && menuOpen ? true : undefined}
           className={`shell-sidebar${menuOpen ? ' is-open' : ''}`}
           aria-label="Navegación principal"
           aria-hidden={!drawerOpen}
@@ -276,8 +300,9 @@ export default function AppShell() {
           />
         )}
 
-        <main id="contenido-principal" className="shell-main" tabIndex={-1}>
+        <main id="contenido-principal" className="shell-main" tabIndex={-1} inert={!desktop && menuOpen}>
           <Outlet />
+          <OperationHelp key={location.pathname} />
         </main>
       </div>
     </AlertsProvider>

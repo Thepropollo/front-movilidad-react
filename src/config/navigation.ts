@@ -14,6 +14,16 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: NavItem[] = [
+  {
+    id: 'adm-movilizaciones', label: 'Solicitudes y asignaciones', shortLabel: 'Movilizaciones',
+    path: '/app/administrador/movilizaciones', module: 'Administración', roles: ['administrador'],
+    status: 'ready', description: 'Consultar solicitante, vehículo, conductor y estado', priority: 'primary',
+  },
+  {
+    id: 'sec-consultar', label: 'Consultar solicitudes', shortLabel: 'Consultar',
+    path: '/app/secretaria/consultar', module: 'Operación diaria', roles: ['secretaria'],
+    status: 'ready', description: 'Buscar solicitudes y revisar sus asignaciones', priority: 'primary',
+  },
   // Administración — gestión centralizada de usuarios y roles
   {
     id: 'adm-usuarios',
@@ -196,17 +206,6 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ['secretaria'],
     status: 'ready',
     description: 'Validar y registrar vales emitidos',
-    priority: 'secondary',
-  },
-  {
-    id: 'sec-combustible-emision',
-    label: 'Emitir vales de combustible',
-    shortLabel: 'Emitir vales',
-    path: '/app/secretaria/combustible/emision',
-    module: 'Flota y taller',
-    roles: ['secretaria'],
-    status: 'ready',
-    description: 'Emitir vales a hojas de ruta',
     priority: 'secondary',
   },
   {
@@ -497,17 +496,6 @@ export const NAV_ITEMS: NavItem[] = [
     priority: 'secondary',
   },
   {
-    id: 'doc-evaluar',
-    label: 'Calificar viaje',
-    shortLabel: 'Calificar',
-    path: '/app/docente/evaluar',
-    module: 'Después del viaje',
-    roles: ['docente'],
-    status: 'ready',
-    description: 'Evaluación post-viaje',
-    priority: 'secondary',
-  },
-  {
     id: 'doc-reportes',
     label: 'Mis reportes',
     path: '/app/docente/reportes',
@@ -532,8 +520,8 @@ export const NAV_ITEMS: NavItem[] = [
   // Facultad
   {
     id: 'fac-solicitar',
-    label: 'Solicitar viaje',
-    shortLabel: 'Solicitar',
+    label: 'Solicitar viaje (Facultad)',
+    shortLabel: 'Solicitar (Fac.)',
     path: '/app/facultad/solicitar',
     module: 'Solicitud',
     roles: ['responsable_facultad'],

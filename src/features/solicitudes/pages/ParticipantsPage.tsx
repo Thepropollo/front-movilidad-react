@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { UserCheck, UserX, Clock, Users } from 'lucide-react';
 import Button from '@/components/Button';
 import ConfirmModal from '@/components/ConfirmModal';
@@ -27,22 +27,17 @@ interface ParticipantSummary {
 
 interface ParticipantRow {
   id: number;
+  user_id: number;
+  first_name?: string | null;
+  last_name?: string | null;
   invitation_status: string;
   responded_at?: string | null;
-  user?: {
-    first_name?: string;
-    last_name?: string;
-    email?: string;
-    national_id?: string;
-  } | null;
 }
 
 interface StudentResult {
   id: number;
   first_name: string;
   last_name: string;
-  email: string;
-  national_id: string;
   faculty_institution: string;
 }
 
@@ -58,6 +53,15 @@ interface StudentPagination {
 }
 
 export default function ParticipantsPage() {
+  const mounted = useRef(false);
+  const participantsVersion = useRef(0);
+  const selectedRef = useRef<number | ''>('');
+  const searchVersion = useRef(0);
+  const inviteBusy = useRef(false);
+  const [inviting, setInviting] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [solicitudes, setSolicitudes] = useState<SolicitudOption[]>([]);
   const [selected, setSelected] = useState<number | ''>('');
   const [pendingInvite, setPendingInvite] = useState<{ id: number; name: string } | null>(null);
@@ -83,33 +87,45 @@ export default function ParticipantsPage() {
   const [studentsPagination, setStudentsPagination] =
     useState<StudentPagination | null>(null);
   const [studentsPerPage, setStudentsPerPage] = useState(10);
+  const [completedSearch, setCompletedSearch] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void modulesApi.listSolicitudes().then((r) => setSolicitudes(r.data.data || []));
-  }, []);
+    mounted.current = true;
+    let current = true;
+    modulesApi.allSolicitudes().then(r => { if (current) setSolicitudes(r.data.data); })
+      .catch(() => { if (current) setListError(true); })
+      .finally(() => { if (current) setListLoading(false); });
+    return () => { current = false; mounted.current = false; selectedRef.current = ''; };
+  }, [reloadKey]);
 
   const load = async (id: number) => {
+    const version = ++participantsVersion.current;
     try {
       const { data } = await modulesApi.participants(id);
+      if (!mounted.current || version !== participantsVersion.current || selectedRef.current !== id) return;
       setParticipants(data.participants || []);
       setSummary(data.summary);
       setParticipantsPage(1);
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
-      setError(err.response?.data?.message || 'No se pudieron cargar los participantes.');
+      if (mounted.current && version === participantsVersion.current && selectedRef.current === id) setError(err.response?.data?.message || 'No se pudieron cargar los participantes.');
     }
   };
 
   const search = async (page = 1) => {
+    const version = ++searchVersion.current;
     if (query.trim().length < 2) {
       setStudents([]);
       setStudentsPagination(null);
       return;
     }
 
+    setCompletedSearch(null);
+    setStudents([]);
+    setStudentsPagination(null);
     setSearching(true);
     setError(null);
     try {
@@ -118,6 +134,8 @@ export default function ParticipantsPage() {
         page,
         studentsPerPage
       );
+      if (!mounted.current || version !== searchVersion.current) return;
+      setCompletedSearch(query);
       if (Array.isArray(data)) {
         setStudents(data);
         setStudentsPagination(null);
@@ -127,27 +145,36 @@ export default function ParticipantsPage() {
       }
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
-      setError(err.response?.data?.message || 'No se pudo buscar estudiantes.');
+      if (mounted.current && version === searchVersion.current) setError(err.response?.data?.message || 'No se pudo buscar estudiantes.');
     } finally {
-      setSearching(false);
+      if (mounted.current && version === searchVersion.current) setSearching(false);
     }
   };
 
   const invite = async (userId: number) => {
-    if (!selected) return;
+    if (!selected || inviteBusy.current) return;
+    inviteBusy.current = true;
+    setInviting(true);
+    const requestId = Number(selected);
     setMsg(null);
     setError(null);
     try {
-      const { data } = await modulesApi.addParticipant(Number(selected), {
+      const { data } = await modulesApi.addParticipant(requestId, {
         user_id: userId,
       });
       setMsg(data.message);
-      await load(Number(selected));
+      await load(requestId);
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
       setError(err.response?.data?.message || 'No se pudo invitar.');
+    } finally {
+      inviteBusy.current = false;
+      setInviting(false);
+      setPendingInvite(null);
     }
   };
+
+  const invitationClosed = ['en_ruta', 'finalizada', 'rechazada', 'cancelada'].includes(solicitudes.find(row => row.id === selected)?.status || '');
 
   const participantsTotalPages = Math.max(
     1,
@@ -163,6 +190,7 @@ export default function ParticipantsPage() {
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <div className="page-header-group">
         <HeroMetricCard
+        as="h1"
           title="Gestión de Participantes del Viaje"
           description="Convoque estudiantes, valide cupos y revise confirmaciones de asistencia para comisiones académicas institucionales."
           metricValue={summary ? `${summary.total}` : `${solicitudes.length}`}
@@ -176,6 +204,7 @@ export default function ParticipantsPage() {
             id="sol"
             className="page-select"
             value={selected}
+            disabled={inviting || listLoading || listError}
             placeholder="Seleccione…"
             searchPlaceholder="Buscar por destino, origen o número…"
             clearable
@@ -193,10 +222,18 @@ export default function ParticipantsPage() {
               filterValues: { estado: s.status, destino: s.destination },
             }))}
             onChange={(next) => {
+              if (inviteBusy.current) return;
+              participantsVersion.current++;
+              selectedRef.current = next;
+              searchVersion.current++;
+              setSearching(false);
+              setPendingInvite(null);
+              setMsg(null);
               setSelected(next);
               setStudents([]);
               setStudentsPagination(null);
               setQuery('');
+              setCompletedSearch(null);
               setSummary(null);
               setParticipants([]);
               setError(null);
@@ -205,6 +242,9 @@ export default function ParticipantsPage() {
           />
         </div>
       </div>
+      {listLoading && <Skeleton label="Cargando solicitudes…" cards={0} rows={2} />}
+      {listError && <div className="alert alert-danger" role="alert">No se pudieron cargar las solicitudes. <Button type="button" fullWidth={false} onClick={() => { setListError(false); setListLoading(true); setReloadKey(key => key + 1); }}>Reintentar</Button></div>}
+      {!listLoading && !listError && solicitudes.length === 0 && <p role="status">No tiene solicitudes disponibles para gestionar participantes.</p>}
       {msg && <div className="alert alert-info" role="status">{msg}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       {!selected && (
@@ -218,6 +258,7 @@ export default function ParticipantsPage() {
       {selected && !summary && !error && (
         <Skeleton label="Cargando participantes…" cards={3} rows={0} className="mb-6" />
       )}
+      {selected && invitationClosed && <p className="alert alert-info" role="status">Esta solicitud ya salió, fue rechazada o está cerrada. Puede consultar los participantes, pero no agregar nuevas invitaciones.</p>}
       {summary && (
         <div className="mb-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -245,7 +286,7 @@ export default function ParticipantsPage() {
           </div>
         </div>
       )}
-      {selected && (
+      {selected && summary && (
         <div className="participants-layout" style={{ marginBottom: 16 }}>
             <div className="module-panel">
               <div className="filters-row">
@@ -254,9 +295,9 @@ export default function ParticipantsPage() {
                   <input
                     id="participant-search"
                     className="form-input"
-                    placeholder="Nombre, cédula o correo"
+                    placeholder="Nombres o apellidos del estudiante"
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
+                    onChange={(e) => { searchVersion.current++; setSearching(false); setStudents([]); setStudentsPagination(null); setCompletedSearch(null); setQuery(e.target.value); }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.nativeEvent.isComposing) void search(1);
                     }}
@@ -289,8 +330,7 @@ export default function ParticipantsPage() {
                 <thead>
                   <tr>
                     <th>Estudiante</th>
-                    <th>Cédula</th>
-                    <th>Correo</th>
+                    <th>Facultad o institución</th>
                     <th style={{ width: 120 }}>Acción</th>
                   </tr>
                 </thead>
@@ -300,27 +340,27 @@ export default function ParticipantsPage() {
                       <td>
                         {s.first_name} {s.last_name}
                       </td>
-                      <td>{s.national_id}</td>
-                      <td>{s.email}</td>
+                      <td>{s.faculty_institution || "Sin registrar"}</td>
                       <td>
                         <Button
                           type="button"
                           fullWidth={false}
+                          disabled={inviting || searching || invitationClosed || participants.some(participant => participant.user_id === s.id)}
                           onClick={() =>
                             setPendingInvite({ id: s.id, name: `${s.first_name} ${s.last_name}` })
                           }
                         >
-                          Invitar
+                          {participants.some(participant => participant.user_id === s.id) ? "Ya invitado" : "Invitar"}
                         </Button>
                       </td>
                     </tr>
                   ))}
                   {students.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="ops-muted">
-                        {query.trim().length < 2
+                      <td colSpan={3} className="ops-muted">
+                        {searching ? 'Buscando estudiantes…' : query.trim().length < 2
                           ? 'Escriba al menos 2 caracteres para buscar.'
-                          : 'Sin resultados para la búsqueda actual.'}
+                          : completedSearch === query ? 'Sin resultados para la búsqueda actual.' : 'Pulse Buscar o Enter para consultar estudiantes.'}
                       </td>
                     </tr>
                   )}
@@ -330,11 +370,13 @@ export default function ParticipantsPage() {
 
             {studentsPagination && (
               <div className="participants-pagination">
-                <p className="ops-muted">
-                  Mostrando {studentsPagination.from ?? 0}–
-                  {studentsPagination.to ?? 0} ({studentsPagination.per_page} por
-                  página)
-                </p>
+                {studentsPagination.data.length > 0 && (
+                  <p className="ops-muted">
+                    Mostrando {studentsPagination.from ?? 0}–
+                    {studentsPagination.to ?? 0} ({studentsPagination.per_page} por
+                    página)
+                  </p>
+                )}
                 <div className="participants-pagination-actions">
                   <Button
                     type="button"
@@ -375,7 +417,6 @@ export default function ParticipantsPage() {
                 <thead>
                   <tr>
                     <th>Estudiante</th>
-                    <th>Correo</th>
                     <th>Estado</th>
                     <th>Respondió</th>
                   </tr>
@@ -384,9 +425,8 @@ export default function ParticipantsPage() {
                   {visibleParticipants.map((p) => (
                     <tr key={p.id}>
                       <td>
-                        {p.user?.first_name} {p.user?.last_name}
+                        {[p.first_name, p.last_name].filter(Boolean).join(" ") || "Estudiante no disponible"}
                       </td>
-                      <td>{p.user?.email || '—'}</td>
                       <td>
                         <span
                           className={`sgv-pill-capsule ${
@@ -405,7 +445,7 @@ export default function ParticipantsPage() {
                   ))}
                   {visibleParticipants.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="ops-muted">
+                      <td colSpan={3} className="ops-muted">
                         No hay participantes en esta solicitud.
                       </td>
                     </tr>
@@ -453,11 +493,11 @@ export default function ParticipantsPage() {
       <ConfirmModal
         isOpen={pendingInvite !== null}
         title="Invitar participante"
-        message={`¿Invitar a ${pendingInvite?.name ?? 'este estudiante'} a la movilización?`}
+        message={`¿Invitar a ${pendingInvite?.name ?? 'este estudiante'} a la solicitud #${selected} · ${solicitudes.find(row => row.id === selected)?.destination || ''}?`}
         confirmLabel="Invitar"
+        isLoading={inviting}
         onConfirm={() => {
           const target = pendingInvite;
-          setPendingInvite(null);
           if (target) void invite(target.id);
         }}
         onCancel={() => setPendingInvite(null)}

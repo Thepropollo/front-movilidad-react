@@ -232,8 +232,9 @@ export default function FleetVehiclesPage() {
       setIsFormOpen(false);
       await load();
     } catch (err: unknown) {
-      const er = err as { response?: { data?: { message?: string } } };
-      setError(er.response?.data?.message || 'Error al guardar.');
+      const er = err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } };
+      const firstError = Object.values(er.response?.data?.errors ?? {}).flat()[0];
+      setError(firstError || er.response?.data?.message || 'Error al guardar.');
     }
   };
 
@@ -265,9 +266,7 @@ export default function FleetVehiclesPage() {
     : vehicles;
 
   const availableCount = vehicles.filter((v) => v.operational_status === 'disponible').length;
-  const maintenanceCount = vehicles.filter((v) =>
-    ['en_taller', 'mantenimiento', 'bloqueado_aceite'].includes(v.operational_status)
-  ).length;
+  const maintenanceCount = vehicles.filter((v) => v.operational_status === 'en_taller').length;
   const inactiveCount = vehicles.filter((v) => v.operational_status === 'inactivo').length;
 
   const filteredVehiclesPage = usePaged(filteredVehicles);
@@ -275,6 +274,7 @@ export default function FleetVehiclesPage() {
   return (
     <section className="module-page flex flex-col gap-6 max-w-7xl mx-auto p-4 md:p-6">
       <HeroMetricCard
+        as="h1"
         title="Vehículos"
         description="Unidades de la flota, kilometraje y estado operativo."
         metricValue={vehicles.length ? `${Math.round((availableCount / vehicles.length) * 100)}%` : '—'}
@@ -340,6 +340,7 @@ export default function FleetVehiclesPage() {
         id="vehicle-form"
         onSubmit={(e) => void submit(e)}
       >
+        {error && <div className="alert alert-danger mb-4" role="alert">{error}</div>}
         <p className="sgv-dark-form-subtitle mb-4">
           Ingresa las especificaciones mecánicas y vigencia de permisos de la unidad
         </p>

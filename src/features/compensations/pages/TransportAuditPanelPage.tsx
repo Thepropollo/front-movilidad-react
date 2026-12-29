@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom';
+import ConfirmModal from '@/components/ConfirmModal';
 import Pagination from '@/components/Pagination';
 import { usePaged } from '@/lib/usePaged';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldCheck,
   FileCheck,
@@ -13,7 +15,6 @@ import {
   FileText,
 } from 'lucide-react';
 import Button from '@/components/Button';
-import ConfirmModal from '@/components/ConfirmModal';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import {
   fetchPendingLiquidations,
@@ -51,18 +52,19 @@ const TransportAuditPanelPage: React.FC = () => {
   // UI states
   const [loading, setLoading] = useState<boolean>(true);
   const [approving, setApproving] = useState<boolean>(false);
+  const approvingRef = useRef(false);
+  const [pendingApproval, setPendingApproval] = useState<DriverCompensation | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState<boolean>(false);
 
   const loadLiquidations = async () => {
+    setErrorMsg(null);
     try {
       setLoading(true);
       const data = await fetchPendingLiquidations();
       setLiquidations(data);
       setSelectedLiq(null);
-    } catch (err: unknown) {
-      console.error(err);
+    } catch {
       setErrorMsg('Error al cargar liquidaciones pendientes de auditoría.');
     } finally {
       setLoading(false);
@@ -78,9 +80,8 @@ const TransportAuditPanelPage: React.FC = () => {
           setSelectedLiq(null);
         }
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (!ignore) {
-          console.error(err);
           setErrorMsg('Error al cargar liquidaciones pendientes de auditoría.');
         }
       })
@@ -122,27 +123,31 @@ const TransportAuditPanelPage: React.FC = () => {
   }, []);
 
   const handleApprove = async () => {
-    if (!selectedLiq) return;
+    if (!pendingApproval || approvingRef.current || pendingApproval.payment_status === 'en_disputa') return;
+    const target = pendingApproval;
+    approvingRef.current = true;
 
     setApproving(true);
     setErrorMsg(null);
     setSuccessMsg(null);
 
     try {
-      await approveLiquidation(selectedLiq.route_sheet_id);
+      await approveLiquidation(target.route_sheet_id);
+      setPendingApproval(null);
+      setLiquidations(rows => rows.filter(row => row.id !== target.id));
       setSuccessMsg(
-        `Comisión de viaje #${selectedLiq.route_sheet_id} aprobada y cerrada financieramente. Chofer liberado.`
+        `Comisión de viaje #${target.route_sheet_id} aprobada y cerrada financieramente. Chofer liberado.`
       );
       setSelectedLiq(null);
       // Reload
       await loadLiquidations();
     } catch (err: unknown) {
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(
         er.response?.data?.message || 'Error al aprobar la liquidación.'
       );
     } finally {
+      approvingRef.current = false;
       setApproving(false);
     }
   };
@@ -154,6 +159,14 @@ const TransportAuditPanelPage: React.FC = () => {
       className="glass-panel wide-container mx-auto"
       style={{ textAlign: 'left' }}
     >
+      <ConfirmModal isOpen={pendingApproval !== null} title="Revisar cierre de la comisión"
+        message={<><p>Hoja #{pendingApproval?.route_sheet_id} · {pendingApproval?.route_sheet.vehicle.plate} · {pendingApproval?.route_sheet.driver.user.first_name} {pendingApproval?.route_sheet.driver.user.last_name}.</p>
+          <p>Total: ${Number(pendingApproval?.total_payout ?? 0).toFixed(2)}. Al confirmar se cierra el viaje y se liberan los recursos. El cierre guardado no se puede deshacer desde esta pantalla.</p>
+          {errorMsg && <span role="alert">{errorMsg}</span>}</>}
+        confirmLabel="Aprobar y cerrar" cancelLabel="Volver a revisar" isLoading={approving}
+        onConfirm={() => void handleApprove()} onCancel={() => { if (!approvingRef.current) setPendingApproval(null); }} />
+      <div className="mb-4 flex flex-wrap gap-4"><Link className="underline" to="/app/secretaria/liquidar">Registrar o corregir un comprobante</Link>
+        <button type="button" className="btn btn-outline" disabled={loading || approving} onClick={() => void loadLiquidations()}>Actualizar liquidaciones</button></div>
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
@@ -169,7 +182,7 @@ const TransportAuditPanelPage: React.FC = () => {
       </div>
 
       {successMsg && (
-        <div className="success-banner mb-6 flex items-start gap-3">
+        <div role="status" className="success-banner mb-6 flex items-start gap-3">
           <CheckCircle
             className="text-success flex-shrink-0 mt-0.5"
             size={18}
@@ -239,7 +252,7 @@ const TransportAuditPanelPage: React.FC = () => {
                 movilidad.
               </p>
 
-              {liquidations.length === 0 ? (
+              {errorMsg && liquidations.length === 0 ? (<p role="alert">No se pudo obtener el listado. Use Actualizar liquidaciones para reintentar.</p>) : liquidations.length === 0 ? (
                 <div className="border border-dashed border-gray-200 rounded-xl p-6 text-center bg-gray-50/50">
                   <ShieldCheck
                     className="text-gray-300 mb-2 mx-auto"
@@ -258,6 +271,9 @@ const TransportAuditPanelPage: React.FC = () => {
                   {liquidationsPage.rows.map((liq) => (
                     <button
                       key={liq.id}
+                      type="button"
+                      disabled={approving}
+                      aria-pressed={selectedLiq?.id === liq.id}
                       onClick={() => setSelectedLiq(liq)}
                       className={`p-4 rounded-2xl border text-left transition-all ${
                         selectedLiq?.id === liq.id
@@ -267,7 +283,7 @@ const TransportAuditPanelPage: React.FC = () => {
                     >
                       <div className="flex justify-between items-start gap-2 mb-2">
                         <span className="text-[10px] text-gray-400 ">
-                          Viaje #{liq.route_sheet_id}
+                          Hoja #{liq.route_sheet_id} · {liq.payment_status === 'en_disputa' ? 'En disputa' : liq.payment_status === 'confirmado_conductor' ? 'Confirmada por conductor' : 'Pendiente de revisión'}
                         </span>
                       </div>
                       <p className="font-bold text-primary text-sm">
@@ -339,7 +355,7 @@ const TransportAuditPanelPage: React.FC = () => {
                       <div>
                         <p className="text-gray-400">Ruta y Comisión</p>
                         <p className="font-bold text-primary">
-                          Manta → {selectedLiq.route_sheet.request.destination}
+                          {selectedLiq.route_sheet.request.origin || '—'} → {selectedLiq.route_sheet.request.destination}
                         </p>
                       </div>
                     </div>
@@ -416,11 +432,17 @@ const TransportAuditPanelPage: React.FC = () => {
                   </h2>
 
                   <div className="border border-gray-200 rounded-2xl p-6 bg-gray-50/50">
-                    {selectedLiq.payment_dispute_reason && (
+                    {(selectedLiq.payment_dispute_reason || selectedLiq.dispute_observation) && (
                       <p className="mb-4 text-sm text-amber-900" role="status">
-                        Observación del conductor: {selectedLiq.payment_dispute_reason}
+                        Observación del conductor: {selectedLiq.payment_dispute_reason || selectedLiq.dispute_observation}
                       </p>
                     )}
+                    {selectedLiq.payment_receipt_url?.startsWith('DISPUTA:') ? (
+                      <p className="text-sm text-amber-900" role="status">
+                        Observación del conductor:{' '}
+                        {selectedLiq.payment_receipt_url.slice('DISPUTA:'.length).trim()}
+                      </p>
+                    ) : null}
                     {selectedLiq.payment_receipt_url?.startsWith('comprobantes-compensacion/') ? (
                       <div className="flex flex-col gap-3">
                         <p className="text-sm text-primary">Comprobante de pago adjunto.</p>
@@ -463,6 +485,7 @@ const TransportAuditPanelPage: React.FC = () => {
                   </div>
                 </div>
 
+                {selectedLiq.payment_status === 'en_disputa' && <p role="status" className="alert alert-warning">Esta liquidación requiere corregir el comprobante antes del cierre. <Link className="underline" to="/app/secretaria/liquidar">Ir a registrar o corregir comprobante</Link>.</p>}
                 {/* Acciones de Auditoría */}
                 <div className="p-6 rounded-2xl border border-gray-200 bg-white shadow-xs">
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -477,7 +500,8 @@ const TransportAuditPanelPage: React.FC = () => {
                       variant="success"
                       isLoading={approving}
                       fullWidth={false}
-                      onClick={() => setConfirmOpen(true)}
+                      disabled={selectedLiq.payment_status === 'en_disputa'}
+                      onClick={() => { setErrorMsg(null); setPendingApproval(selectedLiq); }}
                       icon={<ShieldCheck size={18} />}
                       className="px-6 py-3 whitespace-nowrap bg-green-600 hover:bg-green-700"
                     >
@@ -485,20 +509,6 @@ const TransportAuditPanelPage: React.FC = () => {
                     </Button>
                   </div>
                 </div>
-
-                <ConfirmModal
-                  isOpen={confirmOpen}
-                  title="Aprobar y cerrar comisión"
-                  message={`¿Confirmas la aprobación y cierre financiero de la comisión #${selectedLiq.route_sheet_id}?`}
-                  confirmLabel="Aprobar y cerrar"
-                  cancelLabel="Cancelar"
-                  isLoading={approving}
-                  onConfirm={() => {
-                    setConfirmOpen(false);
-                    void handleApprove();
-                  }}
-                  onCancel={() => setConfirmOpen(false)}
-                />
               </div>
             )}
           </div>

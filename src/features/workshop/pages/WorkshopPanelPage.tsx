@@ -96,8 +96,7 @@ const WorkshopPanelPage: React.FC = () => {
       setMechanics(mechanicsData);
       setOilDueVehicles(oilDueData);
       setLoadFailed(false);
-    } catch (err: unknown) {
-      console.error(err);
+    } catch {
       setLoadFailed(true);
       setErrorMsg('Error al conectar con el taller. Por favor, recarga.');
     } finally {
@@ -117,10 +116,9 @@ const WorkshopPanelPage: React.FC = () => {
           setLoadFailed(false);
         }
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (!ignore) {
           setLoadFailed(true);
-          console.error(err);
           setErrorMsg('Error al conectar con el taller. Por favor, recarga.');
         }
       })
@@ -141,8 +139,8 @@ const WorkshopPanelPage: React.FC = () => {
         try {
           const results = await fetchSupplies(suppliesSearch);
           setSearchResults(results);
-        } catch (err) {
-          console.error(err);
+        } catch {
+          setSearchResults([]);
         }
       } else {
         setSearchResults([]);
@@ -195,7 +193,6 @@ const WorkshopPanelPage: React.FC = () => {
       // Reload lists
       await loadData();
     } catch (err: unknown) {
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(
         er.response?.data?.message || 'Error al iniciar la orden de trabajo.'
@@ -232,7 +229,6 @@ const WorkshopPanelPage: React.FC = () => {
       setOilVehicle(null);
       await loadData();
     } catch (err: unknown) {
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setOilError(
         er.response?.data?.message || 'Error al programar el cambio de aceite.'
@@ -301,7 +297,6 @@ const WorkshopPanelPage: React.FC = () => {
       // Reload lists
       await loadData();
     } catch (err: unknown) {
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(
         er.response?.data?.message || 'Error al cerrar la orden de trabajo.'
@@ -346,7 +341,7 @@ const WorkshopPanelPage: React.FC = () => {
         </div>
       )}
 
-      {errorMsg && (
+      {errorMsg && !isOrderModalOpen && !isCloseModalOpen && (
         <div key={errorMsg} ref={revealOnMount} role="alert" className="error-banner mb-6 flex items-start gap-3">
           <AlertTriangle
             className="text-danger flex-shrink-0 mt-0.5"
@@ -647,6 +642,7 @@ const WorkshopPanelPage: React.FC = () => {
               variant="gold"
               fullWidth={false}
               isLoading={orderSubmitting}
+              disabled={!mechanicId}
               onClick={handleCreateOrder}
             >
               Iniciar Orden
@@ -656,6 +652,11 @@ const WorkshopPanelPage: React.FC = () => {
       >
         {selectedIssue && (
           <form className="flex flex-col gap-4">
+            {errorMsg && (
+              <p role="alert" className="error-banner text-danger-text text-sm">
+                {errorMsg}
+              </p>
+            )}
             <div className="bg-gray-50 p-3 rounded-lg text-sm grid grid-cols-2 gap-2 border border-gray-100">
               <div>
                 <p className="text-muted text-xs">Vehículo</p>
@@ -793,7 +794,7 @@ const WorkshopPanelPage: React.FC = () => {
               <div>
                 <p className="text-muted text-xs">Tipo de Reparación</p>
                 <p className="font-semibold text-primary capitalize">
-                  {selectedOrder.maintenance_type.replace('_', ' ')}
+                  {labelOf(MAINTENANCE_TYPE_LABEL, selectedOrder.maintenance_type)}
                 </p>
               </div>
             </div>

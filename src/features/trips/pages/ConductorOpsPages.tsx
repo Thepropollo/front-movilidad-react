@@ -1,8 +1,9 @@
+import Button from '@/components/Button';
 import { useFetch } from '@/lib/usePaged';
 import type { SupplyPage } from '../../shared/api';
 import Pagination from '@/components/Pagination';
 import { stockStatus } from '../../workshop/stock';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   MapPin,
   CalendarDays,
@@ -24,10 +25,11 @@ import {
   Clock,
 } from 'lucide-react';
 import { geocodePlace, isLikelyEcuadorCoordinate } from '@/lib/geo';
-import { formatDateTimeReadable, formatTripMoment } from '@/lib/datetime';
+import { formatDateTimeReadable, formatTripMoment, institutionalToday } from '@/lib/datetime';
 import RouteMapView, { type MapMarker } from '@/components/RouteMapView';
 import {
   MOBILIZATION_TYPE_LABEL,
+  REQUEST_STATUS_FILTER_OPTIONS,
   REQUEST_STATUS_LABEL,
   TRIP_STATUS_LABEL,
   COMPENSATION_STATUS_LABEL,
@@ -50,6 +52,7 @@ import Skeleton from '@/components/Skeleton';
 import ConfirmModal from '@/components/ConfirmModal';
 
 export function ConductorPaymentsPage() {
+  const paymentBusyRef = useRef(false);
   const [obs, setObs] = useState<Record<number, string>>({});
   const [disputing, setDisputing] = useState<Record<number, boolean>>({});
   const [busy, setBusy] = useState<number | null>(null);
@@ -63,6 +66,9 @@ export function ConductorPaymentsPage() {
   const summary = result?.summary ?? { total_payout: 0, pendientes: 0, aceptados: 0, disputa: 0 };
 
   const act = async (id: number, action: 'confirm' | 'dispute') => {
+    if (paymentBusyRef.current) return;
+    if (action === 'dispute' && !obs[id]?.trim()) { setError('Indique el motivo de la disputa.'); return; }
+    paymentBusyRef.current = true;
     setBusy(id);
     setMsg(null);
     setError(null);
@@ -77,6 +83,7 @@ export function ConductorPaymentsPage() {
       const err = e as { response?: { data?: { message?: string } } };
       setError(err.response?.data?.message || 'No se pudo registrar la respuesta.');
     } finally {
+      paymentBusyRef.current = false;
       setBusy(null);
     }
   };
@@ -98,7 +105,7 @@ export function ConductorPaymentsPage() {
         badgeVariant="emerald"
         title="Liquidación de Haberes y Viáticos"
         description="Confirme o dispute los montos de sus comisiones de viaje. Revise el detalle liquidado por movilización, alimentación y alojamiento institucional."
-        metricValue={`$${summary.total_payout.toFixed(2)}`}
+        metricValue={failed ? '—' : `$${summary.total_payout.toFixed(2)}`}
         metricLabel="TOTAL LIQUIDADO"
         actionLabel="Actualizar"
         onAction={load}
@@ -153,7 +160,7 @@ export function ConductorPaymentsPage() {
         <div className="module-panel pay-empty">
           <span>Cargando pagos…</span>
         </div>
-      ) : rows.length === 0 ? (
+      ) : failed ? null : rows.length === 0 ? (
         <div className="module-panel pay-empty">
           <Wallet size={44} />
           <p>Sin pagos registrados.</p>
@@ -198,6 +205,8 @@ export function ConductorPaymentsPage() {
                   </div>
                 </div>
 
+                {r.payment_receipt_url && !r.payment_receipt_url.startsWith('DISPUTA:') && <p className="my-3 break-words text-sm">Comprobante registrado: {r.payment_receipt_url}</p>}
+                {(r.dispute_observation || r.payment_receipt_url?.startsWith('DISPUTA:')) && <p className="my-3 text-sm" role="status">Su observación: {r.dispute_observation || r.payment_receipt_url?.slice('DISPUTA:'.length)}. Secretaría debe revisar el comprobante antes de continuar.</p>}
                 <div className="pay-foot">
                   <span className={statusBadge(r.payment_status)}>
                     {labelOf(COMPENSATION_STATUS_LABEL, r.payment_status)}
@@ -207,7 +216,8 @@ export function ConductorPaymentsPage() {
                     <div className="pay-actions">
                       {isDisputing ? (
                         <div className="pay-dispute">
-                          <input
+                          <label htmlFor={`dispute-${r.id}`}>Motivo de la disputa (obligatorio, máximo 500 caracteres)</label>
+                          <input id={`dispute-${r.id}`} maxLength={500} disabled={busy !== null}
                             className="form-input"
                             placeholder="Motivo de la disputa"
                             value={obs[r.id] || ''}
@@ -217,7 +227,7 @@ export function ConductorPaymentsPage() {
                           />
                           <button
                             className="btn btn-danger"
-                            disabled={busy === r.id || !obs[r.id]?.trim()}
+                            disabled={busy !== null || !obs[r.id]?.trim()}
                             onClick={() => void act(r.id, 'dispute')}
                           >
                             Enviar disputa
@@ -243,7 +253,7 @@ export function ConductorPaymentsPage() {
                           </button>
                           <button
                             className="btn btn-primary"
-                            disabled={busy === r.id}
+                            disabled={busy !== null}
                             onClick={() => setPendingConfirm(r)}
                           >
                             {busy === r.id ? 'Confirmando…' : 'Confirmar'}
@@ -286,23 +296,28 @@ export function ConductorNoveltyPage() {
   const [issueType, setIssueType] = useState('averia');
   const [city, setCity] = useState('');
   const [breakdownDate, setBreakdownDate] = useState(() =>
-    new Date().toISOString().slice(0, 10)
+    institutionalToday()
   );
   const [description, setDescription] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [loadingVehicle, setLoadingVehicle] = useState(true);
+  const [vehicleLoadFailed, setVehicleLoadFailed] = useState(false);
   const [mine, setMine] = useState<DriverVehicleResponse | null>(null);
 
-  useEffect(() => {
-    void modulesApi.myVehicle().then((r) => {
+  const loadVehicle = useCallback(() => modulesApi.myVehicle()
+    .then((r) => {
       setMine(r.data);
-      if (r.data?.vehicle?.id) setVehicleId(String(r.data.vehicle.id));
-    });
-  }, []);
+      setVehicleId(r.data?.vehicle?.id ? String(r.data.vehicle.id) : '');
+    })
+    .catch(() => setVehicleLoadFailed(true))
+    .finally(() => setLoadingVehicle(false)), []);
+  useEffect(() => { void loadVehicle(); }, [loadVehicle]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || loadingVehicle || vehicleLoadFailed || !vehicleId) return;
     setSubmitting(true);
     setMsg(null);
     setError(null);
@@ -335,7 +350,7 @@ export function ConductorNoveltyPage() {
         badgeVariant="amber"
         title="Reportar Novedad o Incidencia Operativa"
         description="Reporte averías mecánicas, siniestros o anomalías de su unidad vehicular para atención inmediata de mantenimiento y taller."
-        metricValue={v ? `${v.current_mileage} km` : 'SIN UNIDAD'}
+        metricValue={loadingVehicle || vehicleLoadFailed ? '—' : v ? `${v.current_mileage} km` : 'SIN UNIDAD'}
         metricLabel="KILOMETRAJE ACTUAL"
       />
 
@@ -344,7 +359,14 @@ export function ConductorNoveltyPage() {
 
       <div className="novelty-layout">
         <aside className="module-panel">
-          {v ? (
+          {loadingVehicle ? (
+            <p role="status">Consultando vehículo asignado…</p>
+          ) : vehicleLoadFailed ? (
+            <div role="alert">
+              <p>No se pudo consultar su vehículo. Vuelva a intentar antes de reportar.</p>
+              <Button type="button" onClick={() => { setLoadingVehicle(true); setVehicleLoadFailed(false); void loadVehicle(); }}>Reintentar consulta</Button>
+            </div>
+          ) : v ? (
             <div className="vehicle-summary">
               <p className="vehicle-summary-label">Vehículo asignado</p>
               <p className="vehicle-summary-plate">{v.plate}</p>
@@ -354,7 +376,7 @@ export function ConductorNoveltyPage() {
               <div className="vehicle-summary-stats">
                 <div>
                   <span>Próx. mantenimiento</span>
-                  <strong>{v.next_oil_change_mileage}</strong>
+                  <strong>{v.next_oil_change_mileage} km</strong>
                 </div>
               </div>
             </div>
@@ -378,6 +400,7 @@ export function ConductorNoveltyPage() {
                 <button
                   type="button"
                   key={t.value}
+                  aria-pressed={issueType === t.value}
                   className={`novelty-type ${issueType === t.value ? 'is-active' : ''}`}
                   onClick={() => setIssueType(t.value)}
                 >
@@ -393,6 +416,7 @@ export function ConductorNoveltyPage() {
               Ciudad
               <input
                 className="form-input"
+                maxLength={100}
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="Ej: Manta"
@@ -403,6 +427,8 @@ export function ConductorNoveltyPage() {
               <input
                 className="form-input"
                 type="date"
+                max={institutionalToday()}
+                required
                 value={breakdownDate}
                 onChange={(e) => setBreakdownDate(e.target.value)}
               />
@@ -410,12 +436,13 @@ export function ConductorNoveltyPage() {
           </div>
 
           <label htmlFor="novelty-description" className="form-label" style={{ marginTop: 14 }}>
-            Descripción
+            Descripción (obligatoria)
           </label>
           <textarea
             id="novelty-description"
             className="form-input"
             rows={4}
+            maxLength={1000}
             placeholder="Describa el problema con el mayor detalle posible…"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -425,7 +452,7 @@ export function ConductorNoveltyPage() {
           <button
             className="btn btn-primary"
             type="submit"
-            disabled={submitting || !vehicleId}
+            disabled={submitting || loadingVehicle || vehicleLoadFailed || !vehicleId}
             style={{ width: '100%', marginTop: 16 }}
           >
             {submitting ? (
@@ -445,10 +472,12 @@ export function ConductorNoveltyPage() {
 export function ConductorVehiclePage() {
   const [data, setData] = useState<DriverVehicleResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     void modulesApi
       .myVehicle()
-      .then((r) => setData(r.data))
+      .then((r) => { setData(r.data); setFailed(false); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, []);
   return (
@@ -463,16 +492,18 @@ export function ConductorVehiclePage() {
       />
       <div className="module-panel">
         {!data?.vehicle ? (
-          <p>{loading ? 'Cargando asignación…' : data?.message || 'Sin asignación activa.'}</p>
+          <p role={failed ? 'alert' : undefined}>
+            {loading ? 'Cargando asignación…' : failed ? 'No se pudo consultar su vehículo. Recargue la página.' : data?.message || 'Sin asignación activa.'}
+          </p>
         ) : (
           <>
             <p>
               <strong>{data.vehicle.plate}</strong> · {data.vehicle.brand}{' '}
               {data.vehicle.model}
             </p>
-            <p>Km actual: {data.vehicle.current_mileage}</p>
-            <p>Próximo mantenimiento: {data.vehicle.next_oil_change_mileage}</p>
-            <p>Km restantes: {data.km_to_maintenance}</p>
+            <p>Km actual: {data.vehicle.current_mileage} km</p>
+            <p>Próximo mantenimiento: {data.vehicle.next_oil_change_mileage} km</p>
+            <p>Km restantes: {data.km_to_maintenance} km</p>
             {data.maintenance_due && (
               <p className="alert alert-danger">
                 Mantenimiento vencido por kilometraje.
@@ -492,11 +523,13 @@ export function MechanicHistoryPage() {
   const [type, setType] = useState('todos');
   const [status, setStatus] = useState('abierta');
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     void modulesApi
       .workOrders()
-      .then((r) => setRows(r.data || []))
+      .then((r) => { setRows(r.data || []); setFailed(false); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, []);
 
@@ -589,7 +622,7 @@ export function MechanicHistoryPage() {
 
         {filtered.length === 0 ? (
           <p className="ops-muted" style={{ textAlign: 'center', padding: 24 }}>
-            {loading ? 'Cargando órdenes…' : 'No hay órdenes de trabajo con esos filtros.'}
+            {loading ? 'Cargando órdenes…' : failed ? 'No se pudieron cargar las órdenes de trabajo.' : 'No hay órdenes de trabajo con esos filtros.'}
           </p>
         ) : (
           <div className="table-scroll">
@@ -686,7 +719,8 @@ export function LubricantsPage() {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState({ q: '', category: 'todos', status: 'todos', page: 1 });
   const [loading, setLoading] = useState(true);
-  const change = (next: Partial<typeof query>) => setQuery((current) => ({ ...current, page: 1, ...next }));
+  const [failed, setFailed] = useState(false);
+  const change =(next: Partial<typeof query>) => setQuery((current) => ({ ...current, page: 1, ...next }));
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -707,8 +741,9 @@ export function LubricantsPage() {
         per_page: 12,
       })
       .then((r) => {
-        if (!ignore) setResult(r.data);
+        if (!ignore) { setResult(r.data); setFailed(false); }
       })
+      .catch(() => { if (!ignore) setFailed(true); })
       .finally(() => setLoading(false));
     return () => {
       ignore = true;
@@ -799,7 +834,7 @@ export function LubricantsPage() {
 
         {rows.length === 0 ? (
           <p className="ops-muted" style={{ textAlign: 'center', padding: 24 }}>
-            {loading ? 'Cargando insumos…' : 'No se encontraron insumos con esos filtros.'}
+            {loading ? 'Cargando insumos…' : failed ? 'No se pudieron cargar los insumos.' : 'No se encontraron insumos con esos filtros.'}
           </p>
         ) : (
           <div className="supply-grid">
@@ -835,6 +870,9 @@ export function LubricantsPage() {
 }
 
 export function DocumentsHistoryPage() {
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [rows, setRows] = useState<MobilizationRequestSummary[]>([]);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('activas');
@@ -846,8 +884,12 @@ export function DocumentsHistoryPage() {
   );
 
   useEffect(() => {
-    void modulesApi.listSolicitudes().then((r) => setRows(r.data.data || []));
-  }, []);
+    let current = true;
+    modulesApi.allSolicitudes().then(r => { if (current) setRows(r.data.data); })
+      .catch(() => { if (current) setLoadError(true); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [reloadKey]);
 
   const filtered = rows.filter((r) => {
     const dest = (r.destination || '').toLowerCase();
@@ -872,7 +914,9 @@ export function DocumentsHistoryPage() {
         metricValue={String(filtered.length)}
         metricLabel="Resultados del filtro"
       />
-      <div className="module-panel">
+      {loading && <p role="status">Cargando historial…</p>}
+      {loadError && <div className="alert alert-danger" role="alert">No se pudo cargar el historial. <Button type="button" fullWidth={false} onClick={() => { setLoading(true); setLoadError(false); setReloadKey(key => key + 1); }}>Reintentar</Button></div>}
+      <div className="module-panel" hidden={loading || loadError}>
         <div className="filters-row">
           <label style={{ flex: '1 1 200px' }}>
             Buscar (origen / destino)
@@ -892,7 +936,7 @@ export function DocumentsHistoryPage() {
             >
               <option value="todos">Todos</option>
               <option value="activas">Activas (sin finalizadas)</option>
-              {Object.entries(REQUEST_STATUS_LABEL).map(([k, v]) => (
+              {REQUEST_STATUS_FILTER_OPTIONS.map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
@@ -1286,8 +1330,8 @@ export function TripDetailPage() {
                   </div>
                 </>
               ) : (
-                <div className="module-state" role="status">
-                  <p>Seleccione un viaje para ver sus detalles.</p>
+                <div className="module-state" role={error ? 'alert' : 'status'}>
+                  <p>{error ?? 'Seleccione un viaje para ver sus detalles.'}</p>
                 </div>
               )}
             </aside>

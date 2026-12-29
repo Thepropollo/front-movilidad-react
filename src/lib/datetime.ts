@@ -46,3 +46,12 @@ export function formatDateReadable(value?: string | null): string {
   if (!date) return '—';
   return DATE_FORMATTER.format(date);
 }
+
+/** Calendar date in the institution's timezone, including around UTC midnight. */
+export function institutionalToday(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Guayaquil', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}

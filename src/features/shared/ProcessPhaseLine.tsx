@@ -26,18 +26,17 @@ export default function ProcessPhaseLine({ phases, compact = false }: Props) {
     <ol
       className={`phase-line${compact ? ' is-compact' : ''}`}
       aria-label="Fases del trámite"
+      tabIndex={0}
     >
       {phases.map((phase, index) => (
-        <li key={phase.key} className={`phase-line-item is-${phase.state}`}>
+        <li key={phase.key} className={`phase-line-item is-${phase.state}`} aria-current={phase.state === 'current' ? 'step' : undefined}>
           {index > 0 && (
             <span className="phase-line-wire" aria-hidden />
           )}
           <span className="phase-line-dot" aria-hidden />
           <span className="phase-line-copy">
             <strong>{compact ? phase.short || phase.label : phase.label}</strong>
-            {!compact && (
-              <em>{STATE_LABEL[phase.state] ?? 'Sin estado'}</em>
-            )}
+            <em className={compact ? 'sr-only' : undefined}>{STATE_LABEL[phase.state] ?? 'Sin estado'}</em>
           </span>
         </li>
       ))}

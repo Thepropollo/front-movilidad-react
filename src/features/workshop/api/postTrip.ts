@@ -2,6 +2,7 @@ import api from '@/services/api';
 
 export interface RouteSheetSummary {
   id: number;
+  compensation?: { payment_status: DriverCompensation['payment_status']; payment_dispute_reason?: string | null; dispute_observation?: string | null; payment_receipt_url?: string | null } | null;
   initial_mileage: number | null;
   final_mileage: number | null;
   trip_status: string;
@@ -73,6 +74,7 @@ export interface DriverCompensation {
   total_payout: number;
   payment_receipt_url: string | null;
   payment_dispute_reason?: string | null;
+  dispute_observation?: string | null;
   payment_status:
     | 'pendiente_comprobante'
     | 'confirmado_conductor'
