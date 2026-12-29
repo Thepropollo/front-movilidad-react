@@ -134,6 +134,9 @@ export default function InstitutionalDocumentsPage() {
   // Datos que el backend dice que faltan para el formato y vínculo elegidos.
   const [requisitos, setRequisitos] = useState<{ can_generate: boolean; missing: string[] } | null>(null);
 
+  // Ids que el backend puede emitir con el formato elegido; los demás no se ofrecen.
+  const [disponibles, setDisponibles] = useState<{ type: string; ids: number[] } | null>(null);
+
   const isSecretaria = roleIds.includes('secretaria');
   const isMechanic = roleIds.includes('mecanico');
   const isDriver = roleIds.includes('conductor');
@@ -143,6 +146,37 @@ export default function InstitutionalDocumentsPage() {
   const usaOrdenTaller = vinculos.includes('work');
   const usaNovedad = vinculos.includes('issue');
   const usaPeriodo = type === INFORME_MENSUAL;
+
+  const idsDisponibles = disponibles?.type === type ? disponibles.ids : [];
+  const sinDisponibles = vinculos.length > 0 && disponibles?.type === type && disponibles.ids.length === 0;
+
+  useEffect(() => {
+    if ((VINCULOS_POR_FORMATO[type] ?? []).length === 0) return;
+    let ignore = false;
+    api
+      .get('/documentos/disponibles', { params: { type } })
+      .then(({ data }) => {
+        if (!ignore) setDisponibles({ type, ids: data.ids });
+      })
+      .catch(() => {
+        if (ignore) return;
+        setDisponibles(null);
+        setGenError('No se pudo consultar qué registros están disponibles. Vuelva a elegir el formato.');
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [type]);
+
+  const elegirFormato = (key: string) => {
+    if (key === type) return;
+    setType(key);
+    setRequestId('');
+    setWorkOrderId('');
+    setIssueLogId('');
+    setGenMsg(null);
+    setGenError(null);
+  };
 
   const allowedTypes = useMemo(() => {
     const keys = Object.keys(catalog);
@@ -389,7 +423,7 @@ export default function InstitutionalDocumentsPage() {
             icon={<FileText size={18} />}
             badge={catalog[key]?.code}
             className={type === key ? 'border-2 border-primary bg-primary/5 ring-1 ring-primary' : ''}
-            onClick={() => setType(key)}
+            onClick={() => elegirFormato(key)}
           />
         ))}
       </div>
@@ -416,7 +450,7 @@ export default function InstitutionalDocumentsPage() {
               { key: 'destino', label: 'Destino', options: requestDestinationOptions, value: requestDestinationFilter, onChange: setRequestDestinationFilter },
             ]}
             onChange={setRequestId}
-            options={solicitudes.map((s) => ({
+            options={solicitudes.filter((s) => idsDisponibles.includes(s.id)).map((s) => ({
               value: s.id,
               label: `#${s.id} · ${s.destination}`,
               filterValues: { estado: s.status, destino: s.destination },
@@ -437,7 +471,7 @@ export default function InstitutionalDocumentsPage() {
                 clearable
                 disabled={!usaOrdenTaller}
                 onChange={setWorkOrderId}
-                options={orders.map((o) => ({
+                options={orders.filter((o) => idsDisponibles.includes(o.id)).map((o) => ({
                   value: o.id,
                   label: `OT #${o.id}`,
                 }))}
@@ -455,7 +489,7 @@ export default function InstitutionalDocumentsPage() {
                 clearable
                 disabled={!usaNovedad}
                 onChange={setIssueLogId}
-                options={issues.map((i) => ({
+                options={issues.filter((i) => idsDisponibles.includes(i.id)).map((i) => ({
                   value: i.id,
                   label: `Nov. #${i.id}`,
                 }))}
@@ -487,7 +521,12 @@ export default function InstitutionalDocumentsPage() {
             {genError}
           </div>
         )}
-        {requisitosVigentes && !requisitosVigentes.can_generate && (
+        {sinDisponibles && (
+          <div className="alert alert-info" role="status" style={{ flexBasis: '100%' }}>
+            No hay registros con los datos completos para este formato.
+          </div>
+        )}
+        {!sinDisponibles && requisitosVigentes && !requisitosVigentes.can_generate && (
           <div className="alert alert-danger" role="status" style={{ flexBasis: '100%' }}>
             No se puede generar este formato. Falta: {requisitosVigentes.missing.join(', ')}.
           </div>
