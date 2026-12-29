@@ -5,7 +5,6 @@ import { Download, Eye, FileText } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { downloadApiFile, fetchApiBlob } from '@/services/download';
-import { modulesApi } from '../../shared/api';
 import Modal from '@/components/Modal';
 import ResourceCard from '@/components/ResourceCard';
 import { HeroMetricCard } from '@/components/Cards';
@@ -30,6 +29,8 @@ type DocRow = {
   request?: { destination?: string };
   can_download?: boolean;
 };
+
+type OpcionDisponible = { id: number; destination?: string; status?: string };
 
 // Qué vínculo necesita cada formato (espejo de GenerateInstitutionalDocumentAction).
 const VINCULOS_POR_FORMATO: Record<string, Array<'request' | 'work' | 'issue'>> = {
@@ -90,33 +91,12 @@ const blobErrorMessage = async (err: unknown): Promise<string | undefined> => {
   }
 };
 
-function optionalResource<T>(fallback: T) {
-  return (error: unknown): T => {
-    if ((error as { response?: { status?: number } }).response?.status === 403) return fallback;
-    throw error;
-  };
-}
-
 export default function InstitutionalDocumentsPage() {
   const { roleIds } = useAuth();
   const [catalog, setCatalog] = useState<Catalog>({});
   const [docs, setDocs] = useState<DocRow[]>([]);
-  const [solicitudes, setSolicitudes] = useState<Array<{ id: number; destination: string; status?: string }>>([]);
   const [requestStatusFilter, setRequestStatusFilter] = useState('');
   const [requestDestinationFilter, setRequestDestinationFilter] = useState('');
-  const requestStatusOptions = useMemo(
-    () =>
-      distinctFilterOptions(solicitudes, (s) => s.status, (v) =>
-        labelOf(REQUEST_STATUS_LABEL, v)
-      ),
-    [solicitudes]
-  );
-  const requestDestinationOptions = useMemo(
-    () => distinctFilterOptions(solicitudes, (s) => s.destination),
-    [solicitudes]
-  );
-  const [orders, setOrders] = useState<Array<{ id: number }>>([]);
-  const [issues, setIssues] = useState<Array<{ id: number }>>([]);
   const [selectedType, setType] = useState('orden_movilizacion');
   const [requestId, setRequestId] = useState<number | ''>('');
   const [workOrderId, setWorkOrderId] = useState<number | ''>('');
@@ -134,8 +114,8 @@ export default function InstitutionalDocumentsPage() {
   // Datos que el backend dice que faltan para el formato y vínculo elegidos.
   const [requisitos, setRequisitos] = useState<{ can_generate: boolean; missing: string[] } | null>(null);
 
-  // Ids que el backend puede emitir con el formato elegido; los demás no se ofrecen.
-  const [disponibles, setDisponibles] = useState<{ type: string; ids: number[] } | null>(null);
+  // Registros que el backend puede emitir con el formato elegido; los demás no se ofrecen.
+  const [disponibles, setDisponibles] = useState<{ type: string; items: OpcionDisponible[] } | null>(null);
 
   const isSecretaria = roleIds.includes('secretaria');
   const isMechanic = roleIds.includes('mecanico');
@@ -150,8 +130,19 @@ export default function InstitutionalDocumentsPage() {
   const usaNovedad = vinculos.includes('issue');
   const usaPeriodo = type === INFORME_MENSUAL;
 
-  const idsDisponibles = disponibles?.type === type ? disponibles.ids : [];
-  const sinDisponibles = vinculos.length > 0 && disponibles?.type === type && disponibles.ids.length === 0;
+  const opciones = useMemo(() => (disponibles?.type === type ? disponibles.items : []), [disponibles, type]);
+  const sinDisponibles = vinculos.length > 0 && disponibles?.type === type && disponibles.items.length === 0;
+  const requestStatusOptions = useMemo(
+    () =>
+      distinctFilterOptions(opciones, (s) => s.status, (v) =>
+        labelOf(REQUEST_STATUS_LABEL, v)
+      ),
+    [opciones]
+  );
+  const requestDestinationOptions = useMemo(
+    () => distinctFilterOptions(opciones, (s) => s.destination),
+    [opciones]
+  );
 
   useEffect(() => {
     if ((VINCULOS_POR_FORMATO[type] ?? []).length === 0) return;
@@ -159,7 +150,7 @@ export default function InstitutionalDocumentsPage() {
     api
       .get('/documentos/disponibles', { params: { type } })
       .then(({ data }) => {
-        if (!ignore) setDisponibles({ type, ids: data.ids });
+        if (!ignore) setDisponibles({ type, items: data.items });
       })
       .catch(() => {
         if (ignore) return;
@@ -182,20 +173,12 @@ export default function InstitutionalDocumentsPage() {
   };
 
   const load = async () => {
-    const [{ data: cat }, { data: list }, solicitudesRes] = await Promise.all([
+    const [{ data: cat }, { data: list }] = await Promise.all([
       api.get('/documentos/catalogo'),
       api.get('/documentos'),
-      modulesApi.allSolicitudes().catch(optionalResource({ data: { data: [] } })),
     ]);
     setCatalog(cat || {});
     setDocs(list || []);
-    setSolicitudes(solicitudesRes.data.data || []);
-    if (isMechanic || isSecretaria) {
-      const { data: ot } = await modulesApi.workOrders().catch(optionalResource({ data: [] }));
-      setOrders(ot || []);
-      const { data: nov } = await modulesApi.listNovelties().catch(optionalResource({ data: { issues: [] } }));
-      setIssues(nov?.issues || []);
-    }
   };
 
   useEffect(() => {
@@ -203,21 +186,11 @@ export default function InstitutionalDocumentsPage() {
     Promise.all([
       api.get('/documentos/catalogo'),
       api.get('/documentos'),
-      modulesApi.allSolicitudes().catch(optionalResource({ data: { data: [] } })),
     ])
-      .then(async ([{ data: cat }, { data: list }, solicitudesRes]) => {
+      .then(([{ data: cat }, { data: list }]) => {
         if (ignore) return;
         setCatalog(cat || {});
         setDocs(list || []);
-        setSolicitudes(solicitudesRes.data.data || []);
-        if (isMechanic || isSecretaria) {
-          const { data: ot } = await modulesApi.workOrders().catch(optionalResource({ data: [] }));
-          if (ignore) return;
-          setOrders(ot || []);
-          const { data: nov } = await modulesApi.listNovelties().catch(optionalResource({ data: { issues: [] } }));
-          if (ignore) return;
-          setIssues(nov?.issues || []);
-        }
       })
       .catch(() => {
         if (!ignore) {
@@ -440,10 +413,10 @@ export default function InstitutionalDocumentsPage() {
               { key: 'destino', label: 'Destino', options: requestDestinationOptions, value: requestDestinationFilter, onChange: setRequestDestinationFilter },
             ]}
             onChange={setRequestId}
-            options={solicitudes.filter((s) => idsDisponibles.includes(s.id)).map((s) => ({
+            options={(usaSolicitud ? opciones : []).map((s) => ({
               value: s.id,
               label: `#${s.id} · ${s.destination}`,
-              filterValues: { estado: s.status, destino: s.destination },
+              filterValues: { estado: s.status ?? '', destino: s.destination ?? '' },
             }))}
           />
         </label>
@@ -461,7 +434,7 @@ export default function InstitutionalDocumentsPage() {
                 clearable
                 disabled={!usaOrdenTaller}
                 onChange={setWorkOrderId}
-                options={orders.filter((o) => idsDisponibles.includes(o.id)).map((o) => ({
+                options={(usaOrdenTaller ? opciones : []).map((o) => ({
                   value: o.id,
                   label: `OT #${o.id}`,
                 }))}
@@ -479,7 +452,7 @@ export default function InstitutionalDocumentsPage() {
                 clearable
                 disabled={!usaNovedad}
                 onChange={setIssueLogId}
-                options={issues.filter((i) => idsDisponibles.includes(i.id)).map((i) => ({
+                options={(usaNovedad ? opciones : []).map((i) => ({
                   value: i.id,
                   label: `Nov. #${i.id}`,
                 }))}
