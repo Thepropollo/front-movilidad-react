@@ -32,7 +32,6 @@ import {
 } from '../../workshop/api/postTrip';
 import { revealOnMount } from '@/lib/reveal';
 import Skeleton from '@/components/Skeleton';
-import ConfirmModal from '@/components/ConfirmModal';
 
 const TeacherLiquidationPage: React.FC = () => {
   const { roleIds } = useAuth();
@@ -110,8 +109,7 @@ const TeacherLiquidationPage: React.FC = () => {
       setSheets(data);
       setSelectedSheet(null);
       setCalc(null);
-    } catch (err: unknown) {
-      console.error(err);
+    } catch {
       setErrorMsg('Error al cargar comisiones de viaje pendientes.');
     } finally {
       setLoading(false);
@@ -128,9 +126,8 @@ const TeacherLiquidationPage: React.FC = () => {
           setCalc(null);
         }
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (!ignore) {
-          console.error(err);
           setErrorMsg('Error al cargar comisiones de viaje pendientes.');
         }
       })
@@ -148,7 +145,7 @@ const TeacherLiquidationPage: React.FC = () => {
   const handleSelectSheet = async (sheet: RouteSheetSummary) => {
     if (submittingRef.current) return;
     const version = ++selectionVersion.current;
-    setReceipt('');
+    setReceiptFile(null);
     setSelectedSheet(sheet);
     setCalc(null);
     setErrorMsg(null);
@@ -165,7 +162,6 @@ const TeacherLiquidationPage: React.FC = () => {
       if (selectionVersion.current === version) setCalc(calculation);
     } catch (err: unknown) {
       if (selectionVersion.current !== version) return;
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(
         er.response?.data?.message ||

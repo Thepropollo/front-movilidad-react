@@ -96,8 +96,7 @@ const WorkshopPanelPage: React.FC = () => {
       setMechanics(mechanicsData);
       setOilDueVehicles(oilDueData);
       setLoadFailed(false);
-    } catch (err: unknown) {
-      console.error(err);
+    } catch {
       setLoadFailed(true);
       setErrorMsg('Error al conectar con el taller. Por favor, recarga.');
     } finally {
@@ -117,10 +116,9 @@ const WorkshopPanelPage: React.FC = () => {
           setLoadFailed(false);
         }
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (!ignore) {
           setLoadFailed(true);
-          console.error(err);
           setErrorMsg('Error al conectar con el taller. Por favor, recarga.');
         }
       })
@@ -141,8 +139,8 @@ const WorkshopPanelPage: React.FC = () => {
         try {
           const results = await fetchSupplies(suppliesSearch);
           setSearchResults(results);
-        } catch (err) {
-          console.error(err);
+        } catch {
+          setSearchResults([]);
         }
       } else {
         setSearchResults([]);
@@ -195,7 +193,6 @@ const WorkshopPanelPage: React.FC = () => {
       // Reload lists
       await loadData();
     } catch (err: unknown) {
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(
         er.response?.data?.message || 'Error al iniciar la orden de trabajo.'
@@ -232,7 +229,6 @@ const WorkshopPanelPage: React.FC = () => {
       setOilVehicle(null);
       await loadData();
     } catch (err: unknown) {
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setOilError(
         er.response?.data?.message || 'Error al programar el cambio de aceite.'
@@ -301,7 +297,6 @@ const WorkshopPanelPage: React.FC = () => {
       // Reload lists
       await loadData();
     } catch (err: unknown) {
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(
         er.response?.data?.message || 'Error al cerrar la orden de trabajo.'

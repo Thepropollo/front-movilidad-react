@@ -110,11 +110,16 @@ export default function RouteMapView({
     routeLayerRef.current = L.layerGroup().addTo(map);
     maneuverLayerRef.current = L.layerGroup().addTo(map);
 
-    setTimeout(() => map.invalidateSize(), 80);
-    const recalc = () => map.invalidateSize();
+    const resizeTimer = window.setTimeout(() => {
+      if (mapRef.current === map) map.invalidateSize();
+    }, 80);
+    const recalc = () => {
+      if (mapRef.current === map) map.invalidateSize();
+    };
     window.addEventListener('resize', recalc);
 
     return () => {
+      window.clearTimeout(resizeTimer);
       window.removeEventListener('resize', recalc);
       map.remove();
       mapRef.current = null;
@@ -197,7 +202,7 @@ export default function RouteMapView({
         { animate: false }
       );
     } else if (points.length > 1 && !routeStartPosition && !hasLivePositionRef.current) {
-      map.fitBounds(L.latLngBounds(points), { padding: [36, 36] });
+      map.fitBounds(L.latLngBounds(points), { padding: [36, 36], animate: false });
     }
 
     if (drawLine && points.length >= 2) {
@@ -206,7 +211,7 @@ export default function RouteMapView({
       });
       void fetchRoute(routePoints)
         .then((route) => {
-          if (cancelled) return;
+          if (cancelled || mapRef.current !== map) return;
           if (!route?.length) {
             setRouteFallback(true);
             return;
@@ -220,9 +225,9 @@ export default function RouteMapView({
             weight: 5,
             opacity: 0.9,
           }).addTo(routeLayer);
-           if (!routeStartPosition && !hasLivePositionRef.current) {
-             map.fitBounds(L.latLngBounds(routeLatLngs), { padding: [36, 36] });
-           }
+          if (!routeStartPosition && !hasLivePositionRef.current) {
+            map.fitBounds(L.latLngBounds(routeLatLngs), { padding: [36, 36], animate: false });
+          }
         })
         .catch(() => {
           if (!cancelled) setRouteFallback(true);

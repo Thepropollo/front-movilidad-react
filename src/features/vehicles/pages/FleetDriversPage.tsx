@@ -23,6 +23,8 @@ interface DriverRecord {
   points?: number;
   expiration_date?: string;
   is_available: boolean;
+  is_selectable?: boolean;
+  status_details?: string;
   user?: {
     first_name?: string;
     last_name?: string;
@@ -190,7 +192,7 @@ export default function FleetDriversPage() {
       })
     : drivers;
 
-  const availableCount = drivers.filter((d) => d.is_available).length;
+  const availableCount = drivers.filter((d) => d.is_selectable ?? d.is_available).length;
   const fullPointsCount = drivers.filter((d) => (d.points ?? d.current_points ?? 30) >= 20).length;
 
   const filteredDriversPage = usePaged(filteredDrivers);
@@ -480,11 +482,16 @@ export default function FleetDriversPage() {
                     <td>
                       <span
                         className={`sgv-pill-capsule ${
-                          d.is_available ? 'is-active' : 'is-suspended'
+                          (d.is_selectable ?? d.is_available) ? 'is-active' : 'is-suspended'
                         }`}
                       >
-                        {d.is_available ? 'Disponible' : 'No disponible'}
+                        {(d.is_selectable ?? d.is_available) ? 'Disponible' : 'No disponible'}
                       </span>
+                      {!(d.is_selectable ?? d.is_available) && d.status_details && (
+                        <span className="block text-xs text-rose-700 mt-1">
+                          {d.status_details}
+                        </span>
+                      )}
                     </td>
                     <td>
                       <span className="text-slate-700">

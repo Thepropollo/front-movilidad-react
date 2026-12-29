@@ -146,8 +146,9 @@ export default function GasStationsPage() {
       setIsFormOpen(false);
       await load();
     } catch (err: unknown) {
-      const er = err as { response?: { data?: { message?: string } } };
-      setError(er.response?.data?.message || 'Error al guardar.');
+      const er = err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } };
+      const firstError = Object.values(er.response?.data?.errors ?? {}).flat()[0];
+      setError(firstError || er.response?.data?.message || 'Error al guardar.');
     }
   };
 
@@ -273,6 +274,7 @@ export default function GasStationsPage() {
         id="station-form"
         onSubmit={(e) => void submit(e)}
       >
+        {error && <div className="alert alert-danger mb-4" role="alert">{error}</div>}
         <p className="sgv-dark-form-subtitle mb-4">
           Cupo mensual, tarifas por litro y vigencia del convenio institucional
         </p>

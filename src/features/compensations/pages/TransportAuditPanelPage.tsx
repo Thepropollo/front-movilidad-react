@@ -15,7 +15,6 @@ import {
   FileText,
 } from 'lucide-react';
 import Button from '@/components/Button';
-import ConfirmModal from '@/components/ConfirmModal';
 import { HeroMetricCard, StatCard } from '@/components/Cards';
 import {
   fetchPendingLiquidations,
@@ -57,7 +56,6 @@ const TransportAuditPanelPage: React.FC = () => {
   const [pendingApproval, setPendingApproval] = useState<DriverCompensation | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState<boolean>(false);
 
   const loadLiquidations = async () => {
     setErrorMsg(null);
@@ -66,8 +64,7 @@ const TransportAuditPanelPage: React.FC = () => {
       const data = await fetchPendingLiquidations();
       setLiquidations(data);
       setSelectedLiq(null);
-    } catch (err: unknown) {
-      console.error(err);
+    } catch {
       setErrorMsg('Error al cargar liquidaciones pendientes de auditoría.');
     } finally {
       setLoading(false);
@@ -83,9 +80,8 @@ const TransportAuditPanelPage: React.FC = () => {
           setSelectedLiq(null);
         }
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (!ignore) {
-          console.error(err);
           setErrorMsg('Error al cargar liquidaciones pendientes de auditoría.');
         }
       })
@@ -146,7 +142,6 @@ const TransportAuditPanelPage: React.FC = () => {
       // Reload
       await loadLiquidations();
     } catch (err: unknown) {
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(
         er.response?.data?.message || 'Error al aprobar la liquidación.'

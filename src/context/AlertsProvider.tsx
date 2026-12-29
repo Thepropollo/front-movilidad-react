@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import api from '../services/api';
 import { AlertsContext, type AlertItem } from './AlertsContext';
@@ -17,13 +17,16 @@ export const AlertsProvider: React.FC<{ children: React.ReactNode }> = ({
   const [unreadCount, setUnreadCount] = useState(0);
   const [importantUnreadCount, setImportantUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const alertsRef = useRef<AlertItem[]>([]);
   const firstLoad = useRef(true);
   const requestPending = useRef(false);
   const refreshQueued = useRef(false);
   const lastRequestAt = useRef(0);
 
   const applyPayload = useCallback((data: AlertsPayload | null) => {
-    setAlerts(data?.alerts ?? []);
+    const nextAlerts = data?.alerts ?? [];
+    alertsRef.current = nextAlerts;
+    setAlerts(nextAlerts);
     setUnreadCount(data?.unread_count ?? 0);
     setImportantUnreadCount(data?.important_unread_count ?? 0);
   }, []);
@@ -67,13 +70,17 @@ export const AlertsProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [fetchAlerts]);
 
-  const markRead = async (id: number) => {
-    const target = alerts.find((a) => a.id === id);
+  const refresh = useCallback(() => fetchAlerts(true, true), [fetchAlerts]);
+
+  const markRead = useCallback(async (id: number) => {
+    const target = alertsRef.current.find((a) => a.id === id);
     if (!target || target.read) return;
 
-    setAlerts((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, read: true } : a))
-    );
+    setAlerts((prev) => {
+      const next = prev.map((a) => (a.id === id ? { ...a, read: true } : a));
+      alertsRef.current = next;
+      return next;
+    });
     setUnreadCount((c) => Math.max(0, c - 1));
     if (target.severity === 'alta') {
       setImportantUnreadCount((c) => Math.max(0, c - 1));
@@ -84,19 +91,22 @@ export const AlertsProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {
       fetchAlerts(true, true);
     }
-  };
+  }, [fetchAlerts]);
+
+  const value = useMemo(
+    () => ({
+      alerts,
+      unreadCount,
+      importantUnreadCount,
+      loading,
+      refresh,
+      markRead,
+    }),
+    [alerts, unreadCount, importantUnreadCount, loading, refresh, markRead]
+  );
 
   return (
-    <AlertsContext.Provider
-      value={{
-        alerts,
-        unreadCount,
-        importantUnreadCount,
-        loading,
-        refresh: () => fetchAlerts(true, true),
-        markRead,
-      }}
-    >
+    <AlertsContext.Provider value={value}>
       {children}
     </AlertsContext.Provider>
   );

@@ -6,7 +6,7 @@ import Button from '@/components/Button';
 import Pagination, { type PaginationMeta } from '@/components/Pagination';
 import Skeleton from '@/components/Skeleton';
 import { formatDateReadable } from '@/lib/datetime';
-import { REQUEST_STATUS_LABEL, TRIP_STATUS_LABEL, DRIVER_RESPONSE_LABEL, labelOf } from '@/lib/labels';
+import { REQUEST_STATUS_FILTER_OPTIONS, REQUEST_STATUS_LABEL, TRIP_STATUS_LABEL, DRIVER_RESPONSE_LABEL, labelOf } from '@/lib/labels';
 import { requestNextStep } from '@/lib/requestNextStep';
 
 interface MobilizationRow {
@@ -67,7 +67,7 @@ export default function MobilizationOverviewPage() {
             <label className="form-label" htmlFor="mobilization-status">Estado de la solicitud</label>
             <select id="mobilization-status" className="form-select" value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
               <option value="">Todos los estados</option>
-              {Object.entries(REQUEST_STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              {REQUEST_STATUS_FILTER_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
           <div className="form-group">

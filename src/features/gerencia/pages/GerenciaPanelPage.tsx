@@ -279,18 +279,18 @@ const GerenciaPanel: React.FC = () => {
                 >
                   <div>
                     {/* Header Card */}
-                    <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <h3 className="text-lg font-bold text-primary">
+                    <div className="flex flex-wrap justify-between items-start gap-3 mb-4 min-w-0">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-lg font-bold text-primary break-words">
                           {req.origin} &rarr; {req.destination}
                         </h3>
                         {req.phases && req.phases.length > 0 && (
-                          <div className="mt-2">
+                          <div className="mt-2 overflow-x-auto max-w-full">
                             <ProcessPhaseLine phases={req.phases} compact />
                           </div>
                         )}
                       </div>
-                      <div className="text-right">
+                      <div className="text-right shrink-0">
                         <span className="text-xs text-gray-400 block uppercase font-bold">
                           Costo Proyectado
                         </span>

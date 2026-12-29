@@ -97,7 +97,6 @@ const GasStationDispatcherPage: React.FC = () => {
         );
       }
     } catch (err: unknown) {
-      console.error(err);
       setErrorMsg(apiErrorMessage(err, 'Código de vale no encontrado en la base de datos.'));
     } finally {
       setSearching(false);
@@ -141,7 +140,6 @@ const GasStationDispatcherPage: React.FC = () => {
       setOrder(null);
       setOrderCode('');
     } catch (err: unknown) {
-      console.error(err);
       setErrorMsg(apiErrorMessage(err, 'Error al procesar el despacho de combustible.'));
     } finally {
       setSubmitting(false);

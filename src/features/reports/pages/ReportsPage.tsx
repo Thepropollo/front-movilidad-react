@@ -3,7 +3,7 @@ import { Download, FileBarChart2, FileText } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { downloadApiFile } from '@/services/download';
-import { REQUEST_STATUS_LABEL, TRIP_STATUS_LABEL, DRIVER_RESPONSE_LABEL, labelOf } from '@/lib/labels';
+import { REQUEST_STATUS_FILTER_OPTIONS, REQUEST_STATUS_LABEL, TRIP_STATUS_LABEL, DRIVER_RESPONSE_LABEL, labelOf } from '@/lib/labels';
 import HeroMetricCard from '@/components/HeroMetricCard';
 import ResourceCard from '@/components/ResourceCard';
 import Modal from '@/components/Modal';
@@ -262,7 +262,7 @@ export default function ReportsPage() {
                 onChange={(e) => { setStatus(e.target.value); setData(null); }}
               >
                 <option value="">Todos los estados</option>
-                {Object.entries(REQUEST_STATUS_LABEL).map(([value, label]) => (
+                {REQUEST_STATUS_FILTER_OPTIONS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>

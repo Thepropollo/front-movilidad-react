@@ -40,12 +40,6 @@ interface InvitationRecord {
 
 const UNASSIGNED_LABEL = 'Por asignar';
 
-const INVITATION_STATUS_LABEL: Record<string, string> = {
-  invitado: 'Pendiente de respuesta',
-  aceptado: 'Aceptada',
-  rechazado: 'Rechazada',
-};
-
 export default function StudentInvitationsPage() {
   const [reason, setReason] = useState<Record<number, string>>({});
   const [msg, setMsg] = useState<string | null>(null);

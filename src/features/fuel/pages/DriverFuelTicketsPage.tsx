@@ -29,10 +29,17 @@ interface PendingSheetRecord {
   id: number;
   fuel_orders_exists?: boolean;
   trip_status?: string;
+  driver_response?: string;
   vehicle: {
     plate: string;
     brand: string;
   };
+  driver?: {
+    user?: {
+      first_name?: string;
+      last_name?: string;
+    } | null;
+  } | null;
   request: {
     destination: string;
   };
@@ -60,10 +67,12 @@ const DriverFuelTicketsPage: React.FC = () => {
   const [routeSheets, setRouteSheets] = useState<PendingSheetRecord[]>([]);
   const [sheetStatusFilter, setSheetStatusFilter] = useState('');
   const [sheetDestinationFilter, setSheetDestinationFilter] = useState('');
-  // Solo hojas sin vale de combustible emitido: son las que muestra el selector.
+  // Solo hojas sin vale de combustible emitido y aceptadas por el conductor.
   const selectableSheets = useMemo(
     () =>
-      routeSheets.filter((sheet) => !sheet.fuel_orders_exists),
+      routeSheets.filter(
+        (sheet) => !sheet.fuel_orders_exists && sheet.driver_response === 'aceptado'
+      ),
     [routeSheets]
   );
   const sheetStatusOptions = useMemo(
@@ -129,7 +138,6 @@ const DriverFuelTicketsPage: React.FC = () => {
       reloadOrders();
       await loadHelpers();
     } catch (err: unknown) {
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(
         er.response?.data?.message || 'Error al emitir el vale de combustible.'
@@ -264,14 +272,19 @@ const DriverFuelTicketsPage: React.FC = () => {
                       ]}
                       // Only allow route sheets that do not have a fuel order already
                       options={selectableSheets
-                        .map((sheet) => ({
-                          value: String(sheet.id),
-                          label: `[${sheet.vehicle.plate}] ${sheet.vehicle.brand} - ${sheet.request.destination}`,
-                          filterValues: {
-                            estado: sheet.trip_status,
-                            destino: sheet.request.destination,
-                          },
-                        }))}
+                        .map((sheet) => {
+                          const driverName = [sheet.driver?.user?.first_name, sheet.driver?.user?.last_name]
+                            .filter(Boolean)
+                            .join(' ');
+                          return {
+                            value: String(sheet.id),
+                            label: `#${sheet.id} · [${sheet.vehicle.plate}] ${sheet.vehicle.brand} - ${sheet.request.destination}${driverName ? ` · ${driverName}` : ''}`,
+                            filterValues: {
+                              estado: sheet.trip_status,
+                              destino: sheet.request.destination,
+                            },
+                          };
+                        })}
                     />
                   </div>
 

@@ -10,18 +10,19 @@ export default function PendingFeedbackBanner() {
   const [pending, setPending] = useState<{ userId: number; trip: RouteSheetSummary } | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const evaluating = pathname.endsWith('/evaluar');
+  const canEvaluate = roleIds.includes('estudiante');
   const userId = user?.id;
 
   useEffect(() => {
-    if (!userId || evaluating) return;
+    if (!userId || !canEvaluate || evaluating) return;
     let active = true;
-    void fetchPendingEvaluations()
+    void fetchPendingEvaluations({ silent: true })
       .then(data => { if (active) setPending(data[0] ? { userId, trip: data[0] } : null); })
       .catch(() => { if (active) setPending(null); });
     return () => { active = false; };
-  }, [userId, evaluating]);
+  }, [userId, canEvaluate, evaluating]);
 
-  if (!pending || pending.userId !== userId || evaluating) return null;
+  if (!pending || !canEvaluate || pending.userId !== userId || evaluating) return null;
   const reminderKey = `${userId}:${pending.trip.id}`;
   if (dismissed === reminderKey) return null;
   const destination = roleIds.includes('estudiante') ? '/app/estudiante/evaluar'

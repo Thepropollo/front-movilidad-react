@@ -82,8 +82,7 @@ const ChecklistDigitalPage: React.FC = () => {
       setComponents(componentsData);
 
       setChecklistStates({});
-    } catch (err: unknown) {
-      console.error('Error al cargar datos:', err);
+    } catch {
       setLoadFailed(true);
       setErrorMsg('No se pudieron consultar las hojas de ruta y la lista de verificación. Pulse Actualizar para reintentar.');
     } finally {
@@ -104,9 +103,8 @@ const ChecklistDigitalPage: React.FC = () => {
           setChecklistStates({});
         }
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (!ignore) {
-          console.error('Error al cargar datos:', err);
           setLoadFailed(true);
       setErrorMsg('No se pudieron consultar las hojas de ruta y la lista de verificación. Pulse Actualizar para reintentar.');
         }
@@ -238,7 +236,6 @@ const ChecklistDigitalPage: React.FC = () => {
       // Reload data
       await loadData();
     } catch (err: unknown) {
-      console.error(err);
       const er = err as { response?: { data?: { message?: string } } };
       setErrorMsg(
         er.response?.data?.message || 'Error al guardar la inspección.'

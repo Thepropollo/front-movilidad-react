@@ -305,11 +305,20 @@ export default function ReassignPage() {
                         [t.id]: { ...current, driver_id: next },
                       }))
                     }
-                    options={drivers.map((d) => ({
-                      value: String(d.id),
-                      label: `${d.name || `${d.first_name ?? ''} ${d.last_name ?? ''}`.trim()}${d.is_selectable ? '' : ` — ${d.status_details ?? ''}`}`,
-                      disabled: !d.is_selectable,
-                    }))}
+                    options={drivers.map((d) => {
+                      const rejectedThisSheet = isRejected && d.id === t.driver?.id;
+                      const selectable = Boolean(d.is_selectable) && !rejectedThisSheet;
+                      const suffix = rejectedThisSheet
+                        ? ' — Rechazó esta asignación'
+                        : d.is_selectable
+                          ? ''
+                          : ` — ${d.status_details ?? 'No disponible'}`;
+                      return {
+                        value: String(d.id),
+                        label: `${d.name || `${d.first_name ?? ''} ${d.last_name ?? ''}`.trim()}${suffix}`,
+                        disabled: !selectable,
+                      };
+                    })}
                   />
                 </label>
                 <label className="flex-1 min-w-[220px]">

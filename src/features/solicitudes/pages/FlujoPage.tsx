@@ -88,6 +88,8 @@ const ACTION_LABEL: Record<string, string> = {
   CONDUCTOR_RECHAZA: 'Rechazada por conductor',
   ACEPTACION: 'Aceptación',
   REASIGNACION: 'Reasignación',
+  ASIGNACION_RECURSOS: 'Asignación de recursos',
+  DOCUMENTO_GENERADO: 'Documento generado',
   ROUTE_SHEET_CREATED: 'Hoja de ruta creada',
   HOJA_CERRADA_ADMINISTRATIVAMENTE: 'Hoja cerrada administrativamente',
 };
@@ -106,6 +108,7 @@ const STATUS_BADGE: Record<string, string> = {
   autorizada_secretaria: 'bg-blue-100 text-blue-800',
   aprobado_gerencia: 'bg-blue-100 text-blue-800',
   aprobada: 'bg-green-100 text-green-800',
+  finalizada: 'bg-emerald-100 text-emerald-900',
   rechazada: 'bg-red-100 text-red-800',
 };
 

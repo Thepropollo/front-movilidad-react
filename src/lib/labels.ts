@@ -55,6 +55,17 @@ export const REQUEST_STATUS_LABEL: Record<string, string> = {
   cancelada: 'Cancelada',
 };
 
+/** Opciones canónicas de estado para filtros (sin duplicados legado por género). */
+export const REQUEST_STATUS_FILTER_OPTIONS: Array<[string, string]> = [
+  ['pendiente_secretaria', REQUEST_STATUS_LABEL.pendiente_secretaria],
+  ['autorizada_secretaria', REQUEST_STATUS_LABEL.autorizada_secretaria],
+  ['pendiente_gerencia', REQUEST_STATUS_LABEL.pendiente_gerencia],
+  ['aprobado_gerencia', REQUEST_STATUS_LABEL.aprobado_gerencia],
+  ['aprobada', REQUEST_STATUS_LABEL.aprobada],
+  ['finalizada', REQUEST_STATUS_LABEL.finalizada],
+  ['rechazada', REQUEST_STATUS_LABEL.rechazada],
+];
+
 export const COMPENSATION_STATUS_LABEL: Record<string, string> = {
   pendiente_comprobante: 'Pendiente de confirmación',
   confirmado_conductor: 'Confirmado',

@@ -29,6 +29,7 @@ import { formatDateTimeReadable, formatTripMoment, institutionalToday } from '@/
 import RouteMapView, { type MapMarker } from '@/components/RouteMapView';
 import {
   MOBILIZATION_TYPE_LABEL,
+  REQUEST_STATUS_FILTER_OPTIONS,
   REQUEST_STATUS_LABEL,
   TRIP_STATUS_LABEL,
   COMPENSATION_STATUS_LABEL,
@@ -935,7 +936,7 @@ export function DocumentsHistoryPage() {
             >
               <option value="todos">Todos</option>
               <option value="activas">Activas (sin finalizadas)</option>
-              {Object.entries(REQUEST_STATUS_LABEL).map(([k, v]) => (
+              {REQUEST_STATUS_FILTER_OPTIONS.map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>

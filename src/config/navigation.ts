@@ -209,17 +209,6 @@ export const NAV_ITEMS: NavItem[] = [
     priority: 'secondary',
   },
   {
-    id: 'sec-combustible-emision',
-    label: 'Emitir vales de combustible',
-    shortLabel: 'Emitir vales',
-    path: '/app/secretaria/combustible/emision',
-    module: 'Flota y taller',
-    roles: ['secretaria'],
-    status: 'ready',
-    description: 'Emitir vales a hojas de ruta',
-    priority: 'secondary',
-  },
-  {
     id: 'sec-ot',
     label: 'Orden de revisión',
     shortLabel: 'Taller',
@@ -507,17 +496,6 @@ export const NAV_ITEMS: NavItem[] = [
     priority: 'secondary',
   },
   {
-    id: 'doc-evaluar',
-    label: 'Calificar viaje',
-    shortLabel: 'Calificar',
-    path: '/app/docente/evaluar',
-    module: 'Después del viaje',
-    roles: ['docente'],
-    status: 'ready',
-    description: 'Evaluación post-viaje',
-    priority: 'secondary',
-  },
-  {
     id: 'doc-reportes',
     label: 'Mis reportes',
     path: '/app/docente/reportes',
@@ -542,8 +520,8 @@ export const NAV_ITEMS: NavItem[] = [
   // Facultad
   {
     id: 'fac-solicitar',
-    label: 'Solicitar viaje',
-    shortLabel: 'Solicitar',
+    label: 'Solicitar viaje (Facultad)',
+    shortLabel: 'Solicitar (Fac.)',
     path: '/app/facultad/solicitar',
     module: 'Solicitud',
     roles: ['responsable_facultad'],
