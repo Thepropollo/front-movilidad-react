@@ -91,13 +91,6 @@ const blobErrorMessage = async (err: unknown): Promise<string | undefined> => {
   }
 };
 
-function optionalResource<T>(fallback: T) {
-  return (error: unknown): T => {
-    if ((error as { response?: { status?: number } }).response?.status === 403) return fallback;
-    throw error;
-  };
-}
-
 export default function InstitutionalDocumentsPage() {
   const { roleIds } = useAuth();
   const [catalog, setCatalog] = useState<Catalog>({});
